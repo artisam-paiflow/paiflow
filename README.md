@@ -196,22 +196,22 @@ Log in with `admin` / your `ADMIN_SEED_PASSWORD`. Without `RESEND_API_KEY`, pass
 > This table is the **single source of truth** for the stack. `SPEC.md` and
 > `CLAUDE.md` link here rather than restating it.
 
-| Layer         | Tech                                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| Runtime       | Node.js 22 LTS (`>=22.23.4 <23`), pnpm 10.4.1                                                |
-| Language      | TypeScript 5.7 — `strict`, `noUncheckedIndexedAccess`                                        |
-| Framework     | Next.js 15 (App Router, RSC, Route Handlers), React 19                                       |
-| UI            | Tailwind 4 beta (CSS-first `@theme`), Material Symbols (self-hosted), `@xyflow/react` 12     |
-| Forms         | `react-hook-form` + `zod`                                                                    |
-| Auth          | Auth.js v5 (`next-auth` 5.0.0-beta) + Prisma adapter; WebAuthn via `@simplewebauthn`; argon2 |
-| DB            | PostgreSQL 16 + Prisma 6                                                                     |
-| Cache / queue | Redis 7 (`ioredis`) — rate limits, SSE pub/sub                                               |
-| Email         | Resend (transactional — password reset, notifications)                                       |
-| AI            | Groq — Whisper (STT, raft-log voice input) + Llama (text)                                    |
-| Blockchain    | Stellar / Soroban — `@stellar/stellar-sdk` 16, `@creit.tech/stellar-wallets-kit` 1.9         |
-| Contracts     | Rust (CI toolchain 1.95), `soroban-sdk` 26, target `wasm32v1-none`                           |
-| Tests         | vitest 4 (node + jsdom, Testing Library, axe-core), `@playwright/test` 1.59 (e2e, local)     |
-| Observability | pino (+ pino-pretty in dev). Sentry is stubbed out — see note below.                         |
+| Layer         | Tech                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| Runtime       | Node.js 22 LTS (`>=22.23.4 <23`), pnpm 10.4.1                                            |
+| Language      | TypeScript 5.7 — `strict`, `noUncheckedIndexedAccess`                                    |
+| Framework     | Next.js 15 (App Router, RSC, Route Handlers), React 19                                   |
+| UI            | Tailwind 4 beta (CSS-first `@theme`), Material Symbols (self-hosted), `@xyflow/react` 12 |
+| Forms         | `react-hook-form` + `zod`                                                                |
+| Auth          | Auth.js v5 (`next-auth` 5.0.0-beta); WebAuthn via `@simplewebauthn`; argon2              |
+| DB            | PostgreSQL 16 + Prisma 6                                                                 |
+| Cache / queue | Redis 7 (`ioredis`) — rate limits, SSE pub/sub                                           |
+| Email         | Resend (transactional — password reset, notifications)                                   |
+| AI            | Groq — Whisper (STT, raft-log voice input) + Llama (text)                                |
+| Blockchain    | Stellar / Soroban — `@stellar/stellar-sdk` 16, `@creit.tech/stellar-wallets-kit` 1.9     |
+| Contracts     | Rust (CI toolchain 1.95), `soroban-sdk` 26, target `wasm32v1-none`                       |
+| Tests         | vitest 4 (node + jsdom, Testing Library, axe-core), `@playwright/test` 1.59 (e2e, local) |
+| Observability | pino (+ pino-pretty in dev). Sentry is stubbed out — see note below.                     |
 
 **Notes on things people expect to find and won't:**
 

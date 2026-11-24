@@ -41,9 +41,6 @@ overrides:
 importers:
   .:
     dependencies:
-      "@auth/prisma-adapter":
-        specifier: ^2.11.3
-        version: 2.11.3(@prisma/client@6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3))(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.0.1)
       "@creit.tech/stellar-wallets-kit":
         specifier: ^1.9.5
         version: 1.9.5(@solana/sysvars@2.3.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@stellar/stellar-base@15.0.0)(@stellar/stellar-sdk@16.4.1)(@trezor/connect@9.6.2(@solana/sysvars@2.3.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(tslib@2.8.1)(typescript@5.9.3)(utf-8-validate@6.0.6)(ws@8.21.0(bufferutil@4.1.0)(utf-8-validate@6.0.6)))(@types/react@19.2.14)(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(ioredis@5.10.1)(near-api-js@5.1.1)(react@19.2.6)(tslib@2.8.1)(typescript@5.9.3)(utf-8-validate@6.0.6)(ws@8.21.0(bufferutil@4.1.0)(utf-8-validate@6.0.6))(zod@4.6.7)
@@ -62,9 +59,6 @@ importers:
       "@stellar/stellar-sdk":
         specifier: ^16.4.1
         version: 16.4.1
-      "@tanstack/react-query":
-        specifier: ^5.62.7
-        version: 5.100.10(react@19.2.6)
       "@walletconnect/modal":
         specifier: 2.7.0
         version: 2.7.0(@types/react@19.2.14)(react@19.2.6)
@@ -77,9 +71,6 @@ importers:
       argon2:
         specifier: ^0.41.1
         version: 0.41.1
-      class-variance-authority:
-        specifier: ^0.7.1
-        version: 0.7.1
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -110,9 +101,6 @@ importers:
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
-      qrcode.react:
-        specifier: ^4.2.0
-        version: 4.2.0(react@19.2.6)
       react:
         specifier: ^19.0.0
         version: 19.2.6
@@ -137,9 +125,6 @@ importers:
       zod:
         specifier: ^4.6.6
         version: 4.6.7
-      zustand:
-        specifier: ^5.0.2
-        version: 5.0.13(@types/react@19.2.14)(react@19.2.6)(use-sync-external-store@1.6.0(react@19.2.6))
     devDependencies:
       "@playwright/test":
         specifier: ^1.49.1
@@ -270,14 +255,6 @@ packages:
         optional: true
       nodemailer:
         optional: true
-
-  "@auth/prisma-adapter@2.11.3":
-    resolution:
-      {
-        integrity: sha512-jZbpVAO6PTc9zNtdTWc0RLWG8qap4iMc54/3oWaWbuKdj92wHxzPrs3HivWB2mB9975GPW0l3YM/wFUWiUlTlg==,
-      }
-    peerDependencies:
-      "@prisma/client": ">=2.26.0 || >=3 || >=4 || >=5 || >=6"
 
   "@babel/code-frame@7.29.7":
     resolution:
@@ -2719,20 +2696,6 @@ packages:
         integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==,
       }
 
-  "@tanstack/query-core@5.100.10":
-    resolution:
-      {
-        integrity: sha512-8UR0yJR+GiQ40m3lPhUr0xbfAupe6GSQiksSBSa9SM2NjezFyxXCIA69/lz8cSoNKZLrw1/PktIyQBJcVeMi3w==,
-      }
-
-  "@tanstack/react-query@5.100.10":
-    resolution:
-      {
-        integrity: sha512-FLaZf2RCrA/Zgp4aiu5tG3TyasTRO7aZ99skxQpr3Hg/zXOhu6yq5FZCYQ/tRaJtM9ylnoK8tFK7PolXQadv6Q==,
-      }
-    peerDependencies:
-      react: ^18 || ^19
-
   "@testing-library/dom@10.4.2":
     resolution:
       {
@@ -3891,12 +3854,6 @@ packages:
     resolution:
       {
         integrity: sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w==,
-      }
-
-  class-variance-authority@0.7.1:
-    resolution:
-      {
-        integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==,
       }
 
   classcat@5.0.5:
@@ -6285,14 +6242,6 @@ packages:
       }
     engines: { node: ">=16.0.0" }
 
-  qrcode.react@4.2.0:
-    resolution:
-      {
-        integrity: sha512-QpgqWi8rD9DsS9EP3z7BT+5lY5SFhsqGjpgW5DY/i3mK4M9DTBNz3ErMi8BWYEfI3L0d8GIbGmcdFAS1uIRGjA==,
-      }
-    peerDependencies:
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
   qrcode@1.5.3:
     resolution:
       {
@@ -7688,27 +7637,6 @@ packages:
       react:
         optional: true
 
-  zustand@5.0.13:
-    resolution:
-      {
-        integrity: sha512-efI2tVaVQPqtOh114loML/Z80Y4NP3yc+Ff0fYiZJPauNeWZeIp/bRFD7I9bfmCOYBh/PHxlglQ9+wvlwnPikQ==,
-      }
-    engines: { node: ">=12.20.0" }
-    peerDependencies:
-      "@types/react": ">=18.0.0"
-      immer: ">=9.0.6"
-      react: ">=18.0.0"
-      use-sync-external-store: ">=1.2.0"
-    peerDependenciesMeta:
-      "@types/react":
-        optional: true
-      immer:
-        optional: true
-      react:
-        optional: true
-      use-sync-external-store:
-        optional: true
-
 snapshots:
   "@adraffy/ens-normalize@1.11.1": {}
 
@@ -7741,15 +7669,6 @@ snapshots:
     optionalDependencies:
       "@simplewebauthn/browser": 14.0.0
       "@simplewebauthn/server": 14.0.1
-
-  "@auth/prisma-adapter@2.11.3(@prisma/client@6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3))(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.0.1)":
-    dependencies:
-      "@auth/core": 0.41.3(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.0.1)
-      "@prisma/client": 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
-    transitivePeerDependencies:
-      - "@simplewebauthn/browser"
-      - "@simplewebauthn/server"
-      - nodemailer
 
   "@babel/code-frame@7.29.7":
     dependencies:
@@ -9394,13 +9313,6 @@ snapshots:
       postcss: 8.5.33
       tailwindcss: 4.3.5
 
-  "@tanstack/query-core@5.100.10": {}
-
-  "@tanstack/react-query@5.100.10(react@19.2.6)":
-    dependencies:
-      "@tanstack/query-core": 5.100.10
-      react: 19.2.6
-
   "@testing-library/dom@10.4.2":
     dependencies:
       "@babel/code-frame": 7.29.7
@@ -10418,10 +10330,6 @@ snapshots:
       consola: 3.4.2
 
   citty@0.2.2: {}
-
-  class-variance-authority@0.7.1:
-    dependencies:
-      clsx: 2.1.1
 
   classcat@5.0.5: {}
 
@@ -11773,10 +11681,6 @@ snapshots:
 
   pvutils@1.1.5: {}
 
-  qrcode.react@4.2.0(react@19.2.6):
-    dependencies:
-      react: 19.2.6
-
   qrcode@1.5.3:
     dependencies:
       dijkstrajs: 1.0.3
@@ -12579,9 +12483,3 @@ snapshots:
     optionalDependencies:
       "@types/react": 19.2.14
       react: 19.2.6
-
-  zustand@5.0.13(@types/react@19.2.14)(react@19.2.6)(use-sync-external-store@1.6.0(react@19.2.6)):
-    optionalDependencies:
-      "@types/react": 19.2.14
-      react: 19.2.6
-      use-sync-external-store: 1.6.0(react@19.2.6)

@@ -5,8 +5,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
-- Update `@auth/prisma-adapter` to 2.11.3 (patch; `@auth/core` was already at
-  0.41.3 via the existing override).
+- Remove unused runtime dependencies `@auth/prisma-adapter`,
+  `@tanstack/react-query`, `class-variance-authority`, `qrcode.react` and
+  `zustand` (#1251).
 
 - Fix `pnpm audit` advisories: update Next.js to 15.5.29 (SVG image
   optimization bypass, HttpOnly cookie exposure, cross-client response
