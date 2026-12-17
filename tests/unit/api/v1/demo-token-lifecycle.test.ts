@@ -43,13 +43,11 @@ function bearer(token: string): NextRequest {
   return { headers: new Headers({ authorization: `Bearer ${token}` }) } as unknown as NextRequest;
 }
 
+/** The route as imported fresh in `beforeEach`, after this test's env is set. */
+let POST: (typeof import("@/app/api/v1/demo-token/route"))["POST"];
+
 async function postDemoToken() {
-  vi.resetModules();
-  const { POST } = await import("@/app/api/v1/demo-token/route");
-  const res = await POST(
-    new Request("http://localhost/api/v1/demo-token", { method: "POST" }) as never,
-  );
-  return res;
+  return POST(new Request("http://localhost/api/v1/demo-token", { method: "POST" }) as never);
 }
 
 async function issued() {
@@ -106,6 +104,11 @@ beforeEach(async () => {
   process.env.DEMO_API_ENABLED = "true";
   process.env.DEMO_API_DEPLOYMENT_ID = demoDeployment;
   await db.deploymentApiToken.deleteMany({ where: { deploymentId: demoDeployment } });
+  // Once per test, not per request: a fresh module graph (and so a fresh `env()` parse of the
+  // variables above, and fresh in-process state) per test, without re-importing it 61 times in
+  // the cap tests (#1257).
+  vi.resetModules();
+  ({ POST } = await import("@/app/api/v1/demo-token/route"));
 });
 
 describe("public demo token lifecycle", () => {

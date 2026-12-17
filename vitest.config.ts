@@ -18,6 +18,8 @@ export default defineConfig({
           environment: "node",
           include: ["tests/unit/**/*.test.ts"],
           setupFiles: ["tests/unit/setup.ts"],
+          // Migrates the scratch-database template once per run (#1257).
+          globalSetup: ["tests/unit/global-setup.ts"],
         },
       },
       {

@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -76,6 +77,40 @@ function serverImportChains(
   return failures;
 }
 
+/**
+ * Every source file git does not ignore: tracked files plus untracked ones not
+ * yet added, so a new client file is checked before its first commit. Build and
+ * report output (`out/`, `playwright-report/`, `reports/`, …) is git-ignored
+ * and only made this scan slow (#1257). Without git, fall back to the whole tree.
+ */
+function sourceFiles(root: string, extensions: string[], excludes: string[]): string[] {
+  let listed: string[];
+  try {
+    listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    })
+      .split("\0")
+      .filter(Boolean);
+  } catch {
+    return ts.sys.readDirectory(root, extensions, excludes);
+  }
+  // Keep the same exclusions the whole-tree scan applies.
+  const excluded = (file: string) => {
+    const dirs = file.split("/").slice(0, -1);
+    return (
+      dirs.includes("node_modules") ||
+      dirs.some((dir) => dir.startsWith(".")) ||
+      file.startsWith("contracts/")
+    );
+  };
+  return listed
+    .filter((file) => extensions.some((ext) => file.endsWith(ext)) && !excluded(file))
+    .map((file) => path.join(root, file))
+    .filter((file) => existsSync(file)); // tracked but deleted in the working tree
+}
+
 function fixtureChains(sources: Record<string, string>): string[] {
   const modules = new Map(
     Object.entries(sources).map(([file, source]) => [file, parseModule(file, source)]),
@@ -131,11 +166,8 @@ describe("client import boundary", () => {
     const config = ts.readConfigFile(path.join(root, "tsconfig.json"), ts.sys.readFile);
     const options = ts.parseJsonConfigFileContent(config.config, ts.sys, root).options;
     const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
-    const files = ts.sys.readDirectory(root, extensions, [
-      "**/node_modules/**",
-      "**/.*/**",
-      "contracts/**",
-    ]);
+    const excludes = ["**/node_modules/**", "**/.*/**", "contracts/**"];
+    const files = sourceFiles(root, extensions, excludes);
     const modules = new Map(
       files.map((file) => [
         path.relative(root, file),
