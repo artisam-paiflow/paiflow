@@ -1,11 +1,12 @@
 # Paiflow — Instawards Sprint 2 Statement of Work
 
-> Statement of Work for the Stellar Development Foundation Instawards program (Philippines
-> chapter), Sprint 2. Submitted 20-Nov-2026. This is the reference for what Sprint 2 delivers and
-> how it is evidenced; it is reproduced verbatim from the submitted Word document and is not
-> edited to track the code. Only the layout is converted to Markdown: the page header ("Instawards
-> Statement of Work (SOW) — 30-Day Scoped Engagement") is omitted, and the Annex A cross-reference
-> in §3.4 points to Annex A at the end of this page rather than to the source document.
+> Statement of Work for the Stellar Development Foundation Instawards program (Philippines chapter),
+> Sprint 2. Submitted 20-Nov-2026 and approved; the sprint started 17-Dec-2026. This is the
+> reference for what Sprint 2 delivers and how it is evidenced; it is reproduced verbatim from the
+> submitted Word document and is not edited to track the code. Only the layout is converted to
+> Markdown: the page header ("Instawards Statement of Work (SOW) — 30-Day Scoped Engagement") is
+> omitted, and the Annex A cross-reference in §3.4 points to Annex A at the end of this page rather
+> than to the source document.
 
 ---
 

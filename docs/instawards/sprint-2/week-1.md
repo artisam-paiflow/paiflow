@@ -1,6 +1,6 @@
-# Week 1 — dates to be confirmed
+# Week 1 — 17–23 December 2026
 
-**Window:** to be confirmed (week 1 of 30 calendar days) · **Focus:** D1 — Guaranteed Minimum Payout
+**Window:** 17–23 December 2026 · **Focus:** D1 — Guaranteed Minimum Payout
 
 **Deliverable:** [D1 — Guaranteed Minimum Payout](deliverables/d1.md) · **Evidence:** [evidence index](evidence/README.md)
 

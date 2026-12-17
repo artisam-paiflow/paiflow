@@ -12,7 +12,7 @@ it, and updates the success metrics.
 | Project  | Paiflow — a visual, non-custodial payment-flow builder on Stellar / Soroban                                                    |
 | Builder  | Mychal Andres B. Pejana                                                                                                        |
 | Chapter  | Philippines — Chapter Lead Nelson Lumbres                                                                                      |
-| Sprint   | Start date to be confirmed; 30 calendar days                                                                                   |
+| Sprint   | 17 December 2026 – 15 January 2027 (30 calendar days)                                                                          |
 | Live app | [beta.app.paiflow.xyz](https://beta.app.paiflow.xyz), which [paiflow.xyz](https://paiflow.xyz) points to — Stellar **testnet** |
 | Source   | [github.com/artisam-paiflow/paiflow](https://github.com/artisam-paiflow/paiflow)                                               |
 | Network  | Testnet only. Mainnet is out of scope for this Instaward.                                                                      |

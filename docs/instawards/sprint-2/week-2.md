@@ -1,6 +1,6 @@
-# Week 2 — dates to be confirmed
+# Week 2 — 24–30 December 2026
 
-**Window:** to be confirmed (week 2 of 30 calendar days) · **Focus:** D2 — Verified Payments
+**Window:** 24–30 December 2026 · **Focus:** D2 — Verified Payments
 
 **Deliverable:** [D2 — Verified Payments](deliverables/d2.md) · **Evidence:** [evidence index](evidence/README.md)
 
