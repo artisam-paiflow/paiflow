@@ -5,6 +5,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Scratch test databases are now cloned from a template migrated once per
+  `vitest` run instead of running `prisma migrate deploy` for each one, cutting
+  per-file setup from about 2–3 s to about 0.2 s and removing a source of hook
+  timeouts under load (part of #1257).
+
 - `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
   maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.
   `--no-extend-ttl` opts out; TTL helpers are shared with `contracts:extend-ttl`.

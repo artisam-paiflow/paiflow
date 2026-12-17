@@ -21,6 +21,11 @@ DB or turn logging up. No other **schema-backed** variable reaches the suite fro
 `process.env` reads that bypass `lib/env.ts` ([`docs/known-gaps.md`](../docs/known-gaps.md)) are
 not covered.
 
+Tests that need committed rows in an isolated database use `scratchDatabase()`
+(`tests/helpers/scratch-database.ts`, loopback Postgres only). Each one is a clone of a template
+that `tests/unit/global-setup.ts` migrates once per run and drops afterwards; the template is named
+by a hash of `prisma/migrations`, so a changed migration gets a fresh build.
+
 Nothing re-scrubs between cases in a file, so a test that mutates `process.env` cleans up after
 itself; one that needs a specific value sets it and calls `vi.resetModules()` to clear `env()`'s
 memoized parse.
