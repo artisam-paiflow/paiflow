@@ -527,6 +527,12 @@ Flow, per artifact:
    RPC, assemble with the simulation result (sets resource fees), sign with the
    `UPLOADER_SECRET` keypair, submit, and wait for finality.
 5. Write `STELLAR_WASM_HASH_{KIND}_{TESTNET|MAINNET}` into `.env.local`.
+6. Extend the new code entry to the network's maximum TTL (`extendFootprintTtl`,
+   shared with `pnpm contracts:extend-ttl` via `scripts/wasm-ttl.ts`). A fresh upload
+   otherwise lives only the minimum persistent TTL (~7 days on testnet) and archives
+   before it is used. A failed extension never undoes the upload: the script prints the
+   manual `pnpm contracts:extend-ttl --network=<net> --hash=<hash>` command and exits
+   non-zero. `--no-extend-ttl` skips this step.
 
 Uploading is **idempotent per network**: identical bytes produce the same hash,
 and the network already holds the code.

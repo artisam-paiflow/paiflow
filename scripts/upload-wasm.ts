@@ -5,10 +5,17 @@
  * under per-network env-var names (STELLAR_WASM_HASH_<KIND>_<TESTNET|MAINNET>).
  * Run after `pnpm contracts:build`.
  *
+ * Each newly uploaded code entry is then extended to the network's maximum TTL:
+ * a fresh upload only lives for the minimum persistent TTL (~7 days on testnet)
+ * and would archive before it is used. Pass --no-extend-ttl to skip that. A
+ * failed extension never undoes the upload; it is reported with the manual
+ * `pnpm contracts:extend-ttl` command and the script exits non-zero.
+ *
  * Usage:
  *   pnpm contracts:upload
  *   pnpm contracts:upload --network=testnet
  *   pnpm contracts:upload --network=mainnet
+ *   pnpm contracts:upload --network=testnet --no-extend-ttl
  */
 import { config as dotenvConfig } from "dotenv";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
@@ -28,6 +35,7 @@ import { setWasmHash } from "@/lib/stellar/template-db";
 import { extractWasmAbi } from "@/lib/stellar/wasm-abi";
 import { assertLegacyArtifactRegistryHash } from "@/lib/stellar/conditional-artifact-config-schema";
 import { writeEnvLocal } from "./env-file";
+import { extendCodeToMax } from "./wasm-ttl";
 
 const WASM_DIR = "contracts/target/wasm32v1-none/release";
 
@@ -75,6 +83,7 @@ async function main() {
   const rpcUrl = getRpcUrl(network);
   const passphrase = getPassphrase(network);
   const uploaderSecret = process.env.UPLOADER_SECRET;
+  const extendTtl = !process.argv.slice(2).includes("--no-extend-ttl");
 
   if (!uploaderSecret) throw new Error("UPLOADER_SECRET env var is required");
 
@@ -122,6 +131,7 @@ async function main() {
   const suffix = network.toUpperCase();
 
   const updates: Record<string, string> = {};
+  const ttlFailures: string[] = [];
   let account: Awaited<ReturnType<typeof server.getAccount>> | null = null;
 
   for (const c of contracts) {
@@ -187,6 +197,33 @@ async function main() {
     console.log(`[upload] ${c.kind}@${network} uploaded, hash=${wasmHash}`);
     updates[envKey] = wasmHash;
     await setWasmHash(c.templateKind, network, wasmHash, abiJson);
+
+    if (extendTtl) {
+      // extendCodeToMax loads and advances the source account itself, so the
+      // cached account's sequence is stale after this; reload it next upload.
+      account = null;
+      try {
+        const result = await extendCodeToMax(server, kp, passphrase, wasmHash);
+        if (result.status === "extended") {
+          console.log(
+            `[upload] ${c.kind} TTL extended ${result.before} -> ${result.after} in tx ${result.txHash}`,
+          );
+        } else if (result.status === "skipped") {
+          console.log(`[upload] ${c.kind} TTL already at the maximum (${result.before})`);
+        } else {
+          throw new Error("code entry not found after upload");
+        }
+      } catch (err) {
+        ttlFailures.push(c.kind);
+        console.error(
+          `[upload] ${c.kind} TTL extension FAILED: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        console.error(
+          `[upload] the upload stands; extend it before it archives (~7 days): ` +
+            `pnpm contracts:extend-ttl --network=${network} --hash=${wasmHash}`,
+        );
+      }
+    }
   }
 
   if (Object.keys(updates).length > 0) {
@@ -194,6 +231,11 @@ async function main() {
     console.log(`[upload] done — ${network} hashes written to .env.local`);
   } else {
     console.log(`[upload] done — no uploads were needed`);
+  }
+
+  if (ttlFailures.length > 0) {
+    console.error(`[upload] TTL extension failed for: ${ttlFailures.join(", ")}`);
+    process.exitCode = 1;
   }
 }
 
