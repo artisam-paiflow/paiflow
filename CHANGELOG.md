@@ -6,9 +6,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 - A terminal transaction outcome (`CONFIRMED` or `FAILED`) is now always
-  recorded. Concurrent resend bookkeeping could previously exhaust the outcome
-  write's retries and leave the row non-terminal; the write now holds the row
-  lock and no longer depends on the resend count (#1257).
+  recorded. Concurrent resend bookkeeping or send outcomes could previously
+  exhaust the outcome write's retries and leave the row non-terminal; the
+  terminal write now takes its row lock (`FOR NO KEY UPDATE`) before reading,
+  so those writers wait for it (#1257).
 
 - `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
   maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.

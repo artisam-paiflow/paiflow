@@ -497,7 +497,7 @@ describe("revisioned submission evidence", () => {
  * #1257: makes the race between recordTransactionOutcome's read and its write
  * deterministic. After every `signedTransaction.findUnique` inside the outcome
  * transaction, `competing` runs on its own pool connection and the read returns
- * only once that write has committed or is waiting on a row lock.
+ * only once that write has committed or is blocked by the outcome transaction.
  */
 function interleaveAfterOutcomeRead(competing: () => Promise<unknown>) {
   const started: Promise<unknown>[] = [];
@@ -510,51 +510,52 @@ function interleaveAfterOutcomeRead(competing: () => Promise<unknown>) {
     fn: (tx: unknown) => Promise<unknown>,
     options?: unknown,
   ) =>
-    original(
-      (tx) =>
-        fn(
-          new Proxy(tx as object, {
-            get(target, property, receiver) {
-              const model: unknown = Reflect.get(target, property, receiver);
-              if (property !== "signedTransaction") return model;
-              return new Proxy(model as object, {
-                get(delegate, method, delegateReceiver) {
-                  const query: unknown = Reflect.get(delegate, method, delegateReceiver);
-                  if (method !== "findUnique" || typeof query !== "function") return query;
-                  return async (...args: unknown[]) => {
-                    const row: unknown = await query.apply(delegate, args);
-                    const write = competing();
-                    started.push(write);
-                    await committedOrBlocked(write);
-                    return row;
-                  };
-                },
-              });
-            },
-          }),
-        ),
-      options,
-    )) as unknown as typeof db.$transaction);
+    original(async (tx) => {
+      const [{ pid }] = await (tx as { $queryRaw: typeof db.$queryRaw }).$queryRaw<
+        [{ pid: number }]
+      >`SELECT pg_backend_pid() AS pid`;
+      return fn(
+        new Proxy(tx as object, {
+          get(target, property, receiver) {
+            const model: unknown = Reflect.get(target, property, receiver);
+            if (property !== "signedTransaction") return model;
+            return new Proxy(model as object, {
+              get(delegate, method, delegateReceiver) {
+                const query: unknown = Reflect.get(delegate, method, delegateReceiver);
+                if (method !== "findUnique" || typeof query !== "function") return query;
+                return async (...args: unknown[]) => {
+                  const row: unknown = await query.apply(delegate, args);
+                  const write = competing();
+                  started.push(write);
+                  await committedOrBlocked(write, pid);
+                  return row;
+                };
+              },
+            });
+          },
+        }),
+      );
+    }, options)) as unknown as typeof db.$transaction);
   return started;
 }
-async function committedOrBlocked(write: Promise<unknown>) {
+/** `outcomePid` is the outcome transaction's backend; only a session it blocks counts. */
+async function committedOrBlocked(write: Promise<unknown>, outcomePid: number) {
   let settled = false;
   void write.then(
     () => (settled = true),
     () => (settled = true),
   );
-  const deadline = Date.now() + 5_000;
+  // Below Vitest's and Prisma's 5 s timeouts, so a stall fails here with this message.
+  const deadline = Date.now() + 3_000;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 5));
     if (settled) return;
     const [waiting] = await db.$queryRaw<{ count: bigint }[]>`
       SELECT count(*) AS count FROM pg_stat_activity
-      WHERE datname = current_database()
-        AND wait_event_type = 'Lock'
-        AND query LIKE 'UPDATE%"SignedTransaction"%'`;
+      WHERE ${outcomePid}::int = ANY(pg_blocking_pids(pid))`;
     if (waiting && waiting.count > 0n) return;
   }
-  throw new Error("competing write neither committed nor waited on a lock");
+  throw new Error("competing write neither committed nor was blocked by the outcome transaction");
 }
 describe("terminal outcomes under concurrent resubmission bookkeeping (#1257)", () => {
   afterEach(() => {
