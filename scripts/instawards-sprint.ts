@@ -36,9 +36,7 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
   },
   2: {
     sprint: 2,
-    // PROVISIONAL: the Sprint 2 start date is not confirmed yet. Update this
-    // entry when it is; until then pass --since=YYYY-MM-DD to count from the
-    // real start.
+    // Sprint 2 started 17 December 2026 (30 calendar days).
     start: "2026-12-17",
     evidenceDir: "docs/instawards/sprint-2/evidence",
     sowPath: "docs/instawards-sprint-2-sow.md",

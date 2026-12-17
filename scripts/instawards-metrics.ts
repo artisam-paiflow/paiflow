@@ -34,8 +34,7 @@
  *
  * Options:
  *   --sprint=1|2         which sprint's settings to use (default 1); see
- *                        scripts/instawards-sprint.ts. Sprint 2's start date
- *                        there is provisional until confirmed.
+ *                        scripts/instawards-sprint.ts.
  *   --since=2026-09-07   start of the counting window (default: the sprint's start)
  *   --wasm-count=1       contract WASM binaries uploaded to testnet for the sprint
  *   --flows              emit the executed swapper-flow list instead of the metrics
