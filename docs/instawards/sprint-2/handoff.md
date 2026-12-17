@@ -11,8 +11,8 @@ per deliverable, each listing the evidence that section 6.1 promises, with a lin
 [beta.app.paiflow.xyz](https://beta.app.paiflow.xyz), which [paiflow.xyz](https://paiflow.xyz)
 points to. All of it runs on Stellar **testnet**; mainnet is out of scope for this Instaward.
 
-**Status: the sprint has not started.** Every evidence slot below is pending and is filled in as
-each deliverable closes.
+**Status: the sprint started on 17 December 2026; no evidence has been recorded yet.** Every
+evidence slot below is pending and is filled in as each deliverable closes.
 
 | SOW §6.2 row  | What it is                                                                                   | Status      | Detail page              |
 | ------------- | -------------------------------------------------------------------------------------------- | ----------- | ------------------------ |
