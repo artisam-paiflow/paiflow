@@ -95,8 +95,12 @@ const sprint1: MetricsBuilder = (c, sprint) => ({
  *  evidence, not counted here. */
 const sprint2: MetricsBuilder = (c, sprint) => {
   if (!c.swapRuns) throw new Error("Sprint 2 metrics need the swap runs by path");
-  const { triggerWasm, swapperWasm } = sprint.contracts;
-  const versionsRecorded = Boolean(triggerWasm && swapperWasm);
+  const { triggerWasm, swapperWasm, triggerContract, swapperContract } = sprint.contracts;
+  // The SOW asks for "contract IDs and wasm hashes": a hash alone proves an
+  // upload, not a deployment, so all four must be recorded.
+  const versionsRecorded = Boolean(
+    triggerWasm && swapperWasm && triggerContract && swapperContract,
+  );
   const runNote =
     "Counts every successful swap transaction in the window; the SOW counts runs with a payer-approved minimum and expiry, so check each hash against the D3 and D4 evidence.";
   return {
@@ -113,7 +117,7 @@ const sprint2: MetricsBuilder = (c, sprint) => {
       target: "≥ 2",
       met: c.swapRuns.app >= 2,
       definition:
-        "COUNT(DISTINCT txHash) FROM ContractEvent WHERE payload.topics[0] = 'swap', joined to SignedTransaction WHERE kind <> 'API_EXECUTE'",
+        "COUNT(DISTINCT txHash) FROM ContractEvent WHERE payload.topics[0] = 'swap', joined to SignedTransaction WHERE kind = 'TRIGGER'",
       note: `SOW §3.8 and §5.1 week 3. ${runNote}`,
     },
     newTriggerAndSwapperVersionsDeployed: {
@@ -121,8 +125,8 @@ const sprint2: MetricsBuilder = (c, sprint) => {
       target: "Yes (contract IDs and wasm hashes)",
       met: versionsRecorded,
       definition: versionsRecorded
-        ? `Deposit trigger WASM ${triggerWasm} and swapper WASM ${swapperWasm} on testnet, as recorded in scripts/instawards-sprint.ts from the D1 evidence`
-        : "Deposit trigger and swapper WASM hashes to be recorded after the D1 upload, in scripts/instawards-sprint.ts",
+        ? `Deposit trigger ${triggerContract} (WASM ${triggerWasm}) and swapper ${swapperContract} (WASM ${swapperWasm}) on testnet, as recorded in scripts/instawards-sprint.ts from the D1 evidence`
+        : "Deposit trigger and swapper contract IDs and WASM hashes to be recorded after the D1 upload/deployment, in scripts/instawards-sprint.ts",
       note: "SOW §6.3; D1 in §6.1",
     },
     endToEndDemoWithRejectedCase: {
@@ -181,6 +185,17 @@ function context(c: MetricCounts): Record<string, Metric> {
 }
 
 export const METRICS: Record<SprintNumber, MetricsBuilder> = { 1: sprint1, 2: sprint2 };
+
+/** A sprint-level note for the snapshot JSON, or undefined (Sprint 1 has none,
+ *  so its snapshot keeps its shape). */
+const NOTES: Record<SprintNumber, string | undefined> = {
+  1: undefined,
+  2: "SOW §6.3's remaining metrics (the 0 and 100% safeguard targets and the SDK release) are proved by unit, integration, UI and contract test results and the npm release in the D1–D4 evidence, not by these counts.",
+};
+
+export function snapshotNote(sprint: SprintConfig): string | undefined {
+  return NOTES[sprint.sprint];
+}
 
 export function snapshotMetrics(sprint: SprintConfig, counts: MetricCounts) {
   return METRICS[sprint.sprint](counts, sprint);

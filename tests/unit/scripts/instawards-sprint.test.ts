@@ -52,8 +52,14 @@ describe("sprint config", () => {
     });
   });
 
-  it("records no Sprint 2 contract until the D1 upload, and borrows none from Sprint 1", () => {
-    expect(SPRINTS[2].contracts).toEqual({ factory: null, swapperWasm: null, triggerWasm: null });
+  it("deploys Sprint 2 through the existing factory (SOW §4.1) and records no new binary until D1", () => {
+    expect(SPRINTS[2].contracts).toEqual({
+      factory: SPRINTS[1].contracts.factory,
+      swapperWasm: null,
+      triggerWasm: null,
+      swapperContract: null,
+      triggerContract: null,
+    });
     expect(SPRINTS[2].routerVerifyAnchor).toBeNull();
   });
 

@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { type MetricCounts, snapshotMetrics } from "../../../scripts/instawards-metrics-snapshot";
+import {
+  type MetricCounts,
+  snapshotMetrics,
+  snapshotNote,
+} from "../../../scripts/instawards-metrics-snapshot";
 import { SPRINTS } from "../../../scripts/instawards-sprint";
 
 const root = path.resolve(__dirname, "../../..");
@@ -78,24 +82,64 @@ describe("Sprint 2 metrics", () => {
       }
     }
     expect(text).not.toContain(SPRINTS[1].contracts.swapperWasm!);
-    expect(text).not.toContain(SPRINTS[1].contracts.factory!);
     expect(text).not.toContain("not §6.3");
     expect(text).not.toContain("d1/14-swapper-flows.json");
     expect(text).not.toContain("D1 screen recording");
     expect(text).not.toContain("2026-09-07");
   });
 
-  it("name the recorded D1 hashes once they exist", () => {
-    const recorded = snapshotMetrics(
+  it("count only TRIGGER submissions as app runs", () => {
+    expect(metrics.swapRunsThroughApp!.definition).toContain("kind = 'TRIGGER'");
+    expect(text).not.toContain("<> 'API_EXECUTE'");
+  });
+
+  it("are not met from WASM hashes alone, without the deployed contract IDs", () => {
+    const uploaded = snapshotMetrics(
       {
         ...SPRINTS[2],
-        contracts: { factory: null, swapperWasm: "a".repeat(64), triggerWasm: "b".repeat(64) },
+        contracts: {
+          ...SPRINTS[2].contracts,
+          swapperWasm: "a".repeat(64),
+          triggerWasm: "b".repeat(64),
+        },
       },
       counts,
     );
-    expect(recorded.newTriggerAndSwapperVersionsDeployed).toMatchObject({ value: true, met: true });
-    expect(recorded.newTriggerAndSwapperVersionsDeployed!.definition).toContain("a".repeat(64));
-    expect(recorded.newTriggerAndSwapperVersionsDeployed!.definition).toContain("b".repeat(64));
+    expect(uploaded.newTriggerAndSwapperVersionsDeployed).toMatchObject({
+      value: false,
+      met: false,
+    });
+    expect(uploaded.newTriggerAndSwapperVersionsDeployed!.definition).toMatch(
+      /contract IDs and WASM hashes to be recorded after the D1 upload\/deployment/,
+    );
+  });
+
+  it("name the recorded D1 contract IDs and hashes once they exist", () => {
+    const recorded = snapshotMetrics(
+      {
+        ...SPRINTS[2],
+        contracts: {
+          ...SPRINTS[2].contracts,
+          swapperWasm: "a".repeat(64),
+          triggerWasm: "b".repeat(64),
+          swapperContract: "C".repeat(56),
+          triggerContract: "D".repeat(56),
+        },
+      },
+      counts,
+    );
+    const versions = recorded.newTriggerAndSwapperVersionsDeployed!;
+    expect(versions).toMatchObject({ value: true, met: true });
+    for (const id of ["a".repeat(64), "b".repeat(64), "C".repeat(56), "D".repeat(56)]) {
+      expect(versions.definition).toContain(id);
+    }
+  });
+
+  it("note that the remaining §6.3 metrics are proved by tests and the SDK release", () => {
+    expect(snapshotNote(SPRINTS[2])).toMatch(
+      /§6\.3.*safeguard.*SDK release.*test results.*npm release/,
+    );
+    expect(snapshotNote(SPRINTS[1])).toBeUndefined();
   });
 
   it("refuse to build without the swap runs by path", () => {

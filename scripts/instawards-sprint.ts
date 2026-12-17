@@ -24,6 +24,13 @@ export type SprintContracts = {
   /** The deposit trigger WASM hash. Absent for a sprint whose reports do not
    *  name it (Sprint 1); null while a sprint that ships one has not recorded it. */
   triggerWasm?: Recorded;
+  /** The testnet contract IDs of the new deposit trigger and swapper versions
+   *  the sprint's evidence names (SOW: "contract IDs and wasm hashes"). Absent
+   *  for a sprint whose reports do not name them (Sprint 1); null until the
+   *  sprint's deployment records them. A WASM hash alone proves an upload,
+   *  not a deployment. */
+  triggerContract?: Recorded;
+  swapperContract?: Recorded;
 };
 
 export type SprintConfig = {
@@ -66,9 +73,18 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
     evidenceDir: "docs/instawards/sprint-2/evidence",
     sowPath: "docs/instawards-sprint-2-sow.md",
     archiveFlows: null,
-    // D1 uploads new deposit trigger and swapper builds and may deploy through a
-    // new factory; record each here from the D1 evidence once it exists.
-    contracts: { factory: null, swapperWasm: null, triggerWasm: null },
+    contracts: {
+      // SOW §4.1 (D1) and §5.1 week 1: the new trigger and swapper versions "are
+      // deployed through the existing factory and template registry on Stellar
+      // testnet". The factory is kind-agnostic, so this is Sprint 1's testnet factory.
+      factory: "CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK",
+      // The new builds' WASM hashes and deployed contract IDs: record each here
+      // from the D1 evidence once it exists.
+      swapperWasm: null,
+      triggerWasm: null,
+      swapperContract: null,
+      triggerContract: null,
+    },
     routerVerifyAnchor: null,
   },
 };

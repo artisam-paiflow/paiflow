@@ -10,7 +10,8 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   default stays Sprint 1, so existing runs and outputs are unchanged; Sprint 2
   uses `docs/instawards/sprint-2/evidence`, links its own SOW and has no
   archive section. Sprint 2 counts from its 17 December 2026 start, reports its
-  own SOW targets, and names its contracts only once the D1 upload records them.
+  own SOW targets, names the existing factory it deploys through (SOW §4.1), and
+  names its new contract IDs and WASM hashes only once D1 records them.
 
 - Add the Instawards Sprint 2 documentation skeleton under `docs/instawards/sprint-2/`
   and the Sprint 2 Statement of Work, reproduced verbatim (#1264–#1267).

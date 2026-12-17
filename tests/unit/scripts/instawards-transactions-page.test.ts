@@ -68,19 +68,19 @@ describe("renderPage, Sprint 2", () => {
     expect(page).toContain("`pnpm instawards:transactions --sprint=2` from swapper-flows-live");
   });
 
-  it("names none of Sprint 1's contracts and links its own evidence README", () => {
+  it("names the existing factory but not Sprint 1's swapper binary, and links its own evidence README", () => {
+    // SOW §4.1: Sprint 2 deploys through the existing factory, so the factory is
+    // shared; the swapper WASM is Sprint 1's own and must not appear.
     const s1 = SPRINTS[1].contracts;
-    for (const id of [s1.factory!, s1.swapperWasm!]) {
-      expect(page).not.toContain(id);
-      expect(page).not.toContain(id.slice(0, 8));
-    }
+    expect(page).toContain(`/contract/${s1.factory!})`);
+    expect(page).not.toContain(s1.swapperWasm!);
+    expect(page).not.toContain(s1.swapperWasm!.slice(0, 8));
     expect(page).not.toContain("../../evidence/");
     expect(page).not.toContain("#how-to-verify-the-router");
     expect(page).toContain("[Sprint 2 evidence index](README.md)");
   });
 
   it("says each unrecorded identity is to be recorded after the D1 upload", () => {
-    expect(page).toContain(`own factory\n(${NOT_YET_RECORDED}).`);
     expect(page).toContain(`The swapper binary each flow runs is ${NOT_YET_RECORDED}.`);
     expect(page).toContain(`The deposit trigger binary is ${NOT_YET_RECORDED}.`);
   });
