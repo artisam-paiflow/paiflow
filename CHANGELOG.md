@@ -5,6 +5,13 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix `pnpm audit` advisories by raising transitive dependency overrides:
+  `dompurify` 3.5.0+ (SAFE_FOR_TEMPLATES bypasses), `ws` 8.23.0+ (pong
+  memory-exhaustion DoS), `protobufjs` 7.6.6+ (unbounded recursion, malformed
+  input decoding), `vite` 6.4.6+ (network-exposed dev server RCE),
+  `minimatch` 11.0.8+, and new `cross-spawn@7` 7.1.1+, `semver@7` 7.8.6+ and
+  `terser@5` 5.51.3+ overrides.
+
 - Remove unused runtime dependencies `@auth/prisma-adapter`,
   `@tanstack/react-query`, `class-variance-authority`, `qrcode.react` and
   `zustand` (#1251).
