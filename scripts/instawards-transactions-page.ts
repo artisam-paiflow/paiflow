@@ -1,0 +1,255 @@
+/**
+ * The pure half of `scripts/instawards-transactions.ts`: turns swapper-flow
+ * snapshots already read from disk into the transaction-list page. No file
+ * system access, so the page's shape per sprint can be unit tested.
+ */
+import { type SprintConfig, linkFromEvidence, SPRINTS } from "./instawards-sprint";
+
+export const EXPLORER = "https://stellar.expert/explorer/testnet";
+
+export type Swap = {
+  txHash: string;
+  ledger: number;
+  occurredAt: string;
+  amountInStroops: string;
+  amountOutStroops: string;
+};
+export type Flow = {
+  n: number;
+  deploymentId: string;
+  confirmedAt: string;
+  owner: string;
+  signer: string;
+  deployTxHash: string;
+  swapper: string;
+  swaps: Swap[];
+};
+
+/** A snapshot: its file name, relative to the sprint's evidence directory, and its flows. */
+export type FlowList = { name: string; flows: Flow[] };
+
+export type PageInput = {
+  sprint: SprintConfig;
+  /** Sprint 1's frozen pre-cutover list; must be null for a sprint without one. */
+  archive: FlowList | null;
+  live: FlowList;
+  /** Transaction hash → the deliverables whose evidence records it. */
+  mentions: Map<string, string[]>;
+};
+
+/** Values under any `…txHash` key, however deep. */
+export function txHashes(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(value)) value.forEach((v) => txHashes(v, out));
+  else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      if (/txhash$/i.test(k) && typeof v === "string" && /^[0-9a-f]{64}$/.test(v)) out.add(v);
+      else txHashes(v, out);
+    }
+  }
+  return out;
+}
+
+const packLinks = (packs: string[] | undefined) =>
+  (packs ?? []).map((p) => `[${p.toUpperCase()}](../deliverables/${p}.md)`).join(", ");
+
+/** Stroops as an amount: whole units when exact, otherwise all 7 decimals. */
+export function units(stroops: string): string {
+  const v = BigInt(stroops);
+  const whole = v / 10_000_000n;
+  const frac = v % 10_000_000n;
+  return frac === 0n ? `${whole}` : `${whole}.${frac.toString().padStart(7, "0")}`;
+}
+
+const short = (s: string, head = 8, tail = 4) => `${s.slice(0, head)}…${s.slice(-tail)}`;
+const txLink = (h: string) => `[\`${h.slice(0, 8)}…\`](${EXPLORER}/tx/${h})`;
+const contractLink = (c: string) => `[\`${short(c)}\`](${EXPLORER}/contract/${c})`;
+const day = (iso: string) => iso.slice(0, 10);
+
+function settlementsTable(flows: Flow[], mentions: Map<string, string[]>): string {
+  const rows = flows.flatMap((f) => f.swaps.map((s) => ({ f, s })));
+  rows.sort((a, b) => a.s.occurredAt.localeCompare(b.s.occurredAt));
+  const lines = [
+    "| #   | Date (UTC) | Deployment | Session | XLM in | USDC out | Transaction | Evidence |",
+    "| --- | ---------- | ---------- | ------- | ------ | -------- | ----------- | -------- |",
+  ];
+  rows.forEach(({ f, s }, i) => {
+    const packs = packLinks(mentions.get(s.txHash));
+    lines.push(
+      `| ${i + 1} | ${day(s.occurredAt)} | \`${f.deploymentId.slice(0, 8)}\` | ${f.owner} | ${units(s.amountInStroops)} | ${units(s.amountOutStroops)} | ${txLink(s.txHash)} | ${packs} |`,
+    );
+  });
+  return lines.join("\n");
+}
+
+function deploymentsTable(flows: Flow[], mentions: Map<string, string[]>): string {
+  const lines = [
+    "| #   | Confirmed (UTC) | Deployment | Session | Signer | Swapper contract | Deploy transaction | Evidence |",
+    "| --- | --------------- | ---------- | ------- | ------ | ---------------- | ------------------ | -------- |",
+  ];
+  [...flows]
+    .sort((a, b) => a.confirmedAt.localeCompare(b.confirmedAt))
+    .forEach((f, i) => {
+      const packs = packLinks(mentions.get(f.deployTxHash));
+      lines.push(
+        `| ${i + 1} | ${day(f.confirmedAt)} | \`${f.deploymentId.slice(0, 8)}\` | ${f.owner} | \`${short(f.signer, 8, 4)}\` | ${contractLink(f.swapper)} | ${txLink(f.deployTxHash)} | ${packs} |`,
+      );
+    });
+  return lines.join("\n");
+}
+
+/** Every swap in both lists is XLM → USDC; the snapshots do not record assets, so check. */
+export function assertXlmToUsdc(flows: Flow[], label: string) {
+  for (const f of flows) {
+    for (const s of f.swaps) {
+      // XLM trades near 0.1 USDC on the testnet pool; the reverse would be ~10x.
+      if (BigInt(s.amountOutStroops) * 2n >= BigInt(s.amountInStroops)) {
+        throw new Error(`${label}: ${s.txHash} does not look like XLM → USDC`);
+      }
+    }
+  }
+}
+
+const swapCount = (fl: Flow[]) => fl.reduce((n, f) => n + f.swaps.length, 0);
+
+/** Unformatted markdown; the caller runs it through prettier. */
+export function renderPage(input: PageInput): string {
+  const { sprint, archive, live, mentions } = input;
+  if (sprint.archiveFlows === null && archive) {
+    throw new Error(`Sprint ${sprint.sprint} has no archive list`);
+  }
+  if (sprint.archiveFlows !== null && !archive) {
+    throw new Error(`Sprint ${sprint.sprint} needs its archive list`);
+  }
+  assertXlmToUsdc(live.flows, "live");
+  if (!archive) return renderLiveOnly(sprint, live, mentions);
+
+  assertXlmToUsdc(archive.flows, "archive");
+  const archiveTx = new Set(archive.flows.flatMap((f) => f.swaps.map((s) => s.txHash)));
+  const overlap = live.flows.flatMap((f) => f.swaps).filter((s) => archiveTx.has(s.txHash));
+  if (overlap.length) {
+    throw new Error(`a swap is in both lists: ${overlap.map((s) => s.txHash).join(", ")}`);
+  }
+  return renderWithArchive(sprint, archive, live, mentions);
+}
+
+/** Sprint 1: the archive frozen at the 16 September cutover and the live list,
+ *  side by side and never summed. Byte-for-byte the page the script produced
+ *  before it knew about sprints. */
+function renderWithArchive(
+  sprint: SprintConfig,
+  archive: FlowList,
+  live: FlowList,
+  mentions: Map<string, string[]>,
+): string {
+  const liveName = live.name;
+  return `# Transaction list
+
+<!-- Generated by \`pnpm instawards:transactions\` from ${archive.name} and ${liveName}. Do not edit by hand. -->
+
+Every swap settlement Paiflow's public application produced on Stellar testnet during the sprint,
+and the transaction that deployed each flow, linked on [stellar.expert](${EXPLORER}). This is the
+validation package's "tx hash list for all settlements on Stellar Expert" ([Statement of Work](${linkFromEvidence(sprint, sprint.sowPath)})
+§6.1).
+
+A settlement here is one swapper execution: a deposit that the flow swapped from XLM to USDC through
+the Soroswap router and paid out, all in one transaction. Each transaction below carries the
+router's \`swap\` event; [How to verify the router](${routerHowTo(sprint)}) shows how to
+check one.
+
+The public application's record sits in two databases, so the list does too
+([metrics](../metrics.md#counting-rules) explains why). **The two are never added together.**
+
+| Basis                                       | Flows executed | Settlements | Source                                                   |
+| ------------------------------------------- | -------------- | ----------- | -------------------------------------------------------- |
+| Archive: paiflow.xyz up to 16 September      | ${archive.flows.length}             | ${swapCount(archive.flows)}          | [\`${archive.name}\`](${archive.name})     |
+| Live: the current database, since 15 September | ${live.flows.length}             | ${swapCount(live.flows)}          | [\`${liveName}\`](${liveName}) |
+
+${SESSION_KEY}
+
+## Settlements
+
+### Archive (to 16 September)
+
+${settlementsTable(archive.flows, mentions)}
+
+### Live (since 15 September)
+
+${settlementsTable(live.flows, mentions)}
+
+${DEPLOYMENTS_INTRO}
+
+### Archive
+
+${deploymentsTable(archive.flows, mentions)}
+
+### Live
+
+${deploymentsTable(live.flows, mentions)}
+
+## Rebuilding this page
+
+\`pnpm instawards:transactions\` rewrites it from the snapshots named at the top, and
+\`pnpm instawards:transactions --check\` fails when it is out of date. A new
+\`swapper-flows-live-*.json\` from \`pnpm instawards:metrics\` is picked up automatically, being the
+newest by date.
+`;
+}
+
+/** A sprint without an archive: the live list alone, linking that sprint's SOW. */
+function renderLiveOnly(
+  sprint: SprintConfig,
+  live: FlowList,
+  mentions: Map<string, string[]>,
+): string {
+  const flag = `--sprint=${sprint.sprint}`;
+  return `# Transaction list
+
+<!-- Generated by \`pnpm instawards:transactions ${flag}\` from ${live.name}. Do not edit by hand. -->
+
+Every swap settlement Paiflow's public application produced on Stellar testnet during Sprint ${sprint.sprint},
+and the transaction that deployed each flow, linked on [stellar.expert](${EXPLORER}). This is the
+validation package's "tx hash list for all settlements on Stellar Expert" for the
+[Statement of Work](${linkFromEvidence(sprint, sprint.sowPath)}).
+
+A settlement here is one swapper execution: a deposit that the flow swapped from XLM to USDC through
+the Soroswap router and paid out, all in one transaction. Each transaction below carries the
+router's \`swap\` event; [How to verify the router](${routerHowTo(sprint)}) shows how to
+check one.
+
+| Flows executed | Settlements | Source |
+| -------------- | ----------- | ------ |
+| ${live.flows.length} | ${swapCount(live.flows)} | [\`${live.name}\`](${live.name}) |
+
+${SESSION_KEY}
+
+## Settlements
+
+${settlementsTable(live.flows, mentions)}
+
+${DEPLOYMENTS_INTRO}
+
+${deploymentsTable(live.flows, mentions)}
+
+## Rebuilding this page
+
+\`pnpm instawards:transactions ${flag}\` rewrites it from the snapshot named at the top, and
+\`pnpm instawards:transactions ${flag} --check\` fails when it is out of date. A new
+\`swapper-flows-live-*.json\` from \`pnpm instawards:metrics ${flag} --flows\` is picked up
+automatically, being the newest by date.
+`;
+}
+
+/** The router verification steps live in Sprint 1's evidence README. */
+const routerHowTo = (sprint: SprintConfig) =>
+  `${linkFromEvidence(sprint, `${SPRINTS[1].evidenceDir}/README.md`)}#how-to-verify-the-router`;
+
+const SESSION_KEY = `"Session" is the kind of account that ran the flow: \`admin\` is the team, \`judge\` the QA account,
+\`sandbox\` a no-account visitor, and \`user\` a registered account. "Evidence" marks a transaction
+a deliverable's evidence pack also records, with the full request and response there.`;
+
+const DEPLOYMENTS_INTRO = `## Deployments
+
+The \`deploy_pipeline\` call that created each flow above, through the application's own factory
+[\`CBFZTEZZ…ZJNK\`](${EXPLORER}/contract/CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK).
+Each deployed swapper runs the same uploaded binary,
+[WASM \`e9482ff0…b23d1a\`](https://api.stellar.expert/explorer/testnet/wasm/e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a).`;

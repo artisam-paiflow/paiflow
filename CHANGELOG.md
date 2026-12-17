@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- `pnpm instawards:metrics` and `pnpm instawards:transactions` take
+  `--sprint=1|2` from a shared `scripts/instawards-sprint.ts` config. The
+  default stays Sprint 1, so existing runs and outputs are unchanged; Sprint 2
+  uses `docs/instawards/sprint-2/evidence`, links its own SOW and has no
+  archive section. The Sprint 2 start date is provisional.
+
 - `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
   maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.
   `--no-extend-ttl` opts out; TTL helpers are shared with `contracts:extend-ttl`.

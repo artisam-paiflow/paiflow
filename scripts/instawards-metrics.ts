@@ -23,11 +23,24 @@
  *
  *   railway tcp-proxy delete --project <id> -e staging -s postgres-staging-archive -y <proxy-id>
  *
+ * SPRINT 2 reads the live database (service `Postgres`; see
+ * docs/instawards/metrics.md for building its DATABASE_URL through a temporary
+ * proxy) and writes into the Sprint 2 evidence directory:
+ *
+ *   … pnpm -s tsx scripts/instawards-metrics.ts --sprint=2 --source="…" \
+ *     > docs/instawards/sprint-2/evidence/metrics-live-$(date +%F).json
+ *   … pnpm -s tsx scripts/instawards-metrics.ts --sprint=2 --flows \
+ *     > docs/instawards/sprint-2/evidence/swapper-flows-live-$(date +%F).json
+ *
  * Options:
- *   --since=2026-09-07   start of the counting window (default: sprint start)
+ *   --sprint=1|2         which sprint's settings to use (default 1); see
+ *                        scripts/instawards-sprint.ts. Sprint 2's start date
+ *                        there is provisional until confirmed.
+ *   --since=2026-09-07   start of the counting window (default: the sprint's start)
  *   --wasm-count=1       contract WASM binaries uploaded to testnet for the sprint
  *   --flows              emit the executed swapper-flow list instead of the metrics
- *                        (the evidence file d1/14-swapper-flows.json)
+ *                        (Sprint 1's d1/14-swapper-flows.json, or a
+ *                        swapper-flows-live-*.json that instawards:transactions reads)
  *   --source="…"         how the snapshot names the database it read. Defaults to
  *                        naming DATABASE_URL rather than asserting which system
  *                        that is; pass the descriptive label when running against
@@ -38,6 +51,7 @@
 import { config as dotenvConfig } from "dotenv";
 import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { sprintConfig, swapperFlowsListing } from "./instawards-sprint";
 
 // Neither call overrides, so dotenv's first-write-wins gives shell > .env.local
 // > .env. That ordering is the point of this script: `railway run` exports the
@@ -46,7 +60,7 @@ import { PrismaClient } from "@prisma/client";
 dotenvConfig({ path: resolve(".env.local") });
 dotenvConfig({ path: resolve(".env") });
 
-const SPRINT_START = "2026-09-07";
+const SPRINT = sprintConfig(process.argv.slice(2));
 
 /** Owners reported by name in the evidence file. These are the project's own
  *  operational accounts, and naming them tells a reviewer which runs were the
@@ -155,7 +169,7 @@ async function count(rows: Promise<{ n: bigint }[]>): Promise<number> {
 }
 
 async function main() {
-  const since = arg("since", SPRINT_START);
+  const since = arg("since", SPRINT.start);
   // The snapshot is committed as evidence, so it must not claim a provenance the
   // run cannot support: DATABASE_URL decides which database is read, and only the
   // operator knows what that is. The default says exactly that.
@@ -239,7 +253,7 @@ async function main() {
         met: swapperFlows >= 5,
         definition:
           "COUNT(DISTINCT deploymentId) FROM ContractEvent WHERE payload.topics[0] = 'swap'",
-        note: `Each is a confirmed deployment whose swapper emitted a swap event through the Soroswap router, across ${swapTransactions} swap transactions; listed in d1/14-swapper-flows.json`,
+        note: `Each is a confirmed deployment whose swapper emitted a swap event through the Soroswap router, across ${swapTransactions} swap transactions; ${swapperFlowsListing(SPRINT)}`,
       },
       distinctWalletsDeploying: {
         value: walletsDeploying,
