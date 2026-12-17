@@ -5,6 +5,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
+  maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.
+  `--no-extend-ttl` opts out; TTL helpers are shared with `contracts:extend-ttl`.
+
 - Fix `pnpm audit` advisories by raising transitive dependency overrides:
   `dompurify` 3.5.0+ (SAFE_FOR_TEMPLATES bypasses), `ws` 8.23.0+ (pong
   memory-exhaustion DoS), `protobufjs` 7.6.6+ (unbounded recursion, malformed
