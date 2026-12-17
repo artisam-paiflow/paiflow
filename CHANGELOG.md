@@ -5,6 +5,26 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix `pnpm audit` advisories by raising transitive dependency overrides:
+  `dompurify` 3.5.0+ (SAFE_FOR_TEMPLATES bypasses), `ws` 8.23.0+ (pong
+  memory-exhaustion DoS), `protobufjs` 7.6.6+ (unbounded recursion, malformed
+  input decoding), `vite` 6.4.6+ (network-exposed dev server RCE),
+  `minimatch` 11.0.8+, and new `cross-spawn@7` 7.1.1+, `semver@7` 7.8.6+ and
+  `terser@5` 5.51.3+ overrides.
+
+- Remove unused runtime dependencies `@auth/prisma-adapter`,
+  `@tanstack/react-query`, `class-variance-authority`, `qrcode.react` and
+  `zustand` (#1251).
+
+- Fix `pnpm audit` advisories: update Next.js to 15.5.29 (SVG image
+  optimization bypass, HttpOnly cookie exposure, cross-client response
+  injection) and override the transitive `effect` dependency to 3.22.1 or
+  later (Schema.TemplateLiteral ReDoS) used by Prisma config.
+
+- Update dev tooling patch releases: Tailwind CSS and `@tailwindcss/postcss`
+  4.3.5, PostCSS 8.5.33, `@testing-library/user-event` 14.6.13 and
+  `typedoc-plugin-markdown` 4.14.1; regenerate `homepage/styles.css`.
+
 - Add conditional artifact configuration separate from legacy/template registry
   slots, protect legacy upload/sync writers from conditional binaries, and retain
   admitted deployment recovery when fresh preparation is unavailable. Add local

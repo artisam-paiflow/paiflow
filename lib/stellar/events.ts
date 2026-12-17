@@ -2,7 +2,16 @@ import "server-only";
 import { projectConfigurationEvent } from "./configuration-events";
 import { projectConditionalRouteEvent } from "./conditional-route-events";
 import { Prisma } from "@prisma/client";
-import { TransactionBuilder, Address, StrKey, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import {
+  FeeBumpTransaction,
+  Transaction,
+  TransactionBuilder,
+  Address,
+  StrKey,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
 import { runDeploymentWork } from "@/lib/deployments/service-work";
 import { AppError } from "@/lib/errors";
 import { EventKind, TemplateKind } from "@prisma/client";
@@ -564,24 +573,14 @@ function convertBigInts<T>(value: T): T {
   }
   return value;
 }
-function transactionFromEnvelope(envelopeXdr: string): {
-  operations: unknown[];
-} | null {
-  let tx;
+function transactionFromEnvelope(envelopeXdr: string): Transaction | null {
+  let tx: Transaction | FeeBumpTransaction;
   try {
     tx = TransactionBuilder.fromXDR(envelopeXdr, stellarPassphrase());
   } catch {
     return null;
   }
-  if ((tx as any).innerTransaction) {
-    tx = (tx as any).innerTransaction;
-  }
-  if ("operations" in tx) {
-    return tx as {
-      operations: unknown[];
-    };
-  }
-  return null;
+  return tx instanceof FeeBumpTransaction ? tx.innerTransaction : tx;
 }
 export function detectAllowanceFromEnvelope(envelopeXdr: string): {
   tokenContractAddress: string;
@@ -592,9 +591,8 @@ export function detectAllowanceFromEnvelope(envelopeXdr: string): {
   const tx = transactionFromEnvelope(envelopeXdr);
   if (!tx) return null;
   for (const op of tx.operations) {
-    const anyOp = op as any;
-    if (anyOp.type !== "invokeHostFunction" || !anyOp.func) continue;
-    const hostFn = anyOp.func as xdr.HostFunction;
+    if (op.type !== "invokeHostFunction") continue;
+    const hostFn = op.func;
     if (hostFn.switch().value !== xdr.HostFunctionType.hostFunctionTypeInvokeContract().value)
       continue;
     const invoke = hostFn.invokeContract();
