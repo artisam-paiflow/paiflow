@@ -1,8 +1,12 @@
 /**
- * The pure half of `scripts/instawards-transactions.ts`: turns swapper-flow
- * snapshots already read from disk into the transaction-list page. No file
- * system access, so the page's shape per sprint can be unit tested.
+ * The page half of `scripts/instawards-transactions.ts`: turns swapper-flow
+ * snapshots into the transaction-list page. `renderPage` takes snapshots
+ * already read and touches no files, so the page's shape per sprint can be
+ * unit tested; `renderSprintPage` reads a sprint's committed snapshots, so a
+ * test can rebuild the committed page exactly as the script does.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { type SprintConfig, linkFromEvidence, SPRINTS } from "./instawards-sprint";
 
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
@@ -253,3 +257,55 @@ The \`deploy_pipeline\` call that created each flow above, through the applicati
 [\`CBFZTEZZ…ZJNK\`](${EXPLORER}/contract/CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK).
 Each deployed swapper runs the same uploaded binary,
 [WASM \`e9482ff0…b23d1a\`](https://api.stellar.expert/explorer/testnet/wasm/e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a).`;
+
+const PACKS = ["d1", "d2", "d3", "d4"];
+
+function readFlows(evidenceDir: string, name: string): FlowList {
+  const flows = JSON.parse(readFileSync(path.join(evidenceDir, name), "utf8")) as Flow[];
+  return { name, flows };
+}
+
+function newestLive(evidenceDir: string): string {
+  const files = readdirSync(evidenceDir)
+    .filter((f) => /^swapper-flows-live-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .sort();
+  const last = files.at(-1);
+  if (!last) throw new Error(`no swapper-flows-live-*.json in ${evidenceDir}`);
+  return last;
+}
+
+/** Transaction hash → the deliverables whose evidence records it. */
+export function packMentions(evidenceDir: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const pack of PACKS) {
+    let files: string[];
+    try {
+      files = readdirSync(path.join(evidenceDir, pack));
+    } catch {
+      continue;
+    }
+    for (const f of files) {
+      // The swapper-flow list is the table's source, and an OpenAPI document's
+      // examples reuse real hashes without being a record of that run.
+      if (!f.endsWith(".json") || /swapper-flows|openapi/.test(f)) continue;
+      const json: unknown = JSON.parse(readFileSync(path.join(evidenceDir, pack, f), "utf8"));
+      for (const hash of txHashes(json)) {
+        const packs = out.get(hash) ?? [];
+        if (!packs.includes(pack)) packs.push(pack);
+        out.set(hash, packs);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The sprint's page, unformatted, from the committed snapshots in
+ * `evidenceDir`: the newest live list, the archive list if the sprint has one,
+ * and the deliverables' evidence packs.
+ */
+export function renderSprintPage(sprint: SprintConfig, evidenceDir: string): string {
+  const live = readFlows(evidenceDir, newestLive(evidenceDir));
+  const archive = sprint.archiveFlows ? readFlows(evidenceDir, sprint.archiveFlows) : null;
+  return renderPage({ sprint, archive, live, mentions: packMentions(evidenceDir) });
+}

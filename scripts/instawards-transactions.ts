@@ -25,66 +25,23 @@
  *   pnpm instawards:transactions --sprint=2            # write the Sprint 2 page
  *   pnpm instawards:transactions --sprint=2 --check
  */
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { format, resolveConfig } from "prettier";
-import { type SprintConfig, sprintConfig } from "./instawards-sprint";
-import { type Flow, type FlowList, renderPage, txHashes } from "./instawards-transactions-page";
+import { sprintConfig } from "./instawards-sprint";
+import { renderSprintPage } from "./instawards-transactions-page";
 
 const SPRINT = sprintConfig(process.argv.slice(2));
 const EVIDENCE = SPRINT.evidenceDir;
 const OUT = path.join(EVIDENCE, "transactions.md");
-const PACKS = ["d1", "d2", "d3", "d4"];
-
-function readFlows(name: string): FlowList {
-  const flows = JSON.parse(readFileSync(path.join(EVIDENCE, name), "utf8")) as Flow[];
-  return { name, flows };
-}
-
-function newestLive(): string {
-  const files = readdirSync(EVIDENCE)
-    .filter((f) => /^swapper-flows-live-\d{4}-\d{2}-\d{2}\.json$/.test(f))
-    .sort();
-  const last = files.at(-1);
-  if (!last) throw new Error(`no swapper-flows-live-*.json in ${EVIDENCE}`);
-  return last;
-}
-
-/** Transaction hash → the deliverables whose evidence records it. */
-function packMentions(): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const pack of PACKS) {
-    let files: string[];
-    try {
-      files = readdirSync(path.join(EVIDENCE, pack));
-    } catch {
-      continue;
-    }
-    for (const f of files) {
-      // The swapper-flow list is the table's source, and an OpenAPI document's
-      // examples reuse real hashes without being a record of that run.
-      if (!f.endsWith(".json") || /swapper-flows|openapi/.test(f)) continue;
-      const json: unknown = JSON.parse(readFileSync(path.join(EVIDENCE, pack, f), "utf8"));
-      for (const hash of txHashes(json)) {
-        const packs = out.get(hash) ?? [];
-        if (!packs.includes(pack)) packs.push(pack);
-        out.set(hash, packs);
-      }
-    }
-  }
-  return out;
-}
-
-function render(sprint: SprintConfig): string {
-  const live = readFlows(newestLive());
-  const archive = sprint.archiveFlows ? readFlows(sprint.archiveFlows) : null;
-  return renderPage({ sprint, archive, live, mentions: packMentions() });
-}
 
 async function main() {
   const flag = SPRINT.sprint === 1 ? "" : ` --sprint=${SPRINT.sprint}`;
   // Formatted as the pre-commit hook would, so --check compares like with like.
-  const page = await format(render(SPRINT), { ...(await resolveConfig(OUT)), parser: "markdown" });
+  const page = await format(renderSprintPage(SPRINT, EVIDENCE), {
+    ...(await resolveConfig(OUT)),
+    parser: "markdown",
+  });
   if (process.argv.includes("--check")) {
     if (readFileSync(OUT, "utf8") !== page) {
       console.error(`${OUT} is stale; run pnpm instawards:transactions${flag}`);

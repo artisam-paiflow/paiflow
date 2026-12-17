@@ -1,9 +1,13 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { format, resolveConfig } from "prettier";
 import { describe, expect, it } from "vitest";
 import { SPRINTS } from "../../../scripts/instawards-sprint";
 import {
   type Flow,
   type FlowList,
   renderPage,
+  renderSprintPage,
   units,
 } from "../../../scripts/instawards-transactions-page";
 
@@ -113,5 +117,20 @@ describe("units", () => {
   it("prints whole units when exact and all 7 decimals otherwise", () => {
     expect(units("100000000")).toBe("10");
     expect(units("10000001")).toBe("1.0000001");
+  });
+});
+
+describe("the committed Sprint 1 page", () => {
+  // CI does not run `pnpm instawards:transactions --check`, so this rebuilds
+  // the page from the same committed snapshots, formats it the same way, and
+  // requires the committed file byte for byte.
+  it("is what the script renders from the committed snapshots", async () => {
+    const evidence = path.resolve(__dirname, "../../..", SPRINTS[1].evidenceDir);
+    const out = path.join(evidence, "transactions.md");
+    const page = await format(renderSprintPage(SPRINTS[1], evidence), {
+      ...(await resolveConfig(out)),
+      parser: "markdown",
+    });
+    expect(page).toBe(readFileSync(out, "utf8"));
   });
 });

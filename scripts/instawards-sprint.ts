@@ -51,7 +51,7 @@ export function parseSprint(argv: readonly string[]): SprintNumber {
   if (hits.length > 1) throw new Error("--sprint given more than once");
   const value = hits[0]!.slice("--sprint=".length);
   if (value === "1" || value === "2") return Number(value) as SprintNumber;
-  throw new Error(`Invalid --sprint: expected --sprint=1 or --sprint=2`);
+  throw new Error(`Invalid --sprint: expected --sprint=1 or --sprint=2, got "${value}"`);
 }
 
 export function sprintConfig(argv: readonly string[]): SprintConfig {
