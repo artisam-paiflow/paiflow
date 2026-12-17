@@ -5,6 +5,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Add the Instawards Sprint 2 documentation skeleton under `docs/instawards/sprint-2/`
+  and the Sprint 2 Statement of Work, reproduced verbatim (#1264–#1267).
+
 - A terminal transaction outcome (`CONFIRMED` or `FAILED`) is now always
   recorded. Concurrent resend bookkeeping or send outcomes could previously
   exhaust the outcome write's retries and leave the row non-terminal; the
