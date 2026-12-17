@@ -1,7 +1,8 @@
 #!/usr/bin/env tsx
 /**
- * Snapshots the Instawards success metrics (SOW §6.3 and §3.8) from the
- * application's own database, read-only, with the same definitions every time.
+ * Snapshots the Instawards success metrics (each sprint's SOW §6.3 and §3.8)
+ * from the application's own database, read-only, with the same definitions
+ * every time. Each sprint's targets are in scripts/instawards-metrics-snapshot.ts.
  *
  * WHICH DATABASE: on 16 September 2026 the beta moved onto the staging service,
  * which was repointed at a new Postgres holding a copy of the beta's data. The
@@ -23,11 +24,25 @@
  *
  *   railway tcp-proxy delete --project <id> -e staging -s postgres-staging-archive -y <proxy-id>
  *
+ * SPRINT 2 reads the live database (service `Postgres`; see
+ * docs/instawards/metrics.md for building its DATABASE_URL through a temporary
+ * proxy) and writes into the Sprint 2 evidence directory:
+ *
+ *   … pnpm -s tsx scripts/instawards-metrics.ts --sprint=2 --source="…" \
+ *     > docs/instawards/sprint-2/evidence/metrics-live-$(date +%F).json
+ *   … pnpm -s tsx scripts/instawards-metrics.ts --sprint=2 --flows \
+ *     > docs/instawards/sprint-2/evidence/swapper-flows-live-$(date +%F).json
+ *
  * Options:
- *   --since=2026-09-07   start of the counting window (default: sprint start)
- *   --wasm-count=1       contract WASM binaries uploaded to testnet for the sprint
+ *   --sprint=1|2         which sprint's settings to use (default 1); see
+ *                        scripts/instawards-sprint.ts.
+ *   --since=2026-09-07   start of the counting window (default: the sprint's start)
+ *   --wasm-count=1       contract WASM binaries uploaded to testnet. Sprint 1 only:
+ *                        Sprint 2 reports the hashes and contract IDs recorded in
+ *                        instawards-sprint.ts and rejects the flag.
  *   --flows              emit the executed swapper-flow list instead of the metrics
- *                        (the evidence file d1/14-swapper-flows.json)
+ *                        (Sprint 1's d1/14-swapper-flows.json, or a
+ *                        swapper-flows-live-*.json that instawards:transactions reads)
  *   --source="…"         how the snapshot names the database it read. Defaults to
  *                        naming DATABASE_URL rather than asserting which system
  *                        that is; pass the descriptive label when running against
@@ -38,6 +53,9 @@
 import { config as dotenvConfig } from "dotenv";
 import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { snapshotMetrics, snapshotNote } from "./instawards-metrics-snapshot";
+import { sprintConfig } from "./instawards-sprint";
+import { countSwapRuns } from "./instawards-swap-runs";
 
 // Neither call overrides, so dotenv's first-write-wins gives shell > .env.local
 // > .env. That ordering is the point of this script: `railway run` exports the
@@ -46,7 +64,7 @@ import { PrismaClient } from "@prisma/client";
 dotenvConfig({ path: resolve(".env.local") });
 dotenvConfig({ path: resolve(".env") });
 
-const SPRINT_START = "2026-09-07";
+const SPRINT = sprintConfig(process.argv.slice(2));
 
 /** Owners reported by name in the evidence file. These are the project's own
  *  operational accounts, and naming them tells a reviewer which runs were the
@@ -155,11 +173,18 @@ async function count(rows: Promise<{ n: bigint }[]>): Promise<number> {
 }
 
 async function main() {
-  const since = arg("since", SPRINT_START);
+  const since = arg("since", SPRINT.start);
   // The snapshot is committed as evidence, so it must not claim a provenance the
   // run cannot support: DATABASE_URL decides which database is read, and only the
   // operator knows what that is. The default says exactly that.
   const source = arg("source", DEFAULT_SOURCE);
+  // Sprint 2 reports the WASM hashes recorded in instawards-sprint.ts, so a
+  // count given on the command line would be silently ignored: refuse it.
+  if (SPRINT.sprint !== 1 && process.argv.slice(2).some((a) => a.startsWith("--wasm-count"))) {
+    throw new Error(
+      `--wasm-count applies to Sprint 1 only; Sprint ${SPRINT.sprint} reports the WASM hashes and contract IDs recorded in scripts/instawards-sprint.ts`,
+    );
+  }
   const wasmUploaded = Number(arg("wasm-count", "1"));
   if (!Number.isSafeInteger(wasmUploaded) || wasmUploaded < 0) {
     throw new Error(`Invalid --wasm-count: expected a non-negative integer`);
@@ -215,76 +240,30 @@ async function main() {
   const eventsAllTime = await count(db.$queryRaw`
     SELECT COUNT(*)::bigint AS n FROM "ContractEvent"`);
 
+  // Only Sprint 2 splits swap runs by path; the Sprint 1 archive is left as it was read.
+  const swapRuns = SPRINT.sprint === 2 ? await countSwapRuns(db, windowStart) : undefined;
+
+  const note = snapshotNote(SPRINT);
   const snapshot = {
     snapshotAt: new Date().toISOString(),
     source: `${source} Window: rows created on or after ${windowStart.toISOString()}, Stellar testnet. Generated by scripts/instawards-metrics.ts.`,
-    metrics: {
-      uniqueFlowsDeployed: {
-        value: deployments,
-        target: "≥ 5",
-        met: deployments >= 5,
-        definition: `COUNT(*) FROM Deployment WHERE status = 'CONFIRMED' AND createdAt >= ${since}`,
-        note: `${distinctFlows} distinct Flow ids; a flow deployed twice counts twice, matching 'deployments' in the SOW wording`,
-      },
-      contractExecutionsEventsPublished: {
-        value: events,
-        target: "≥ 60",
-        met: events >= 60,
-        definition: "COUNT(*) FROM ContractEvent joined to deployments created in the window",
-        note: "Rows the app decoded and published to the live feed. On-chain each swap transaction emits 12 contract events, so the raw on-chain count is higher; the app-recorded figure is the one reported.",
-      },
-      uniqueSwapperFlowsExecutedOnTestnet: {
-        value: swapperFlows,
-        target: "≥ 5",
-        met: swapperFlows >= 5,
-        definition:
-          "COUNT(DISTINCT deploymentId) FROM ContractEvent WHERE payload.topics[0] = 'swap'",
-        note: `Each is a confirmed deployment whose swapper emitted a swap event through the Soroswap router, across ${swapTransactions} swap transactions; listed in d1/14-swapper-flows.json`,
-      },
-      distinctWalletsDeploying: {
-        value: walletsDeploying,
-        target: "≥ 6",
-        met: walletsDeploying >= 6,
-        definition: `COUNT(DISTINCT sourceAccount) FROM Deployment WHERE status = 'CONFIRMED' AND createdAt >= ${since}`,
-        note: "SOW §3.8, not §6.3",
-      },
-      contractWasmUploaded: {
-        value: wasmUploaded,
-        target: "≥ 1",
-        met: wasmUploaded >= 1,
-        definition:
-          "Swapper WASM e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a on testnet; ContractTemplate SWAPPER/TESTNET row points at it and every public-app swap flow instantiates it",
-      },
-      publicTestnetUrlLive: {
-        value: "https://paiflow.xyz",
-        target: "Yes",
-        met: true,
-        definition: "Public app on Stellar testnet, reachable with no account via the sandbox",
-      },
-      demoVideoPublished: {
-        value: false,
-        target: "Yes",
-        met: false,
-        definition: "SOW §5.1 week 4 deliverable; the D1 screen recording is not the demo video",
-      },
-      distinctWalletsConnected: {
-        value: walletsConnected,
-        definition: `COUNT(DISTINCT metadata.address) FROM AuditLog WHERE action = 'WALLET_CONNECT' AND createdAt >= ${since}`,
-      },
-      sandboxSessions: {
-        value: sandboxSessions,
-        definition: "COUNT(*) FROM User WHERE role = 'SANDBOX'",
-      },
-      usersTotal: { value: usersTotal },
-      deploymentsAllTime: {
-        value: deploymentsAllTime,
-        definition: "COUNT(*) FROM Deployment WHERE status = 'CONFIRMED', no window",
-      },
-      contractEventsAllTime: {
-        value: eventsAllTime,
-        definition: "COUNT(*) FROM ContractEvent, no window",
-      },
-    },
+    ...(note ? { note } : {}),
+    metrics: snapshotMetrics(SPRINT, {
+      since,
+      deployments,
+      distinctFlows,
+      events,
+      swapperFlows,
+      swapTransactions,
+      walletsDeploying,
+      walletsConnected,
+      sandboxSessions,
+      usersTotal,
+      deploymentsAllTime,
+      eventsAllTime,
+      wasmUploaded,
+      swapRuns,
+    }),
   };
 
   console.log(JSON.stringify(snapshot, null, 2));
