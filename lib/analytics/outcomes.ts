@@ -74,7 +74,12 @@ export async function recordTransactionOutcome(
 ) {
   try {
     let confirmedDeploymentId: string | null = null;
+    const terminal = TERMINAL_OUTCOMES.includes(outcome);
     const changed = await db.$transaction(async (tx) => {
+      // Finality must always be recorded (#1257). Hold the row so concurrent resend
+      // reservations and outcome writes wait instead of exhausting the retries below.
+      if (terminal)
+        await tx.$queryRaw`SELECT 1 FROM "SignedTransaction" WHERE "txHash" = ${txHash.toLowerCase()} FOR UPDATE`;
       for (let retries = 0; retries < 5; retries++) {
         const row = await tx.signedTransaction.findUnique({
           where: { txHash: txHash.toLowerCase() },
@@ -164,7 +169,9 @@ export async function recordTransactionOutcome(
             id: row.id,
             outcome: row.outcome,
             outcomeRevision: row.outcomeRevision,
-            submissionRevision: row.submissionRevision,
+            // Finality is a fact of the hash, not of a send: a resend reserved since the
+            // read cannot make it stale. Non-terminal outcomes still depend on the send.
+            ...(terminal ? {} : { submissionRevision: row.submissionRevision }),
           },
           data: {
             outcome,

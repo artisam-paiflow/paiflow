@@ -41,6 +41,7 @@ const db = vi.hoisted(() => ({
   contractEvent: { findFirst: vi.fn() },
   auditLog: { findFirst: vi.fn() },
   deployment: { findUnique: vi.fn() },
+  $queryRaw: vi.fn(async () => []),
   $transaction: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db }));
