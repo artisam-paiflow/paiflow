@@ -5,6 +5,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Add the Instawards Sprint 2 documentation skeleton under `docs/instawards/sprint-2/`
+  and the Sprint 2 Statement of Work, reproduced verbatim (#1264–#1267).
+
 - `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
   maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.
   `--no-extend-ttl` opts out; TTL helpers are shared with `contracts:extend-ttl`.
