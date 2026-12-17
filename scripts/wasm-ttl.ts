@@ -58,15 +58,26 @@ export async function liveUntil(server: rpc.Server, key: xdr.LedgerKey): Promise
   return entry?.liveUntilLedgerSeq ?? null;
 }
 
+/** The extension was sent but not confirmed in time: it may still land and
+ *  consume the source account's next sequence number. */
+export class ExtendTtlTimeoutError extends Error {
+  constructor(readonly txHash: string) {
+    super(`transaction polling timed out after 20 attempts (hash ${txHash})`);
+    this.name = "ExtendTtlTimeoutError";
+  }
+}
+
 /** Submits one extendFootprintTtl for `key` and waits for SUCCESS. Loads the
  *  source account itself, so callers holding a cached Account must reload it
- *  before building their next transaction. */
+ *  before building their next transaction. `onFee` receives the assembled
+ *  transaction's total fee (stroops) before it is sent. */
 export async function submitExtendTtl(
   server: rpc.Server,
   kp: Keypair,
   passphrase: string,
   key: xdr.LedgerKey,
   extendTo: number,
+  onFee?: (feeStroops: string) => void,
 ): Promise<string> {
   const account = await server.getAccount(kp.publicKey());
 
@@ -82,6 +93,7 @@ export async function submitExtendTtl(
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulate failed: ${sim.error}`);
 
   const prepared = rpc.assembleTransaction(tx, sim).build();
+  onFee?.(prepared.fee);
   prepared.sign(kp);
 
   const send = await server.sendTransaction(prepared);
@@ -99,7 +111,7 @@ export async function submitExtendTtl(
     await new Promise((r) => setTimeout(r, 1500));
   }
 
-  throw new Error(`transaction polling timed out after 20 attempts (hash ${send.hash})`);
+  throw new ExtendTtlTimeoutError(send.hash);
 }
 
 export type CodeExtension =
@@ -115,6 +127,7 @@ export async function extendCodeToMax(
   kp: Keypair,
   passphrase: string,
   wasmHash: string,
+  onFee?: (feeStroops: string) => void,
 ): Promise<CodeExtension> {
   const key = codeKey(wasmHash);
   const before = await liveUntil(server, key);
@@ -124,6 +137,6 @@ export async function extendCodeToMax(
   const latest = (await server.getLatestLedger()).sequence;
   if (before >= latest + extendTo) return { status: "skipped", before };
 
-  const txHash = await submitExtendTtl(server, kp, passphrase, key, extendTo);
+  const txHash = await submitExtendTtl(server, kp, passphrase, key, extendTo, onFee);
   return { status: "extended", before, after: await liveUntil(server, key), txHash };
 }

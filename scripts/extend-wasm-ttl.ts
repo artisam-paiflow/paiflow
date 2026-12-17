@@ -199,6 +199,7 @@ async function main() {
         passphrase,
         key,
         extendTo,
+        (fee) => console.log(`[ttl] ${label} ${name} fee ${fee} stroops`),
       );
       const after = await liveUntil(server, key);
       console.log(`[ttl] ${label} ${name} extended ${before} -> ${after} in tx ${txHash}`);

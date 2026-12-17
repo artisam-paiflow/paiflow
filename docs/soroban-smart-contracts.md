@@ -526,13 +526,30 @@ Flow, per artifact:
 4. Build `Operation.uploadContractWasm({ wasm })`, simulate against Soroban
    RPC, assemble with the simulation result (sets resource fees), sign with the
    `UPLOADER_SECRET` keypair, submit, and wait for finality.
-5. Write `STELLAR_WASM_HASH_{KIND}_{TESTNET|MAINNET}` into `.env.local`.
+5. Record the hash in `ContractTemplate` for the network.
 6. Extend the new code entry to the network's maximum TTL (`extendFootprintTtl`,
-   shared with `pnpm contracts:extend-ttl` via `scripts/wasm-ttl.ts`). A fresh upload
-   otherwise lives only the minimum persistent TTL (~7 days on testnet) and archives
-   before it is used. A failed extension never undoes the upload: the script prints the
-   manual `pnpm contracts:extend-ttl --network=<net> --hash=<hash>` command and exits
-   non-zero. `--no-extend-ttl` skips this step.
+   shared with `pnpm contracts:extend-ttl` via `scripts/wasm-ttl.ts`), logging the
+   fee first. A fresh upload otherwise lives only the minimum persistent TTL (~7 days
+   on testnet) and archives before it is used. `--no-extend-ttl` skips this step.
+
+After the loop, every uploaded hash is written to
+`STELLAR_WASM_HASH_{KIND}_{TESTNET|MAINNET}` in `.env.local` in one write, which also
+runs when a later artifact fails, so the file and the DB never drift apart.
+
+**If an extension fails,** the upload stands and the script exits non-zero, which stops
+`pnpm contracts:deploy` before `deploy-factory` and `update-hashes`. Re-running
+`contracts:upload` will not retry it: the hash now matches `.env.local`, so the
+artifact is skipped. Recover by hand:
+
+1. Run the `pnpm contracts:extend-ttl --network=<net> --hash=<hash>` command the script
+   printed.
+2. Continue with `pnpm contracts:deploy-factory` and `pnpm contracts:update-hashes`.
+
+If the extension **timed out** rather than failed, the script also stops uploading the
+remaining artifacts, because the unconfirmed extension may still consume the next
+sequence number. Wait for the printed transaction to settle, then re-run
+`contracts:upload` (already-uploaded artifacts are skipped) and extend any hash it
+reported.
 
 Uploading is **idempotent per network**: identical bytes produce the same hash,
 and the network already holds the code.
