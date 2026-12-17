@@ -126,7 +126,12 @@ export function ensureTemplate(conn: AdminConnection, name: string): boolean {
     // TEMPLATE fails while any other session is connected to the source.
     psql(conn, `ALTER DATABASE "${name}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false`);
   } catch (error) {
-    dropTemplate(conn, name);
+    try {
+      dropTemplate(conn, name);
+    } catch {
+      // Keep the migrate error: it is the one worth reporting. A half-built
+      // database left behind is dropped and rebuilt by the next call.
+    }
     throw error;
   }
   return true;

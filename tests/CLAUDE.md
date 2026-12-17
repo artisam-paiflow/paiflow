@@ -22,9 +22,18 @@ DB or turn logging up. No other **schema-backed** variable reaches the suite fro
 not covered.
 
 Tests that need committed rows in an isolated database use `scratchDatabase()`
-(`tests/helpers/scratch-database.ts`, loopback Postgres only). Each one is a clone of a template
-that `tests/unit/global-setup.ts` migrates once per run and drops afterwards; the template is named
-by a hash of `prisma/migrations`, so a changed migration gets a fresh build.
+(`tests/helpers/scratch-database.ts`, loopback Postgres only). Each one is a clone of a
+`qa_template_<hash>` database that `tests/unit/global-setup.ts` migrates. The hash covers
+`prisma/migrations`, so a changed migration gets a fresh build; an unchanged one reuses the template,
+which is **kept between runs** (dropping it would break a concurrent run on the same Postgres).
+
+Every `node`-project run, even of pure unit files, therefore connects to the loopback
+`DATABASE_URL` during global setup, best effort, and builds the template if it is missing. It fails
+fast and carries on when Postgres is unreachable. Old templates are never pruned automatically, as
+another worktree's run may still use one. To clean them up, list them with
+`SELECT datname FROM pg_database WHERE datname LIKE 'qa_template_%';` and, for each one no run is
+using, clear `IS_TEMPLATE` first (Postgres refuses to drop a template):
+`ALTER DATABASE "qa_template_<hash>" WITH IS_TEMPLATE false; DROP DATABASE "qa_template_<hash>";`
 
 Nothing re-scrubs between cases in a file, so a test that mutates `process.env` cleans up after
 itself; one that needs a specific value sets it and calls `vi.resetModules()` to clear `env()`'s

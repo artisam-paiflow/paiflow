@@ -12,8 +12,9 @@ import {
 
 /** Real concurrency needs committed rows. Keep immutable financial fixtures intact
  * and destroy only a new, process-owned database, never tables in the caller DB.
- * Each database is a clone of a template migrated once per run (#1257); the
- * vitest global setup usually builds it, and `start()` builds it if not. */
+ * Each database is a clone of a template migrated once per migrations hash and
+ * kept between runs (#1257); the vitest global setup usually builds it, and
+ * `start()` builds it if not. */
 export function scratchDatabase() {
   if (env().NODE_ENV !== "test")
     throw new Error("Scratch database tests require loopback PostgreSQL in test mode");
