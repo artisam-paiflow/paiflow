@@ -563,7 +563,7 @@ Configured for **Railway** (`.railway/app.json`, `Dockerfile`):
   This app-image change does not set the homepage's selector. The app redirects `/about`, `/privacy`
   and `/terms` there (`next.config.ts`). After editing its HTML, run `pnpm homepage:css` to regenerate
   `homepage/styles.css` from the app's brand tokens.
-- Stellar network pinned per environment via `STELLAR_NETWORK`. Every environment runs `testnet` today, including the Railway environment named `production`, which is used for testing; `paiflow.xyz` points to staging. Mainnet would need a dedicated environment — see [`docs/mainnet-cutover.md`](./docs/mainnet-cutover.md) for the (not yet executed) cutover runbook.
+- Stellar network pinned per environment via `STELLAR_NETWORK`. Every environment runs `testnet` today, including the Railway environment named `production`, which is used for testing; `paiflow.xyz` points to staging. `production` moves to `mainnet` when mainnet is supported — see [`docs/mainnet-cutover.md`](./docs/mainnet-cutover.md) for the (not yet executed) cutover runbook.
 
 ### Further reading
 

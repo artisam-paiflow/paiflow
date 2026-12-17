@@ -524,7 +524,8 @@ Headers, CSP, rate limiting, and redaction are implemented in `next.config.ts`, 
 - A marketplace of community-shared flows.
 - A mobile native app.
 - Mainnet by default. Testnet is the default everywhere, including the Railway environment named
-  `production`; mainnet would need a dedicated mainnet environment (see `docs/mainnet-cutover.md`).
+  `production`; `production` moves to mainnet when mainnet is supported (see
+  `docs/mainnet-cutover.md`).
 
 ---
 

@@ -338,15 +338,15 @@ no-cache, no-transform`, `Connection: keep-alive`, a 25s heartbeat, and an `Abor
 
 - **Current state:** Paiflow runs on **testnet only**; no mainnet environment exists. Staging
   (`beta.app.paiflow.xyz`, which `paiflow.xyz` points to) is the live app. The Railway environment
-  named `production` is used for testing and does **not** run mainnet. The mainnet rules below
-  describe a future mainnet environment — don't assume one exists.
+  named `production` is used for testing and does **not** run mainnet yet; it moves to `mainnet`
+  once mainnet is supported. The mainnet rules below describe that setup — don't assume it exists.
 - Never read the network passphrase from the wallet's runtime config; the server is the source of
   truth.
 - The network is pinned per environment via `STELLAR_NETWORK` (`testnet` everywhere today;
-  `mainnet` only in a future mainnet environment). There is **no** per-deploy picker, **no**
-  `ENABLE_MAINNET` flag, and **no** `MAINNET_ALLOWLIST`. _Who can deploy_ is the auth system's job;
-  _which network_ is the environment's.
-- Once a mainnet environment exists, mainnet writes happen only because its Railway service has
+  `production` moves to `mainnet` once mainnet is supported). There is **no** per-deploy picker,
+  **no** `ENABLE_MAINNET` flag, and **no** `MAINNET_ALLOWLIST`. _Who can deploy_ is the auth
+  system's job; _which network_ is the environment's.
+- Once `production` moves to mainnet, mainnet writes happen only because its Railway service has
   `STELLAR_NETWORK=mainnet`. No in-app override, no per-user allowlist, no confirmation. **The kill
   switch is scaling that service to zero.**
 - Runbook (not yet executed): [`docs/mainnet-cutover.md`](docs/mainnet-cutover.md).
