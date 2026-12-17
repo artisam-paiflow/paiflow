@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { format, resolveConfig } from "prettier";
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import { SPRINTS } from "../../../scripts/instawards-sprint";
 import {
   type Flow,
   type FlowList,
+  NOT_YET_RECORDED,
   renderPage,
   renderSprintPage,
   units,
@@ -65,7 +66,54 @@ describe("renderPage, Sprint 2", () => {
     expect(page).toContain(`/tx/${hash("c")}`);
     expect(page).toContain("| 1 | 1 | [`swapper-flows-live-2026-12-20.json`]");
     expect(page).toContain("`pnpm instawards:transactions --sprint=2` from swapper-flows-live");
-    expect(page).toContain("](../../evidence/README.md#how-to-verify-the-router)");
+  });
+
+  it("names none of Sprint 1's contracts and links its own evidence README", () => {
+    const s1 = SPRINTS[1].contracts;
+    for (const id of [s1.factory!, s1.swapperWasm!]) {
+      expect(page).not.toContain(id);
+      expect(page).not.toContain(id.slice(0, 8));
+    }
+    expect(page).not.toContain("../../evidence/");
+    expect(page).not.toContain("#how-to-verify-the-router");
+    expect(page).toContain("[Sprint 2 evidence index](README.md)");
+  });
+
+  it("says each unrecorded identity is to be recorded after the D1 upload", () => {
+    expect(page).toContain(`own factory\n(${NOT_YET_RECORDED}).`);
+    expect(page).toContain(`The swapper binary each flow runs is ${NOT_YET_RECORDED}.`);
+    expect(page).toContain(`The deposit trigger binary is ${NOT_YET_RECORDED}.`);
+  });
+
+  it("links the identities once they are recorded", () => {
+    const recorded = renderPage({
+      sprint: {
+        ...SPRINTS[2],
+        contracts: { factory: "C".repeat(56), swapperWasm: hash("1"), triggerWasm: hash("2") },
+      },
+      archive: null,
+      live,
+      mentions: new Map(),
+    });
+    expect(recorded).not.toContain(NOT_YET_RECORDED);
+    expect(recorded).toContain(`/contract/${"C".repeat(56)})`);
+    expect(recorded).toContain(`/wasm/${hash("1")})`);
+    expect(recorded).toContain(`Each deposit trigger runs [WASM`);
+    expect(recorded).toContain(`/wasm/${hash("2")})`);
+  });
+
+  it("links deliverables that exist in the Sprint 2 layout", () => {
+    const marked = renderPage({
+      sprint: SPRINTS[2],
+      archive: null,
+      live,
+      mentions: new Map([[hash("b"), ["d1", "d4"]]]),
+    });
+    const evidence = path.resolve(__dirname, "../../..", SPRINTS[2].evidenceDir);
+    const links = [...marked.matchAll(/\]\((\.\.\/deliverables\/d\d\.md)\)/g)].map((m) => m[1]!);
+    expect(links).toEqual(["../deliverables/d1.md", "../deliverables/d4.md"]);
+    for (const link of links) expect(existsSync(path.join(evidence, link))).toBe(true);
+    expect(existsSync(path.join(evidence, "README.md"))).toBe(true);
   });
 
   it("refuses an archive list", () => {

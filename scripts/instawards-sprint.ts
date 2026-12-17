@@ -10,6 +10,22 @@ import path from "node:path";
 
 export type SprintNumber = 1 | 2;
 
+/** A contract identity the sprint's evidence names, or null until it is recorded. */
+export type Recorded = string | null;
+
+/** The on-chain identities a sprint's reports name. Fill a null in only from the
+ *  sprint's own evidence (for Sprint 2, the D1 upload); never carry one over from
+ *  another sprint. */
+export type SprintContracts = {
+  /** The factory whose `deploy_pipeline` created the sprint's flows. */
+  factory: Recorded;
+  /** The swapper WASM hash every flow in the sprint instantiates. */
+  swapperWasm: Recorded;
+  /** The deposit trigger WASM hash. Absent for a sprint whose reports do not
+   *  name it (Sprint 1); null while a sprint that ships one has not recorded it. */
+  triggerWasm?: Recorded;
+};
+
 export type SprintConfig = {
   sprint: SprintNumber;
   /** First day of the counting window (UTC, YYYY-MM-DD); `--since` overrides it. */
@@ -22,6 +38,10 @@ export type SprintConfig = {
    *  relative to `evidenceDir`. Only Sprint 1 has one; later sprints report the
    *  live database alone. */
   archiveFlows: string | null;
+  contracts: SprintContracts;
+  /** Anchor of the router verification steps in the evidence README, or null
+   *  when that README has no such section yet. */
+  routerVerifyAnchor: string | null;
 };
 
 export const DEFAULT_SPRINT: SprintNumber = 1;
@@ -33,6 +53,11 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
     evidenceDir: "docs/instawards/evidence",
     sowPath: "docs/instawards-phase-1-sow.md",
     archiveFlows: "d1/14-swapper-flows.json",
+    contracts: {
+      factory: "CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK",
+      swapperWasm: "e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a",
+    },
+    routerVerifyAnchor: "how-to-verify-the-router",
   },
   2: {
     sprint: 2,
@@ -41,6 +66,10 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
     evidenceDir: "docs/instawards/sprint-2/evidence",
     sowPath: "docs/instawards-sprint-2-sow.md",
     archiveFlows: null,
+    // D1 uploads new deposit trigger and swapper builds and may deploy through a
+    // new factory; record each here from the D1 evidence once it exists.
+    contracts: { factory: null, swapperWasm: null, triggerWasm: null },
+    routerVerifyAnchor: null,
   },
 };
 

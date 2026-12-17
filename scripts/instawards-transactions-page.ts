@@ -7,7 +7,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { type SprintConfig, linkFromEvidence, SPRINTS } from "./instawards-sprint";
+import { type SprintConfig, linkFromEvidence } from "./instawards-sprint";
 
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 
@@ -157,8 +157,7 @@ validation package's "tx hash list for all settlements on Stellar Expert" ([Stat
 
 A settlement here is one swapper execution: a deposit that the flow swapped from XLM to USDC through
 the Soroswap router and paid out, all in one transaction. Each transaction below carries the
-router's \`swap\` event; [How to verify the router](${routerHowTo(sprint)}) shows how to
-check one.
+router's \`swap\` event; ${routerHowTo(sprint)}
 
 The public application's record sits in two databases, so the list does too
 ([metrics](../metrics.md#counting-rules) explains why). **The two are never added together.**
@@ -180,7 +179,7 @@ ${settlementsTable(archive.flows, mentions)}
 
 ${settlementsTable(live.flows, mentions)}
 
-${DEPLOYMENTS_INTRO}
+${deploymentsIntro(sprint)}
 
 ### Archive
 
@@ -217,8 +216,7 @@ validation package's "tx hash list for all settlements on Stellar Expert" for th
 
 A settlement here is one swapper execution: a deposit that the flow swapped from XLM to USDC through
 the Soroswap router and paid out, all in one transaction. Each transaction below carries the
-router's \`swap\` event; [How to verify the router](${routerHowTo(sprint)}) shows how to
-check one.
+router's \`swap\` event; ${routerHowTo(sprint)}
 
 | Flows executed | Settlements | Source |
 | -------------- | ----------- | ------ |
@@ -230,7 +228,7 @@ ${SESSION_KEY}
 
 ${settlementsTable(live.flows, mentions)}
 
-${DEPLOYMENTS_INTRO}
+${deploymentsIntro(sprint)}
 
 ${deploymentsTable(live.flows, mentions)}
 
@@ -243,20 +241,50 @@ automatically, being the newest by date.
 `;
 }
 
-/** The router verification steps live in Sprint 1's evidence README. */
-const routerHowTo = (sprint: SprintConfig) =>
-  `${linkFromEvidence(sprint, `${SPRINTS[1].evidenceDir}/README.md`)}#how-to-verify-the-router`;
+/** The sentence pointing at the sprint's own router verification steps. Sprint 2's
+ *  evidence README has no such section yet, so its page links the README itself. */
+function routerHowTo(sprint: SprintConfig): string {
+  const readme = linkFromEvidence(sprint, `${sprint.evidenceDir}/README.md`);
+  if (sprint.routerVerifyAnchor) {
+    return `[How to verify the router](${readme}#${sprint.routerVerifyAnchor}) shows how to
+check one.`;
+  }
+  return `the [Sprint ${sprint.sprint} evidence index](${readme}) records the contracts and
+transactions, and has no router verification steps yet.`;
+}
 
 const SESSION_KEY = `"Session" is the kind of account that ran the flow: \`admin\` is the team, \`judge\` the QA account,
 \`sandbox\` a no-account visitor, and \`user\` a registered account. "Evidence" marks a transaction
 a deliverable's evidence pack also records, with the full request and response there.`;
 
-const DEPLOYMENTS_INTRO = `## Deployments
+/** Shown in place of an identity the sprint has not recorded yet. */
+export const NOT_YET_RECORDED = "to be recorded after the D1 upload";
 
-The \`deploy_pipeline\` call that created each flow above, through the application's own factory
-[\`CBFZTEZZ…ZJNK\`](${EXPLORER}/contract/CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK).
-Each deployed swapper runs the same uploaded binary,
-[WASM \`e9482ff0…b23d1a\`](https://api.stellar.expert/explorer/testnet/wasm/e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a).`;
+/** The deployments heading and the factory and binaries behind them, from the
+ *  sprint's recorded contract identities; never another sprint's. */
+function deploymentsIntro(sprint: SprintConfig): string {
+  const { factory, swapperWasm, triggerWasm } = sprint.contracts;
+  const factoryText = factory
+    ? `[\`${short(factory)}\`](${EXPLORER}/contract/${factory})`
+    : `(${NOT_YET_RECORDED})`;
+  const wasm = (hash: string) =>
+    `[WASM \`${short(hash, 8, 6)}\`](https://api.stellar.expert/explorer/testnet/wasm/${hash})`;
+  const lines = [
+    "## Deployments",
+    "",
+    `The \`deploy_pipeline\` call that created each flow above, through the application's own factory
+${factoryText}.`,
+  ];
+  lines[2] += swapperWasm
+    ? `\nEach deployed swapper runs the same uploaded binary,\n${wasm(swapperWasm)}.`
+    : `\nThe swapper binary each flow runs is ${NOT_YET_RECORDED}.`;
+  if (triggerWasm !== undefined) {
+    lines[2] += triggerWasm
+      ? `\nEach deposit trigger runs ${wasm(triggerWasm)}.`
+      : `\nThe deposit trigger binary is ${NOT_YET_RECORDED}.`;
+  }
+  return lines.join("\n");
+}
 
 const PACKS = ["d1", "d2", "d3", "d4"];
 

@@ -44,7 +44,17 @@ describe("sprint config", () => {
       evidenceDir: "docs/instawards/evidence",
       sowPath: "docs/instawards-phase-1-sow.md",
       archiveFlows: "d1/14-swapper-flows.json",
+      contracts: {
+        factory: "CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK",
+        swapperWasm: "e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a",
+      },
+      routerVerifyAnchor: "how-to-verify-the-router",
     });
+  });
+
+  it("records no Sprint 2 contract until the D1 upload, and borrows none from Sprint 1", () => {
+    expect(SPRINTS[2].contracts).toEqual({ factory: null, swapperWasm: null, triggerWasm: null });
+    expect(SPRINTS[2].routerVerifyAnchor).toBeNull();
   });
 
   it("points Sprint 2 at its own evidence directory and SOW, with no archive", () => {
