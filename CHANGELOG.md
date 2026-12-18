@@ -5,6 +5,15 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The swapper contract gains `execute_step_protected`, the payer-approved
+  protected swap (Sprint 2 D1), taking the asset, amount, output token,
+  minimum output and quote-expiry ledger. Only the stored parent may call it;
+  it refuses an expired quote (more than 720 ledgers ahead or already past,
+  new error `Expired = 9`) and a wrong output token, swaps exactly `amount`
+  with `min_out` as the minimum, checks the actual increase in its output
+  balance, and forwards exactly that. Existing entry points are unchanged;
+  deployed swappers are not upgraded (#1277).
+
 - Two narrow contract tools for rolling out the protected-swap builds:
   `pnpm contracts:upload-only` uploads exactly the named `.wasm` files and
   extends their TTL without writing the registry or any file, and

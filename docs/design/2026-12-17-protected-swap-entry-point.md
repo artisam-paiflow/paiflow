@@ -1,5 +1,12 @@
 # Protected swap: a payer-signed minimum and quote expiry
 
+> **Amended 2026-12-18 (#1277 implementation):** in `execute_step_protected`, the swapper
+> reads its `asset_out` balance **before** the pre-authorization (steps 4–5 below), because
+> `authorize_as_current_contract` covers only the next contract call; a read in between
+> makes the router's nested transfer fail. The order of the input checks in step 3 (and in
+> `execute_swap_v1`'s step 2) is not specified: it only decides which error code returns
+> when two inputs are wrong.
+>
 > **Decided 2026-12-17; amended 2026-12-18 after a plan review.** This record fixes the
 > contract design of Instawards Sprint 2, Deliverable 1, before any contract code is
 > written. Decisions and their discussion: epic #1264 and its comments; work items
@@ -149,19 +156,20 @@ swapper's output token are set only in their constructors. It is added because:
 2. `parent.require_auth()`.
 3. Check the expiry window; `asset` equals the stored `asset_in`; `asset_out` equals
    the stored `asset_out`; `amount > 0`; `min_out > 0`.
-4. Pre-authorize the router's nested `asset_in.transfer(swapper → pair, amount)`, as
+4. Record the swapper's `asset_out` balance. This must come before the
+   pre-authorization, which covers only the next contract call.
+5. Pre-authorize the router's nested `asset_in.transfer(swapper → pair, amount)`, as
    `do_swap` does.
-5. Record the swapper's `asset_out` balance, call the router's
-   `swap_exact_tokens_for_tokens` with `amount`, `min_out` as `amount_out_min`, the path
-   `[asset_in, asset_out]`, the swapper as recipient and the deadline, then measure the
-   **balance increase**. Require it to be ≥ `min_out`. This is the swapper's own
-   backstop, and it is independent of the router's return value (owner decision
-   2026-12-18): the guarantee rests on tokens actually received, so a router that
-   reports more than it delivers is rejected, and `asset_out` already held by the
-   swapper never counts toward `min_out`. Cost: two balance reads. The subtraction uses
-   checked arithmetic.
-6. Transfer exactly that increase to the single next step and call its `execute_step`.
-7. Emit the existing `swap` event.
+6. Call the router's `swap_exact_tokens_for_tokens` with `amount`, `min_out` as
+   `amount_out_min`, the path `[asset_in, asset_out]`, the swapper as recipient and the
+   deadline, then measure the **balance increase**. Require it to be ≥ `min_out`. This
+   is the swapper's own backstop, and it is independent of the router's return value
+   (owner decision 2026-12-18): the guarantee rests on tokens actually received, so a
+   router that reports more than it delivers is rejected, and `asset_out` already held
+   by the swapper never counts toward `min_out`. Cost: two balance reads. The
+   subtraction uses checked arithmetic.
+7. Transfer exactly that increase to the single next step and call its `execute_step`.
+8. Emit the existing `swap` event.
 
 The protected path is written as its own function, not as a change to `do_swap`, so the
 existing `execute_step` and `receive_and_forward` code paths are not edited. It swaps
