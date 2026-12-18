@@ -2,8 +2,8 @@
 # execute_swap_v1 on the new deposit trigger simulated by Soroban RPC (https://soroban-testnet.stellar.org)
 # against live testnet state at ledger 6311955, 18 December 2026 (UTC), with the test account GA4YWRGU…AZKY3RX as
 # payer and transaction source (source-account authorization, as in 09). Not signed and not submitted: no hash.
-# Only one on-chain failure was approved (16); the contract tests 01 and 03 cover this case with the same
-# Error(Contract, #507) and show that no USDC is paid.
+# The contract tests 01 and 03 cover this case with the same Error(Contract, #507) and show that no USDC is paid.
+# The same call was later signed and submitted: 23 is the real failed testnet transaction (same error, fee only).
 
 Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, the same flow as 09 and 16
 Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…)

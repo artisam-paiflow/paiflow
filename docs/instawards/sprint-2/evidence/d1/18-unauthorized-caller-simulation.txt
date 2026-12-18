@@ -4,6 +4,7 @@
 # live testnet state at ledger 6311955, 18 December 2026 (UTC), with transaction source GC5Q654O…NIN3L6O6, a
 # test account that is not the trigger (it is the flow's recipient). Not signed and not submitted: no hash.
 # Simulated in both of Soroban RPC's auth modes; enforcing mode is the one that shows the refusal.
+# The same call was later signed and submitted: 24 is the real failed testnet transaction (same error, fee only).
 
 Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…); stored parent: the trigger
 Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…), the only caller the swapper accepts
