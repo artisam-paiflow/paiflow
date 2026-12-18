@@ -17,7 +17,7 @@ it, and updates the success metrics.
 | Source   | [github.com/artisam-paiflow/paiflow](https://github.com/artisam-paiflow/paiflow)                                               |
 | Network  | Testnet only. Mainnet is out of scope for this Instaward.                                                                      |
 
-Sprint 1 (Phase 1) has its own book: [Paiflow — Instawards Phase 1](../README.md).
+Sprint 1 (Phase 1) has its own book: [Paiflow — Instawards Phase 1](https://paiflow.gitbook.io/paiflow-docs).
 
 ## How to read this book
 
@@ -47,7 +47,7 @@ address, WASM hash and transaction hash produced during the sprint.
 section per row of the Statement of Work's checklist (§6.2), each with a link to every evidence
 item that §6.1 promises.
 
-The [Statement of Work](../../instawards-sprint-2-sow.md) is reproduced here verbatim as
+The [Statement of Work](sow.md) is reproduced here verbatim as
 submitted on 20 November 2026. It is never edited — where the engineering work turns out to need
 something the SOW did not describe, that is recorded in the weekly report, not by changing
 the SOW.

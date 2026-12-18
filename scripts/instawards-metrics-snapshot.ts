@@ -89,7 +89,7 @@ const sprint1: MetricsBuilder = (c, sprint) => ({
   ...context(c),
 });
 
-/** Sprint 2: the targets of docs/instawards-sprint-2-sow.md that a database
+/** Sprint 2: the targets of docs/instawards/sprint-2/sow.md that a database
  *  can show. Its other §6.3 metrics (the 0 and 100% safeguard targets, the SDK
  *  release) are proved by test results and the npm release in the deliverables'
  *  evidence, not counted here. */
