@@ -4,8 +4,9 @@ Source of truth for the one Google Form testers submit at the end of the
 [round 2 guide](guide.md). Build the form from this page, then put its link in the guide (Markdown
 and HTML) in place of `[SURVEY LINK]` and re-render the PDF.
 
-Keep it short: the recording carries most of what we learn, so the form only collects what the
-recording can't — links, ratings and a few reflections. Mark required questions with **(required)**.
+Keep it short (about five minutes): the recording carries most of what we learn, so the form only
+collects what the recording can't — links, ratings, and the tester's own thoughts on Paiflow and on
+what they just did. English only. Mark required questions with **(required)**.
 
 Form settings: **don't** collect email addresses automatically (question 2 asks for the one that
 matters), **don't** require sign-in, one response per person is enough.
@@ -37,14 +38,30 @@ matters), **don't** require sign-in, one response per person is enough.
 11. Understanding what Freighter asked you to approve.
 12. Checking that the money went to the right people.
 
-## Section 4 — In your own words
+## Section 4 — What happened
 
 13. **Where did you get stuck or slow down the most?** **(required)** — paragraph.
 14. **Was there a moment you weren't sure whether money had moved?** What would have made it
     clear? — paragraph.
-15. **Would you trust a tool like this with real money?** Why or why not? — paragraph.
-16. **If you could change one thing, what would it be?** — paragraph.
-17. **Anything else?** — paragraph.
+15. **How did you feel when your payment went through, or when it didn't?** — paragraph.
+
+## Section 5 — Your thoughts on Paiflow
+
+16. **In one sentence, what does Paiflow do?** **(required)** — paragraph. Help text: "In your own
+    words. There's no wrong answer."
+17. **The flow you built today: when would you, or someone you know, actually use something like
+    it?** — paragraph.
+18. **What was the most useful or interesting part?** — paragraph.
+19. **Would you trust a tool like this with real money?** Why or why not? — paragraph.
+20. **How likely are you to recommend Paiflow to a friend or colleague?** **(required)** — linear
+    scale 0–10, labels "0 = not at all likely", "10 = extremely likely".
+21. **What would make you use Paiflow again?** — paragraph.
+22. **Is there anything you wanted Paiflow to do that it didn't, or anything else to tell us?** —
+    paragraph.
+
+Question 20 is the standard Net Promoter Score question. Score it as the percentage of 9–10
+answers minus the percentage of 0–6 answers (7–8 count toward the total only), so rounds can be
+compared on one number.
 
 ## Matching and the incentive
 

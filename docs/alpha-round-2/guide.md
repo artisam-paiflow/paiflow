@@ -72,8 +72,7 @@ its wallets Payer, Shop and Community fund; here they're **Main**, **Recipient A
 
 1. Go to [varialwallet.com](https://varialwallet.com/) (freighter.app now leads there), click
    **Download**, then **Get extension**.
-2. On the extension store page, check the publisher is **Stellar Development Foundation** —
-   copycat extensions exist. Add it to your browser and pin it to the toolbar.
+2. Add it to your browser and pin it to the toolbar.
 
 ### 1.2 Create your wallet
 
@@ -82,6 +81,8 @@ its wallets Payer, Shop and Community fund; here they're **Main**, **Recipient A
    Terms of Use**, and click **Confirm**.
 3. Click **Show recovery phrase** and write every word down, in order, on paper. Don't screenshot
    it or paste it anywhere. Then tap the words in order when Freighter asks.
+   **Optional:** you can skip writing it down if you'd like. This wallet only holds free testnet
+   money, so losing access to it costs nothing.
 
 - [ ] Freighter shows **You're all set!**
 
@@ -206,7 +207,8 @@ the **English Preview** describes your card.
    - the **link to your recording**;
    - the **address of your deployment page** (copy it from your browser's address bar), or "none"
      if you didn't get that far;
-   - a few ratings and short questions about how it went.
+   - a few ratings, short questions about how it went, and **your thoughts on Paiflow** and the
+     flow you built. It takes about five minutes.
 3. Press **Submit**.
 
 The submitted survey and a working recording link make you eligible for the **₱100** incentive.
