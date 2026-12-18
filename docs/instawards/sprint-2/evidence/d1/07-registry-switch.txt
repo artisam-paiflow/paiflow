@@ -29,8 +29,10 @@ Published flow-template versions (read-only database check, 18 December 2026, af
   - 10 published testnet versions are live; 6 contain a deposit trigger.
   - 3 pin the pre-D1 trigger 2bd7fd8d: the switch stopped new preparations from them.
   - 3 pin an older trigger, 501864f2: they already failed closed before D1.
-  - All six are live-testing fixtures published on 4-5 November 2026, with no deployment from
-    them since then. Deployments already made from them are unaffected.
+  - None of the six pins a swapper, so the swapper switch affects none of them.
+  - All six are live-testing fixtures published on 4-5 November 2026; the last deployment from
+    any of them was on 5 November. Deployments already made from them, and payments into those
+    deployments, are unaffected.
   Owner decision (18 December 2026): leave them as they are; no republish and no retirement.
   A template owner who needs one again publishes a new version.
 
