@@ -118,7 +118,8 @@ has the reasoning.
   since November. Details: [record](evidence/d1/07-registry-switch.txt).
 - **Sprint schedule** (18 December). Week 1 runs Thursday 17 to Saturday 19 December; weeks 2–4
   run Monday to Saturday (21–26 December, 28 December – 2 January, 4–9 January), so the sprint
-  ends on 9 January 2027. The SOW sets week numbers and a limit of 30 days or less, not dates.
+  ends on 9 January 2027. The SOW sets week numbers and a limit of 30 days or less, not dates. Work
+  merged on a Sunday is reported in the following week, whose changelog starts on that Sunday.
 - **Error codes** (18 December): the trigger reuses execution-v1's codes for the same conditions;
   the swapper adds one, `Expired`.
 
