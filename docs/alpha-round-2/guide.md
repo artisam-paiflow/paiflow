@@ -149,9 +149,10 @@ doesn't affect your incentive.
 1. Open [beta.paiflow.xyz](https://beta.paiflow.xyz). Look at the page for **ten seconds** without
    scrolling or clicking.
 2. **Say out loud:** what do you think Paiflow does, and who is it for?
-3. Click **Build a flow**, then **Continue with Google**, and pick the Google account you want to
-   use.
-4. Choose a **username** and accept the **terms**. You land on your dashboard.
+3. Click **Build a flow**, then **Create account** (below the sign-in box).
+4. Choose a **username** and tick the box to accept the **Terms of Service and Privacy Policy**.
+   Then click **Continue with Google** and pick the Google account you want to use. You land on
+   your dashboard.
 
 ### Step 2 — Build the flow on your card (7 minutes)
 
@@ -221,14 +222,15 @@ the message this guide came in.
 
 ## If something goes wrong
 
-| What you see                                             | Try this                                                                                                                      |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Google sign-in fails or brings you back to the start     | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey. |
-| **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                          |
-| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                  |
-| The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                        |
-| Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                |
-| The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                             |
+| What you see                                                            | Try this                                                                                                                      |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Complete your signup** after Continue with Google on the sign-in page | Normal for a new account. Choose a username, tick the terms box and continue; Google asks you to pick your account once more. |
+| Google sign-in fails or brings you back to the start                    | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey. |
+| **Fund with Friendbot** fails or the balance stays empty                | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                          |
+| USDC isn't in the **Add token** results                                 | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                  |
+| The trigger page says the payment failed                                | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                        |
+| Live events stay empty                                                  | Wait a minute and reload; the feed can lag behind the network.                                                                |
+| The wallet picker offers other wallets                                  | Use **Freighter** for this round.                                                                                             |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 

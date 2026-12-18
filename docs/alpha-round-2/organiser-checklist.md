@@ -10,7 +10,8 @@ Files:
   [`../pdf/alpha-round-2-guide.html`](../pdf/alpha-round-2-guide.html) — what testers follow.
 - [`scenario-cards.md`](scenario-cards.md) — 50 cards, one per tester;
   [`scenario-cards.json`](scenario-cards.json) — answer key.
-- [`survey.md`](survey.md) — the Google Form to build.
+- [`survey.md`](survey.md) — the Google Form spec;
+  [`create-survey-form.gs`](create-survey-form.gs) — Apps Script that builds it.
 
 ## Before the first tester
 
@@ -27,8 +28,9 @@ Files:
       rpc.
 - [ ] **One end-to-end dry run** on staging with a real Freighter wallet: one XLM-only card (for
       example C09) and one conversion card (for example C35), following the PDF exactly.
-- [ ] **Survey** built from [`survey.md`](survey.md); its link put into the guide (Markdown and
-      HTML) and the PDF re-rendered.
+- [ ] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
+      the top of the file); open it once as a tester would, then put its link into the guide
+      (Markdown and HTML) and re-render the PDF.
 - [ ] **Analytics.** Confirm staging still sends events to PostHog for a signed-in user (#808 is
       open), so each tester's activity can be counted.
 

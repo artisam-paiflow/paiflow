@@ -1,15 +1,19 @@
 # Alpha round 2 — survey (Google Form spec)
 
 Source of truth for the one Google Form testers submit at the end of the
-[round 2 guide](guide.md). Build the form from this page, then put its link in the guide (Markdown
-and HTML) in place of `[SURVEY LINK]` and re-render the PDF.
+[round 2 guide](guide.md). [`create-survey-form.gs`](create-survey-form.gs) builds the form from
+this page in one run (Google Apps Script; instructions at the top of the file); keep the two in
+sync. Then put the form's link in the guide (Markdown and HTML) in place of `[SURVEY LINK]` and
+re-render the PDF.
 
 Keep it short (about five minutes): the recording carries most of what we learn, so the form only
 collects what the recording can't — links, ratings, and the tester's own thoughts on Paiflow and on
 what they just did. English only. Mark required questions with **(required)**.
 
 Form settings: **don't** collect email addresses automatically (question 2 asks for the one that
-matters), **don't** require sign-in, one response per person is enough.
+matters), **don't** require sign-in, one response per person is enough. The script also adds a
+progress bar, a thank-you message that mentions the ₱100, a responses spreadsheet, and answer
+checks on question 2 (an email), question 3 (C and two digits) and question 6 (a link).
 
 ## Section 1 — You and your card
 
