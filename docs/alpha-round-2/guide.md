@@ -16,7 +16,7 @@ Stellar network. Your own wallet approves everything.
 **What we want to learn.** Where you get stuck. **We are testing Paiflow, not you.** Mistakes,
 wrong turns and "I don't get this" are exactly what we need, so there is nothing to get right.
 
-**Your scenario card.** Together with your login, we sent you a **scenario card**: a short
+**Your scenario card.** Together with this guide, we sent you a **scenario card**: a short
 real-life situation, like "a customer pays your shop; 60% goes to you and 40% to your partner".
 Every tester has a different one. You'll build a flow that does what your card says.
 
@@ -28,18 +28,21 @@ Every tester has a different one. You'll build a flow that does what your card s
 >
 > - **Your recording**: your screen and your voice (your face only if you choose to show it). We
 >   watch it to see where the app was unclear. Close anything private before you start recording.
+> - **Your Google name and email**, from signing in with Google, and the username you choose.
 > - **Usage analytics** (PostHog): which screens and buttons you reach, and where errors appear,
->   tied to your test account's internal ID, not your name.
+>   tied to your account's internal ID, not your name.
 > - **Your wallet's public addresses and transactions**, which are public on testnet anyway, linked
->   to your test account. We never see or store a secret key or recovery phrase.
+>   to your account. We never see or store a secret key or recovery phrase.
 > - **Your survey answers**, stored in Google Forms and read by the Paiflow team.
 
 ---
 
 ## What you need
 
-- A **laptop or desktop** with **Chrome** or **Brave**.
-- Your **username**, **password** and **scenario card** (sent to you).
+- A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
+  **Brave**, **Edge**, etc. (Freighter doesn't work in Safari or on phones.)
+- A **Google account** to sign in with.
+- Your **scenario card** (sent to you).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
   example:
   - **Windows 11:** Snipping Tool → **Record** (or **Win + Shift + R**). Turn the microphone on.
@@ -114,12 +117,14 @@ surprised you. Silence is the one thing we can't learn from. **If you're stuck f
 minutes, say what you're stuck on and move on to the next step.** That is a useful result, and it
 doesn't affect your incentive.
 
-### Step 1 — First look and sign in (2 minutes)
+### Step 1 — First look and sign in (3 minutes)
 
 1. Open [beta.paiflow.xyz](https://beta.paiflow.xyz). Look at the page for **ten seconds** without
    scrolling or clicking.
 2. **Say out loud:** what do you think Paiflow does, and who is it for?
-3. Click **Build a flow**, enter your **username** and **password**, and click **SIGN IN**.
+3. Click **Build a flow**, then **Continue with Google**, and pick the Google account you want to
+   use.
+4. Choose a **username** and accept the **terms**. You land on your dashboard.
 
 ### Step 2 — Build the flow on your card (7 minutes)
 
@@ -170,7 +175,8 @@ the **English Preview** describes your card.
 1. Upload your recording to **Google Drive** (or anywhere that gives a link that opens without
    signing in) and set sharing to **Anyone with the link → Viewer**.
 2. Open the survey: **[SURVEY LINK]**. It asks for:
-   - your **name** (the one we sent your test account to) and your **card number**;
+   - your **name**, your **card number**, and the **Google email you signed in with** (so we can
+     find your account);
    - the **link to your recording**;
    - the **address of your deployment page** (copy it from your browser's address bar), or "none"
      if you didn't get that far;
@@ -187,14 +193,14 @@ the message this guide came in.
 
 ## If something goes wrong
 
-| What you see                             | Try this                                                                                     |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| _"Invalid username or password"_         | Check both, including capital letters. After 5 wrong tries the account locks for 15 minutes. |
-| Friendbot shows an error                 | Wait a minute and try again; it's a shared free service.                                     |
-| USDC doesn't appear when adding an asset | Check Freighter is on **Testnet**, then search for the issuer address in 1.4.                |
-| The trigger page says the payment failed | Check **Live events** and Freighter first — the payment sometimes goes through anyway.       |
-| Live events stay empty                   | Wait a minute and reload; the feed can lag behind the network.                               |
-| The wallet picker offers other wallets   | Use **Freighter** for this round.                                                            |
+| What you see                                         | Try this                                                                                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Google sign-in fails or brings you back to the start | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey. |
+| Friendbot shows an error                             | Wait a minute and try again; it's a shared free service.                                                                      |
+| USDC doesn't appear when adding an asset             | Check Freighter is on **Testnet**, then search for the issuer address in 1.4.                                                 |
+| The trigger page says the payment failed             | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                        |
+| Live events stay empty                               | Wait a minute and reload; the feed can lag behind the network.                                                                |
+| The wallet picker offers other wallets               | Use **Freighter** for this round.                                                                                             |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 

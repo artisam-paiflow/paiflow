@@ -309,7 +309,7 @@ pre.template {
   <h2 class="display" style="font-size:24pt;margin:4pt 0 10pt;line-height:1.1">Before you begin</h2>
   <p class="lead">This takes <strong>about 35 minutes</strong>: 12 minutes of setup, a <strong>15-minute recording</strong> of you using the app, and a short survey. The incentive is <strong>₱100</strong>.</p>
   <p><strong>What Paiflow is.</strong> A way to build payment flows without code. You connect blocks — “when money arrives”, “pay someone”, “split it”, “convert it” — and Paiflow turns them into contracts on the Stellar network. Your own wallet approves everything.</p>
-  <p><strong>Your scenario card.</strong> Together with your login, we sent you a <strong>scenario card</strong>: a short real-life situation, like “a customer pays your shop; 60% goes to you and 40% to your partner”. Every tester has a different one. You’ll build a flow that does what your card says.</p>
+  <p><strong>Your scenario card.</strong> Together with this guide, we sent you a <strong>scenario card</strong>: a short real-life situation, like “a customer pays your shop; 60% goes to you and 40% to your partner”. Every tester has a different one. You’ll build a flow that does what your card says.</p>
 
   <div class="callout note">
     <span class="label">We are testing Paiflow, not you</span>
@@ -323,21 +323,19 @@ pre.template {
 
   <h3>What you need</h3>
   <ul class="plain">
-    <li>A <strong>laptop or desktop</strong> with <strong>Chrome</strong> or <strong>Brave</strong>.</li>
-    <li>Your <strong>username</strong>, <strong>password</strong> and <strong>scenario card</strong> (sent to you).</li>
-    <li>A <strong>screen recorder that captures your whole screen and your microphone</strong>. Any tool is fine: on <strong>Windows 11</strong>, Snipping Tool → <strong>Record</strong> (or <span class="ui">Win + Shift + R</span>) with the microphone on; on <strong>macOS</strong>, <span class="ui">Cmd + Shift + 5</span> → <strong>Record Entire Screen</strong>, with your microphone chosen under <strong>Options</strong>; on any system, <a href="https://obsproject.com/">OBS Studio</a> (free).</li>
+    <li>A <strong>laptop or desktop</strong> with a browser that supports the Freighter wallet extension: <strong>Chrome</strong>, <strong>Brave</strong>, <strong>Edge</strong>, etc. (Freighter doesn’t work in Safari or on phones.)</li>
+    <li>A <strong>Google account</strong> to sign in with.</li>
+    <li>Your <strong>scenario card</strong> (sent to you).</li>
+    <li>A <strong>screen recorder that captures your whole screen and your microphone</strong>. Any tool is fine: on <strong>Windows 11</strong>, Snipping Tool → <strong>Record</strong> (or <span class="ui">Win + Shift + R</span>) with the microphone on; on <strong>macOS</strong>, <span class="ui">Cmd + Shift + 5</span> → <strong>Record Entire Screen</strong>, with your microphone chosen under <strong>Options</strong>; on any system, <a href="https://obsproject.com/">OBS Studio</a> (free). Record the <strong>whole screen</strong>, not one window: Freighter’s pop-ups open in their own small window, and we need to see them.</li>
   </ul>
-  <div class="callout tip">
-    <span class="label">Record the whole screen</span>
-    <p>Not just one window: Freighter’s pop-ups open in their own small window, and we need to see them.</p>
-  </div>
 
   <div class="callout note">
     <span class="label">What we collect</span>
     <ul class="plain">
       <li><strong>Your recording</strong>: your screen and your voice (your face only if you choose to show it). We watch it to see where the app was unclear. Close anything private before you start.</li>
-      <li><strong>Usage analytics</strong> (PostHog): which screens and buttons you reach and where errors appear, tied to your test account’s internal ID, not your name.</li>
-      <li><strong>Your wallet’s public addresses and transactions</strong>, public on testnet anyway, linked to your test account. We never see or store a secret key or recovery phrase.</li>
+      <li><strong>Your Google name and email</strong>, from signing in with Google, and the username you choose.</li>
+      <li><strong>Usage analytics</strong> (PostHog): which screens and buttons you reach and where errors appear, tied to your account’s internal ID, not your name.</li>
+      <li><strong>Your wallet’s public addresses and transactions</strong>, public on testnet anyway, linked to your account. We never see or store a secret key or recovery phrase.</li>
       <li><strong>Your survey answers</strong>, stored in Google Forms and read by the Paiflow team.</li>
     </ul>
     <p>If any of it concerns you, contact us before you start.</p>
@@ -405,12 +403,13 @@ pre.template {
   </div>
 
   <div class="test">
-    <div class="test-head"><span class="test-id">STEP 1</span><h3>First look and sign in · 2 min</h3></div>
+    <div class="test-head"><span class="test-id">STEP 1</span><h3>First look and sign in · 3 min</h3></div>
     <div class="test-body">
       <ol class="steps">
         <li>Open <a href="https://beta.paiflow.xyz">beta.paiflow.xyz</a>. Look at the page for <strong>ten seconds</strong> without scrolling or clicking.</li>
         <li><strong>Say out loud:</strong> what do you think Paiflow does, and who is it for?</li>
-        <li>Click <span class="ui">Build a flow</span>, enter your username and password, and click <span class="ui">SIGN IN</span>.</li>
+        <li>Click <span class="ui">Build a flow</span>, then <span class="ui">Continue with Google</span>, and pick the Google account you want to use.</li>
+        <li>Choose a <strong>username</strong> and accept the <strong>terms</strong>. You land on your dashboard.</li>
       </ol>
     </div>
   </div>
@@ -466,14 +465,14 @@ pre.template {
   <div class="section-head"><span class="num">3</span><h2>Send it in <span style="font-weight:400;color:var(--muted);font-size:12pt">· ~5 min</span></h2></div>
   <ol class="steps">
     <li>Upload your recording to <strong>Google Drive</strong> (or anywhere that gives a link that opens without signing in) and set sharing to <strong>Anyone with the link → Viewer</strong>.</li>
-    <li>Open the survey: <a href="[SURVEY LINK]">[SURVEY LINK]</a>. It asks for your <strong>name</strong> (the one we sent your test account to) and <strong>card number</strong>, the <strong>link to your recording</strong>, the <strong>address of your deployment page</strong> (copy it from the address bar, or write “none”), and a few ratings and short questions.</li>
+    <li>Open the survey: <a href="[SURVEY LINK]">[SURVEY LINK]</a>. It asks for your <strong>name</strong>, your <strong>card number</strong>, the <strong>Google email you signed in with</strong> (so we can find your account), the <strong>link to your recording</strong>, the <strong>address of your deployment page</strong> (copy it from the address bar, or write “none”), and a few ratings and short questions.</li>
     <li>Press <strong>Submit</strong>.</li>
   </ol>
   <div class="payout"><b>₱100</b><span>for a submitted survey and a recording link that works. “I got stuck at step 2” counts exactly the same as a perfect run. We’ll reply about the incentive on the message this guide came in.</span></div>
 
   <h3>If something goes wrong</h3>
   <div class="trouble">
-    <div class="item"><div class="see"><span class="k">You see</span>“Invalid username or password”</div><div class="try"><span class="k">Try</span>Check both, including capital letters. After 5 wrong tries the account locks for 15 minutes.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>Google sign-in fails or brings you back to the start</div><div class="try"><span class="k">Try</span>Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Friendbot shows an error</div><div class="try"><span class="k">Try</span>Wait a minute and try again; it’s a shared free service.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>USDC doesn’t appear when adding an asset</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search for the issuer address in 1.4.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>

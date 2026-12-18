@@ -20,6 +20,9 @@ Files:
       the Soroswap router to 28 February 2027 (its code) and 5 April 2027 (the contract). The
       Split and swapper code had already expired and were restored first. Re-check before any
       later round; staging's automatic TTL maintenance is still off.
+- [ ] **Google sign-up opened up** (app change, not yet made): new Google accounts sign up
+      without an access code, choose a username and accept the terms. Today staging still asks for
+      a code and has no terms step. Then try it once with a fresh Google account.
 - [ ] **Staging healthy.** `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
 - [ ] **One end-to-end dry run** on staging with a real Freighter wallet: one XLM-only card (for
@@ -31,20 +34,19 @@ Files:
 
 ## For each tester
 
-1. **Pick the next unused card** and note it against the tester's pseudonym (`tester-NN`) in the
-   cohort list ([`../instawards/evidence/alpha-testers.json`](../instawards/evidence/alpha-testers.json)
-   or a round-2 equivalent). Don't reuse a card.
-2. **Create the account.** `pnpm --silent testers:seed-sql --from N --to N` prints a create-only SQL
-   statement and a one-time password; run the statement in the staging database console. Never
-   point it at another database.
-3. **Send privately** (one message to that tester only): the PDF, their username and password, and
-   their card's text. Never post passwords in a shared channel or a GitHub issue.
-4. **Follow up** after a few days if no survey has arrived.
+1. **Pick the next unused card** and note it, with the tester's name and a pseudonym
+   (`tester-NN`), in your **private** list. Don't reuse a card.
+2. **Send privately** (one message to that tester only): the PDF and their card's text. Testers
+   create their own account with Google, so there is no login to send.
+3. **Follow up** after a few days if no survey has arrived.
 
 ## After each submission
 
 - [ ] The recording link opens and has screen plus voice → release ₱100.
 - [ ] Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
+- [ ] Find their account from the Google email in the survey, and add its internal ID under their
+      pseudonym to the cohort list, so the metrics count it. Keep names and emails out of the repo:
+      the committed cohort list is pseudonymous.
 - [ ] Note the deployment link, how far they got, and the main blocker in one line.
 
 ## Weekly

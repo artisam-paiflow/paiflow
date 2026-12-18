@@ -1,6 +1,6 @@
 # Alpha round 2 — scenario cards
 
-Fifty cards, one per tester. Send each tester **one** card together with their login, by copying
+Fifty cards, one per tester. Send each tester **one** card together with the guide, by copying
 the text between the rules. Cards never name blocks: working out the flow is part of the test.
 Answer key (one valid way to build each, plus the expected results):
 [`scenario-cards.json`](scenario-cards.json). Cards C29–C50 convert XLM to USDC; the USDC
