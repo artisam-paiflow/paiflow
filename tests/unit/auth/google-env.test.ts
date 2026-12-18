@@ -5,6 +5,7 @@ const KEYS = [
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "AUTH_URL",
+  "GOOGLE_SIGNUP_REQUIRES_CODE",
 ];
 afterEach(() => {
   for (const key of KEYS) delete process.env[key];
@@ -22,6 +23,15 @@ describe("Google environment boundaries", () => {
       ALLOW_GOOGLE_REGISTRATION: false,
       ALLOW_PUBLIC_REGISTRATION: false,
     });
+  });
+  it("requires an access code for new Google accounts unless switched off (#1293)", async () => {
+    expect((await parse()).GOOGLE_SIGNUP_REQUIRES_CODE).toBe(true);
+    expect(
+      (await parse({ GOOGLE_SIGNUP_REQUIRES_CODE: "false" })).GOOGLE_SIGNUP_REQUIRES_CODE,
+    ).toBe(false);
+    expect((await parse({ GOOGLE_SIGNUP_REQUIRES_CODE: "true" })).GOOGLE_SIGNUP_REQUIRES_CODE).toBe(
+      true,
+    );
   });
   it("requires credentials and refuses Google registration without availability", async () => {
     await expect(parse({ GOOGLE_AUTH_ENABLED: "true" })).rejects.toThrow("GOOGLE_CLIENT_ID");

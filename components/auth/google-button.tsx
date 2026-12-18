@@ -14,6 +14,7 @@ export default function GoogleButton({
   signup = false,
   compact = false,
   codeScreen = false,
+  codeRequired = true,
   suggestedUsername = "",
 }: {
   from?: string;
@@ -22,6 +23,8 @@ export default function GoogleButton({
   signup?: boolean;
   compact?: boolean;
   codeScreen?: boolean;
+  /** Mirrors `GOOGLE_SIGNUP_REQUIRES_CODE`; the server enforces it either way. */
+  codeRequired?: boolean;
   suggestedUsername?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -68,7 +71,10 @@ export default function GoogleButton({
         const response = await fetch("/api/auth/google/signup", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code, ...(username.trim() ? { username: username.trim() } : {}) }),
+          body: JSON.stringify({
+            ...(codeRequired ? { code } : {}),
+            ...(username.trim() ? { username: username.trim() } : {}),
+          }),
         });
         const result = await response.json();
         if (!response.ok)
@@ -76,7 +82,7 @@ export default function GoogleButton({
             result.error?.fields?.username?.[0] ??
               result.error?.fields?.code?.[0] ??
               result.error?.message ??
-              "Could not validate this code.",
+              (codeRequired ? "Could not validate this code." : "Could not start signup."),
           );
       }
       if (link) {
@@ -114,28 +120,33 @@ export default function GoogleButton({
     >
       {!codeScreen ? (
         <h2 id="google-signup-title" className="font-display text-2xl">
-          Enter signup code
+          {codeRequired ? "Enter signup code" : "Create your account"}
         </h2>
       ) : null}
       <p className="text-on-surface-variant">
-        Enter the access code from your organizer to create your account with Google.
+        {codeRequired
+          ? "Enter the access code from your organizer to create your account with Google."
+          : "Choose a username to create your account with Google."}
       </p>
-      <label className="grid gap-2">
-        Access code
-        <input
-          autoFocus
-          required
-          maxLength={128}
-          autoComplete="off"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          disabled={busy}
-          className="border-outline-variant rounded-lg border bg-transparent p-3"
-        />
-      </label>
+      {codeRequired ? (
+        <label className="grid gap-2">
+          Access code
+          <input
+            autoFocus
+            required
+            maxLength={128}
+            autoComplete="off"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            disabled={busy}
+            className="border-outline-variant rounded-lg border bg-transparent p-3"
+          />
+        </label>
+      ) : null}
       <label className="grid gap-2">
         Username
         <input
+          autoFocus={!codeRequired}
           minLength={3}
           maxLength={32}
           autoComplete="username"

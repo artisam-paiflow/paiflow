@@ -5,6 +5,7 @@ const flags = vi.hoisted(() => ({
   ALLOW_PUBLIC_REGISTRATION: false,
   GOOGLE_AUTH_ENABLED: false,
   ALLOW_GOOGLE_REGISTRATION: false,
+  GOOGLE_SIGNUP_REQUIRES_CODE: true,
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: "maria.santos" }) }),
@@ -25,6 +26,17 @@ describe("independent registration UI gates", () => {
     expect(screen.getByLabelText("Access code")).toBeTruthy();
     expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("maria.santos");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("offers username-only signup when codes are switched off", async () => {
+    Object.assign(flags, {
+      GOOGLE_AUTH_ENABLED: true,
+      ALLOW_GOOGLE_REGISTRATION: true,
+      GOOGLE_SIGNUP_REQUIRES_CODE: false,
+    });
+    render(await GoogleSignupPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("maria.santos");
+    flags.GOOGLE_SIGNUP_REQUIRES_CODE = true;
   });
   it("does not offer code entry when Google registration closes", async () => {
     Object.assign(flags, { GOOGLE_AUTH_ENABLED: true, ALLOW_GOOGLE_REGISTRATION: false });

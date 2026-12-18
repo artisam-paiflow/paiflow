@@ -82,6 +82,25 @@ codes show inline feedback. Older `signup-code-required` error links redirect to
 New identities cannot create accounts without a valid browser grant. Codes do not override closed registration,
 link accounts by email, change roles, or affect username/password registration.
 
+### Signing up without a code
+
+`GOOGLE_SIGNUP_REQUIRES_CODE` (default `true`) decides whether new Google accounts need a code
+(#1293). Set it to `false` to let anyone with a Google account sign up while
+`ALLOW_GOOGLE_REGISTRATION` is on; the switch never opens registration by itself.
+
+- **Complete your signup** then shows only the username field, and the server neither shows nor
+  checks codes. A code a stale form still sends is ignored.
+- Each sign-up still creates a single-use browser grant (now without a code) that lives at most
+  ten minutes and is consumed in the account-creation transaction. Rate limits are unchanged.
+- An account created this way gets `User.walletSignedOnly = true`. Like a sandbox session it may
+  only deploy `SANDBOX_TEMPLATE_KINDS` (On Receive, Pay, Split, Swap): pipelines its own wallet
+  signs end to end. Conditional deployments and private template instances are refused. Nobody
+  vouched for the person, so nothing they deploy may later spend the relayer's fees. Accounts
+  created with a code are unaffected, and the marker is never cleared automatically.
+- The `USER_REGISTER` audit entry records `accessCode: true|false`.
+- Switching codes back on voids any code-less grant still in flight: that sign-up has to start
+  again with a code. Accounts already created keep working.
+
 ## Linking and recovery
 
 Sign in to an existing Paiflow account, then use **Account → Link Google** within five minutes.

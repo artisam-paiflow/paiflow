@@ -300,6 +300,8 @@ export type SessionUser = {
   id: string;
   username: string;
   role: Role;
+  /** From the row: an account from a code-less Google sign-up (#1293). */
+  walletSignedOnly: boolean;
 };
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -310,7 +312,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   // price of being able to end a stateless session at all.
   const row = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { isActive: true, role: true, sessionVersion: true },
+    select: { isActive: true, role: true, sessionVersion: true, walletSignedOnly: true },
   });
   if (!row || !isSessionCurrent(session.user as { sessionVersion?: unknown }, row)) return null;
   return {
@@ -320,6 +322,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     // that trusted the token's copy would be one missed bump away from letting
     // a demoted admin through.
     role: row.role,
+    walletSignedOnly: row.walletSignedOnly,
   };
 }
 

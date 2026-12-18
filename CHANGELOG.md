@@ -5,6 +5,14 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- `GOOGLE_SIGNUP_REQUIRES_CODE` (default `true`) can switch off the access
+  code for new Google accounts (#1293). Sign-up then asks only for a username.
+  Accounts created without a code are marked `walletSignedOnly` and, like
+  sandbox sessions, may only deploy On Receive, Pay, Split and Swap pipelines;
+  conditional deployments and private template instances are refused. Migration
+  `20261218052809_google_signup_without_code` makes the sign-up grant's code
+  optional and adds the marker.
+
 - The app trusts the Sprint 2 D1 deposit trigger build (`9404daa6…`) for
   execution-v1 and guarded mutation-v1 flows, through a separate list of
   further reviewed builds; the original trusted builds are unchanged and still

@@ -24,6 +24,18 @@ export const SANDBOX_TEMPLATE_KINDS: TemplateKind[] = [
   TemplateKind.DEPOSIT_TRIGGER,
 ];
 /**
+ * Whether a user may only deploy `SANDBOX_TEMPLATE_KINDS`: a sandbox session, or
+ * an account created by a Google sign-up without an access code (#1293). Either
+ * way nobody vouched for the person, so nothing they deploy may later spend the
+ * relayer's fees.
+ */
+export function limitedToWalletSignedKinds(user: {
+  role: Role;
+  walletSignedOnly?: boolean | null;
+}): boolean {
+  return user.role === Role.SANDBOX || user.walletSignedOnly === true;
+}
+/**
  * How long `cron/poll-events` keeps polling a sandbox-owned deployment. A
  * sandbox account cannot be re-entered once its cookie is gone, and nothing
  * deletes it, so without a bound every sandbox deployment ever made would cost

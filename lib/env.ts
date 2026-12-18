@@ -152,6 +152,11 @@ const EnvSchema = z.object({
   ALLOW_PUBLIC_REGISTRATION: boolish,
   GOOGLE_AUTH_ENABLED: boolish,
   ALLOW_GOOGLE_REGISTRATION: boolish,
+  // Whether a new Google account must redeem an admin-issued access code (#1293).
+  // Default on. Off: sign-up needs no code, and the account it creates may only
+  // deploy SANDBOX_TEMPLATE_KINDS (User.walletSignedOnly). Never opens
+  // registration by itself: ALLOW_GOOGLE_REGISTRATION still decides that.
+  GOOGLE_SIGNUP_REQUIRES_CODE: boolishDefault(true),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   // Offers a no-account, limited sandbox session from the login page.

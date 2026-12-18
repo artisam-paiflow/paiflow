@@ -31,6 +31,7 @@ export default async function GoogleSignupPage({
         <GoogleButton
           signup
           codeScreen
+          codeRequired={env().GOOGLE_SIGNUP_REQUIRES_CODE}
           suggestedUsername={suggested.success ? suggested.data : ""}
           from={from}
           authOrigin={new URL(env().AUTH_URL).origin}

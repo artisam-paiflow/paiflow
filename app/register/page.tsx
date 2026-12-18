@@ -22,7 +22,11 @@ export default function RegisterPage() {
       </h1>
 
       {env().GOOGLE_AUTH_ENABLED && env().ALLOW_GOOGLE_REGISTRATION ? (
-        <GoogleButton signup authOrigin={new URL(env().AUTH_URL).origin} />
+        <GoogleButton
+          signup
+          codeRequired={env().GOOGLE_SIGNUP_REQUIRES_CODE}
+          authOrigin={new URL(env().AUTH_URL).origin}
+        />
       ) : null}
 
       {allowed ? (
