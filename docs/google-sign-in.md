@@ -110,6 +110,20 @@ link accounts by email, change roles, or affect username/password registration.
   and wait ten minutes. The older code cannot read a code-less grant (its callback fails) and
   ignores `walletSignedOnly`, so a rollback lifts the deploy limit from every code-less account.
 
+### Accepting the Terms
+
+Every new Google account accepts the [Terms of Service](https://beta.paiflow.xyz/terms.html) and
+[Privacy Policy](https://beta.paiflow.xyz/privacy.html) on **Complete your signup**, with or without
+a code (#1293). The checkbox is required in the form and by the server (`acceptTerms: true` in
+`GoogleSignupSchema`).
+
+- The grant carries `TERMS_VERSION` (`lib/auth/terms.ts`, the Terms page's "Last updated" date).
+  Account creation copies it to `User.termsVersion` with `User.termsAcceptedAt`, and writes a
+  `TERMS_ACCEPTED` audit entry.
+- A grant without a version (from before this step) sends the person back to Complete your signup.
+- Existing accounts are not asked again; their terms fields stay null.
+- When the Terms change, update `TERMS_VERSION` in the same release.
+
 ## Linking and recovery
 
 Sign in to an existing Paiflow account, then use **Account → Link Google** within five minutes.

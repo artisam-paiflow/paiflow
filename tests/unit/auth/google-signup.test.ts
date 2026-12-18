@@ -27,8 +27,10 @@ import {
   signupHash,
   signupCodeStatus,
   GOOGLE_SIGNUP_INTENT_MS,
+  GoogleSignupSchema,
 } from "@/lib/auth/google-signup";
 import { resolveGoogleUser } from "@/lib/auth/google";
+import { TERMS_VERSION } from "@/lib/auth/terms";
 
 const profile = { sub: "new-google-sub", email: "invited@example.com", email_verified: true };
 function validCode() {
@@ -37,6 +39,7 @@ function validCode() {
 function validIntent() {
   return {
     id: "intent-id",
+    termsVersion: TERMS_VERSION,
     expiresAt: new Date(Date.now() + GOOGLE_SIGNUP_INTENT_MS),
     code: validCode(),
   };
@@ -70,8 +73,8 @@ describe("Google reusable signup invitations", () => {
     expect(h.tx.googleSignupCode.create).not.toHaveBeenCalled();
   });
   it("reuses the same invitation while issuing distinct single-use browser grants", async () => {
-    const a = await createGoogleSignupIntent({ code: "shared-code" });
-    const b = await createGoogleSignupIntent({ code: "shared-code" });
+    const a = await createGoogleSignupIntent({ code: "shared-code", acceptTerms: true });
+    const b = await createGoogleSignupIntent({ code: "shared-code", acceptTerms: true });
     expect(a).not.toBe(b);
     expect(h.tx.googleSignupCode.findUnique).toHaveBeenCalledWith({
       where: { codeHash: signupHash("shared-code") },
@@ -95,7 +98,7 @@ describe("Google reusable signup invitations", () => {
           disabledAt: new Date(),
         });
       await expect(
-        createGoogleSignupIntent({ code: kind === "missing" ? "" : "test" }),
+        createGoogleSignupIntent({ code: kind === "missing" ? "" : "test", acceptTerms: true }),
       ).rejects.toThrow();
       expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
     },
@@ -105,7 +108,7 @@ describe("Google reusable signup invitations", () => {
     expect(signupCodeStatus({ disabledAt: null, expiresAt: now }, now)).toBe("Expired");
     const expiresAt = new Date(Date.now() + 1000);
     h.tx.googleSignupCode.findUnique.mockResolvedValue({ ...validCode(), expiresAt });
-    await createGoogleSignupIntent({ code: "test" });
+    await createGoogleSignupIntent({ code: "test", acceptTerms: true });
     expect(h.tx.googleSignupIntent.create.mock.calls[0]![0].data.expiresAt).toEqual(expiresAt);
   });
   it("denies new users arriving directly through sign in without a grant", async () => {
@@ -146,7 +149,11 @@ describe("Google reusable signup invitations", () => {
     });
   });
   it("persists an edited username in the grant and uses it at account creation", async () => {
-    await createGoogleSignupIntent({ code: "valid", username: "  chosen.name  " });
+    await createGoogleSignupIntent({
+      code: "valid",
+      username: "  chosen.name  ",
+      acceptTerms: true,
+    });
     expect(h.tx.googleSignupIntent.create.mock.calls[0]![0].data.username).toBe("chosen.name");
     h.tx.googleSignupIntent.findUnique.mockResolvedValue({
       ...validIntent(),
@@ -158,7 +165,9 @@ describe("Google reusable signup invitations", () => {
   it.each(["ab", "a".repeat(33), "<script>", "name@domain", "has space", 123])(
     "rejects invalid requested username %s before issuing a grant",
     async (username) => {
-      await expect(createGoogleSignupIntent({ code: "valid", username })).rejects.toThrow();
+      await expect(
+        createGoogleSignupIntent({ code: "valid", username, acceptTerms: true }),
+      ).rejects.toThrow();
       expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
     },
   );
@@ -175,7 +184,9 @@ describe("Google reusable signup invitations", () => {
   });
   it("a valid code never overrides closed Google registration", async () => {
     h.config.ALLOW_GOOGLE_REGISTRATION = false;
-    await expect(createGoogleSignupIntent({ code: "valid" })).rejects.toThrow("closed");
+    await expect(createGoogleSignupIntent({ code: "valid", acceptTerms: true })).rejects.toThrow(
+      "closed",
+    );
     await expect(
       resolveGoogleUser(profile, profile.sub, null, undefined, "valid-grant"),
     ).rejects.toThrow("registration-closed");
@@ -187,6 +198,7 @@ describe("Google sign-up without an access code (#1293)", () => {
     return {
       id: "intent-id",
       codeId: null,
+      termsVersion: TERMS_VERSION,
       expiresAt: new Date(Date.now() + GOOGLE_SIGNUP_INTENT_MS),
       code: null,
     };
@@ -196,7 +208,7 @@ describe("Google sign-up without an access code (#1293)", () => {
   });
   it("issues a grant with no code and the full intent lifetime", async () => {
     const before = Date.now();
-    const token = await createGoogleSignupIntent({ username: "tester.one" });
+    const token = await createGoogleSignupIntent({ username: "tester.one", acceptTerms: true });
     const data = h.tx.googleSignupIntent.create.mock.calls[0]![0].data;
     expect(data).toMatchObject({ codeId: null, username: "tester.one" });
     expect(data.tokenHash).toBe(signupHash(token));
@@ -205,13 +217,13 @@ describe("Google sign-up without an access code (#1293)", () => {
   });
   it("ignores a code a stale form still sends instead of checking it", async () => {
     h.tx.googleSignupCode.findUnique.mockResolvedValue(null);
-    await createGoogleSignupIntent({ code: "no-longer-shown" });
+    await createGoogleSignupIntent({ code: "no-longer-shown", acceptTerms: true });
     expect(h.tx.googleSignupCode.findUnique).not.toHaveBeenCalled();
     expect(h.tx.googleSignupIntent.create.mock.calls[0]![0].data.codeId).toBeNull();
   });
   it("still refuses when Google registration is closed", async () => {
     h.config.ALLOW_GOOGLE_REGISTRATION = false;
-    await expect(createGoogleSignupIntent({})).rejects.toThrow("closed");
+    await expect(createGoogleSignupIntent({ acceptTerms: true })).rejects.toThrow("closed");
     expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
   });
   it("creates a wallet-signed-only account from a code-less grant", async () => {
@@ -249,10 +261,67 @@ describe("Google sign-up without an access code (#1293)", () => {
 });
 describe("access code required (default)", () => {
   it("rejects a request without a code, naming the code field", async () => {
-    await expect(createGoogleSignupIntent({ username: "tester.one" })).rejects.toMatchObject({
+    await expect(
+      createGoogleSignupIntent({ username: "tester.one", acceptTerms: true }),
+    ).rejects.toMatchObject({
       code: "VALIDATION",
       fields: { code: [expect.stringContaining("access code")] },
     });
     expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
+  });
+});
+describe("Terms acceptance at Google sign-up (#1293)", () => {
+  it.each([undefined, false, "true", 1])(
+    "refuses acceptTerms=%s before issuing a grant",
+    async (acceptTerms) => {
+      await expect(createGoogleSignupIntent({ code: "valid", acceptTerms })).rejects.toThrow();
+      expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
+    },
+  );
+  it("names the acceptTerms field so the form can show it", () => {
+    const result = GoogleSignupSchema.safeParse({ code: "valid" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ["acceptTerms"],
+      message: "Accept the Terms of Service and Privacy Policy to continue.",
+    });
+  });
+  it.each([true, false])(
+    "stores the accepted version on the grant (codes required: %s)",
+    async (required) => {
+      h.config.GOOGLE_SIGNUP_REQUIRES_CODE = required;
+      await createGoogleSignupIntent({ code: "valid", acceptTerms: true });
+      expect(h.tx.googleSignupIntent.create.mock.calls[0]![0].data.termsVersion).toBe(
+        TERMS_VERSION,
+      );
+    },
+  );
+  it("records when and which version the new account accepted, with an audit entry", async () => {
+    const before = Date.now();
+    await resolveGoogleUser(profile, profile.sub, null, undefined, "grant");
+    const data = h.tx.user.create.mock.calls[0]![0].data;
+    expect(data.termsVersion).toBe(TERMS_VERSION);
+    expect(data.termsAcceptedAt.getTime()).toBeGreaterThanOrEqual(before);
+    const actions = h.tx.auditLog.create.mock.calls.map((call) => call[0].data);
+    expect(actions).toContainEqual(
+      expect.objectContaining({
+        userId: "new-user",
+        action: "TERMS_ACCEPTED",
+        metadata: { version: TERMS_VERSION, method: "google" },
+      }),
+    );
+  });
+  it("sends a grant from before the Terms step back to sign up", async () => {
+    h.tx.googleSignupIntent.findUnique.mockResolvedValue({ ...validIntent(), termsVersion: null });
+    await expect(resolveGoogleUser(profile, profile.sub, null, undefined, "grant")).rejects.toThrow(
+      "signup-code-required",
+    );
+    expect(h.tx.user.create).not.toHaveBeenCalled();
+  });
+  it("never asks existing linked users to accept again", async () => {
+    const user = { id: "existing", isActive: true, role: "USER" };
+    h.tx.googleIdentity.findUnique.mockResolvedValue({ user, userId: user.id });
+    expect(await resolveGoogleUser(profile, profile.sub, null)).toEqual(user);
+    expect(h.tx.auditLog.create).not.toHaveBeenCalled();
   });
 });
