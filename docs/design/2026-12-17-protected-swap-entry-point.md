@@ -149,10 +149,14 @@ swapper's output token are set only in their constructors. It is added because:
    the stored `asset_out`; `amount > 0`; `min_out > 0`.
 3. Pre-authorize the router's nested `asset_in.transfer(swapper → pair, amount)`, as
    `do_swap` does.
-4. Record the swapper's `asset_out` balance, call `swap_exact_tokens_for_tokens(amount,
-min_out, [asset_in, asset_out], swapper, deadline)`, and measure the **balance
-   increase**. Require it to be ≥ `min_out` (the swapper's own backstop, independent of
-   the router's return value).
+4. Record the swapper's `asset_out` balance, call the router's
+   `swap_exact_tokens_for_tokens` with `amount`, `min_out` as `amount_out_min`, the path
+   `[asset_in, asset_out]`, the swapper as recipient and the deadline, then measure the
+   **balance increase**. Require it to be ≥ `min_out`. This is the swapper's own
+   backstop, and it is independent of the router's return value (owner decision
+   2026-12-18): the guarantee rests on tokens actually received, so a router that
+   reports more than it delivers is rejected, and `asset_out` already held by the
+   swapper never counts toward `min_out`. Cost: two balance reads.
 5. Transfer exactly that increase to the single next step and call its `execute_step`.
 6. Emit the existing `swap` event.
 
