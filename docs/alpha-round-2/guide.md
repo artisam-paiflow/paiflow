@@ -60,13 +60,18 @@ Every tester has a different one. You'll build a flow that does what your card s
 Do this **before** you start recording. Freighter shows your recovery phrase during setup, and it
 must never appear in a video.
 
+> **Freighter is now called Varial.** Its website, the extension store and the wallet itself may
+> say Varial, while Paiflow's wallet picker and the video still say Freighter. They're the same
+> wallet; this guide calls it Freighter.
+
 **Video walkthrough:** [Wallet setup](https://youtu.be/OBFtQsRe4b0) shows every step below. It names
 its wallets Payer, Shop and Community fund; here they're **Main**, **Recipient A** and
 **Recipient B**. You can skip its swap step: Main doesn't need USDC.
 
 ### 1.1 Install Freighter
 
-1. Go to [freighter.app](https://www.freighter.app/), click **Download**, then **Get extension**.
+1. Go to [varialwallet.com](https://varialwallet.com/) (freighter.app now leads there), click
+   **Download**, then **Get extension**.
 2. On the extension store page, check the publisher is **Stellar Development Foundation** —
    copycat extensions exist. Add it to your browser and pin it to the toolbar.
 
