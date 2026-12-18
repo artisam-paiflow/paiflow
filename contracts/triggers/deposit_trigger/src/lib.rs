@@ -515,9 +515,18 @@ mod test {
         use super::super::*;
         use soroban_sdk::testutils::MockAuthInvoke;
         use soroban_sdk::testutils::{Address as _, Events as _, Ledger as _};
-        use soroban_sdk::{contract, contractimpl, contracttype, token, vec, xdr, Env};
+        use soroban_sdk::{
+            contract, contracterror, contractimpl, contracttype, token, vec, xdr, Env,
+        };
 
         const SEQ: u32 = 1_000;
+
+        #[contracterror]
+        #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+        #[repr(u32)]
+        pub enum StepError {
+            SwapFailed = 77,
+        }
 
         #[contracttype]
         pub enum StepKey {
@@ -551,7 +560,9 @@ mod test {
                 expires_at_ledger: u32,
             ) {
                 let fail: bool = env.storage().instance().get(&StepKey::Fail).unwrap();
-                assert!(!fail, "swap failed");
+                if fail {
+                    panic_with_error!(&env, StepError::SwapFailed);
+                }
                 let me = env.current_contract_address();
                 assert!(token::Client::new(&env, &asset).balance(&me) >= amount);
                 let calls: u32 = env.storage().instance().get(&StepKey::Calls).unwrap();
@@ -685,6 +696,12 @@ mod test {
                 xdr::ScVal::Symbol("deposit".try_into().unwrap())
             );
             assert_eq!(
+                body.topics[1],
+                xdr::ScVal::Address(xdr::ScAddress::Account(xdr::AccountId(
+                    xdr::PublicKey::PublicKeyTypeEd25519(xdr::Uint256([7; 32]))
+                )))
+            );
+            assert_eq!(
                 body.data,
                 xdr::ScVal::I128(xdr::Int128Parts { hi: 0, lo: 400 })
             );
@@ -719,104 +736,120 @@ mod test {
             assert_eq!(call(&w, 100, 2, SEQ + 12, 50), None);
         }
 
-        #[test]
-        fn the_payers_signature_covers_every_argument() {
-            let w = world();
-            let client = DepositTriggerClient::new(&w.env, &w.trigger);
-            let n = nonce(&w.env, 3);
-            // No authorization at all.
-            assert!(client
-                .try_execute_swap_v1(
-                    &w.payer,
-                    &w.asset.address,
-                    &100,
-                    &n,
-                    &(SEQ + 12),
-                    &w.asset_out,
-                    &50
-                )
-                .is_err());
-            // Authorization for exactly these arguments, as the payer's wallet
-            // signs it: the payer is the source account, and the entry names
-            // the call and its nested transfer with their exact arguments.
+        /// The payer is the source account; the entry authorizes exactly these
+        /// arguments and the nested transfer, as the payer's wallet signs it.
+        fn sign(w: &World, n: &BytesN<32>, min_out: i128, expires: u32, asset_out: &Address) {
             w.env
                 .host()
                 .set_source_account(xdr::AccountId(xdr::PublicKey::PublicKeyTypeEd25519(
                     xdr::Uint256([7; 32]),
                 )))
                 .unwrap();
-            let signed = |min_out: i128, expires: u32, asset_out: &Address| {
-                let args: Vec<Val> = (
-                    w.payer.clone(),
-                    w.asset.address.clone(),
-                    100i128,
-                    n.clone(),
-                    expires,
-                    asset_out.clone(),
-                    min_out,
-                )
-                    .into_val(&w.env);
-                w.env.set_auths(&[xdr::SorobanAuthorizationEntry {
-                    credentials: xdr::SorobanCredentials::SourceAccount,
-                    root_invocation: (&MockAuthInvoke {
-                        contract: &w.trigger,
-                        fn_name: "execute_swap_v1",
-                        args,
-                        sub_invokes: &[MockAuthInvoke {
-                            contract: &w.asset.address,
-                            fn_name: "transfer",
-                            args: (w.payer.clone(), w.trigger.clone(), 100i128).into_val(&w.env),
-                            sub_invokes: &[],
-                        }],
-                    })
-                        .into(),
-                }]);
-            };
-            let other_token = w
+            let args: Vec<Val> = (
+                w.payer.clone(),
+                w.asset.address.clone(),
+                100i128,
+                n.clone(),
+                expires,
+                asset_out.clone(),
+                min_out,
+            )
+                .into_val(&w.env);
+            w.env.set_auths(&[xdr::SorobanAuthorizationEntry {
+                credentials: xdr::SorobanCredentials::SourceAccount,
+                root_invocation: (&MockAuthInvoke {
+                    contract: &w.trigger,
+                    fn_name: "execute_swap_v1",
+                    args,
+                    sub_invokes: &[MockAuthInvoke {
+                        contract: &w.asset.address,
+                        fn_name: "transfer",
+                        args: (w.payer.clone(), w.trigger.clone(), 100i128).into_val(&w.env),
+                        sub_invokes: &[],
+                    }],
+                })
+                    .into(),
+            }]);
+        }
+
+        // Each refusal below panics with the host's authorization error, so the
+        // call fails because the payer's signature does not cover it.
+        #[test]
+        #[should_panic(expected = "Error(Auth, InvalidAction)")]
+        fn an_unsigned_call_is_refused_by_auth() {
+            let w = world();
+            DepositTriggerClient::new(&w.env, &w.trigger).execute_swap_v1(
+                &w.payer,
+                &w.asset.address,
+                &100,
+                &nonce(&w.env, 3),
+                &(SEQ + 12),
+                &w.asset_out,
+                &50,
+            );
+        }
+
+        #[test]
+        #[should_panic(expected = "Error(Auth, InvalidAction)")]
+        fn a_lower_min_out_than_signed_is_refused_by_auth() {
+            let w = world();
+            let n = nonce(&w.env, 3);
+            sign(&w, &n, 50, SEQ + 12, &w.asset_out);
+            DepositTriggerClient::new(&w.env, &w.trigger).execute_swap_v1(
+                &w.payer,
+                &w.asset.address,
+                &100,
+                &n,
+                &(SEQ + 12),
+                &w.asset_out,
+                &49,
+            );
+        }
+
+        #[test]
+        #[should_panic(expected = "Error(Auth, InvalidAction)")]
+        fn a_later_expiry_than_signed_is_refused_by_auth() {
+            let w = world();
+            let n = nonce(&w.env, 3);
+            sign(&w, &n, 50, SEQ + 12, &w.asset_out);
+            DepositTriggerClient::new(&w.env, &w.trigger).execute_swap_v1(
+                &w.payer,
+                &w.asset.address,
+                &100,
+                &n,
+                &(SEQ + 13),
+                &w.asset_out,
+                &50,
+            );
+        }
+
+        #[test]
+        #[should_panic(expected = "Error(Auth, InvalidAction)")]
+        fn another_output_token_than_signed_is_refused_by_auth() {
+            let w = world();
+            let n = nonce(&w.env, 3);
+            sign(&w, &n, 50, SEQ + 12, &w.asset_out);
+            let other = w
                 .env
                 .register_stellar_asset_contract_v2(Address::generate(&w.env))
                 .address();
-            // ...does not cover a lower minimum, a later expiry or another token.
-            signed(50, SEQ + 12, &w.asset_out);
-            assert!(client
-                .try_execute_swap_v1(
-                    &w.payer,
-                    &w.asset.address,
-                    &100,
-                    &n,
-                    &(SEQ + 12),
-                    &w.asset_out,
-                    &49
-                )
-                .is_err());
-            signed(50, SEQ + 12, &w.asset_out);
-            assert!(client
-                .try_execute_swap_v1(
-                    &w.payer,
-                    &w.asset.address,
-                    &100,
-                    &n,
-                    &(SEQ + 13),
-                    &w.asset_out,
-                    &50
-                )
-                .is_err());
-            signed(50, SEQ + 12, &w.asset_out);
-            assert!(client
-                .try_execute_swap_v1(
-                    &w.payer,
-                    &w.asset.address,
-                    &100,
-                    &n,
-                    &(SEQ + 12),
-                    &other_token,
-                    &50
-                )
-                .is_err());
-            assert_eq!(balances(&w), [1_000, 0, 0], "nothing moved");
-            // The signed arguments themselves go through.
-            signed(50, SEQ + 12, &w.asset_out);
-            client.execute_swap_v1(
+            DepositTriggerClient::new(&w.env, &w.trigger).execute_swap_v1(
+                &w.payer,
+                &w.asset.address,
+                &100,
+                &n,
+                &(SEQ + 12),
+                &other,
+                &50,
+            );
+        }
+
+        #[test]
+        fn the_signed_arguments_go_through() {
+            let w = world();
+            let n = nonce(&w.env, 3);
+            sign(&w, &n, 50, SEQ + 12, &w.asset_out);
+            DepositTriggerClient::new(&w.env, &w.trigger).execute_swap_v1(
                 &w.payer,
                 &w.asset.address,
                 &100,
@@ -909,7 +942,12 @@ mod test {
             w.env.mock_all_auths();
             let step = ProtectedStepClient::new(&w.env, &w.step);
             step.set_fail(&true);
-            assert!(call(&w, 100, 1, SEQ + 12, 50).is_some());
+            assert_eq!(
+                call(&w, 100, 1, SEQ + 12, 50),
+                Some(Ok(soroban_sdk::Error::from_contract_error(
+                    StepError::SwapFailed as u32
+                )))
+            );
             assert_eq!(balances(&w), [1_000, 0, 0], "no funds moved");
             step.set_fail(&false);
             assert_eq!(
@@ -929,6 +967,17 @@ mod test {
             assert!(call(&w, 100, 1, SEQ + 12, 50).is_some());
             assert_eq!(w.asset.balance(&w.payer), 1_000, "no funds moved");
             assert_eq!(w.asset.balance(&w.trigger), 0);
+        }
+
+        #[test]
+        fn no_next_step_is_unsupported() {
+            let w = world_with(|env, _| Vec::new(env));
+            w.env.mock_all_auths();
+            assert_eq!(
+                call(&w, 100, 1, SEQ + 12, 50),
+                code(ExecutionError::Unsupported)
+            );
+            assert_eq!(balances(&w), [1_000, 0, 0]);
         }
 
         #[test]
