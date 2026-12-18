@@ -1,0 +1,58 @@
+# D1 unauthorized action on testnet, refused on-chain (SOW §3.9): a third party calls the swapper's protected
+# entry point directly instead of through the flow's trigger. The same case as the simulation in 18 (fresh quote
+# and expiry), this time signed and submitted, so the refusal is a real failed testnet transaction. Signed with the
+# Stellar CLI by test account GC5Q654O…NIN3L6O6 (the flow's recipient, not the trigger) on 18 December 2026 (UTC).
+# Transaction dcec7b2521d19eac0f5453b3bfcbbefe11077bd357a629445b284a1e8c190c72, ledger 6314793, FAILED.
+# https://stellar.expert/explorer/testnet/tx/dcec7b2521d19eac0f5453b3bfcbbefe11077bd357a629445b284a1e8c190c72
+# Raw RPC record (signed envelope removed): 24-unauthorized-caller-failure.getTransaction.json.
+# Balances before and after both on-chain failure runs (23, 24): 23, "Balances".
+
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…); stored parent: the trigger
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…), the only caller the swapper accepts
+Caller   GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6, transaction source; no authorization entries
+
+Call (as in 18)
+  execute_step_protected(asset XLM CDLZFC3S…CYSC, amount 100000000, asset_out USDC CBIELTK6…DAMA,
+                         min_out 58049026, expires_at_ledger 6314851)
+  min_out is the router quote 58635380 (ledger 6314791) less 1%; expiry 60 ledgers ahead. Both are valid values,
+  so the only thing wrong with the call is who makes it.
+  The swapper's first check is parent.require_auth() on its stored parent, the trigger.
+
+How it was built (script using @stellar/stellar-sdk 16.4.1; signed and sent with Stellar CLI 26.0.0)
+  A call that fails in simulation gets no footprint back (18 shows both auth modes failing), so:
+  1. The flow's real call, the trigger's execute_swap_v1 with the same amount and min_out, was simulated at ledger
+     6314791 with GA4YWRGU…AZKY3RX as payer. It succeeded; its footprint (14 read-only and 10 read-write entries)
+     includes the swapper's instance and code, which is all the direct call reads before the check.
+  2. The direct execute_step_protected call was built with source GC5Q654O…NIN3L6O6, that footprint (instructions
+     raised 10% to 8,323,611, resource fee 49030) and an empty authorization list: nothing signed on the trigger's
+     behalf, and no account can sign for it (the trigger is a contract without __check_auth).
+  3. That exact transaction was simulated once more before signing, in enforcing auth mode:
+     Error(Auth, InvalidAction), as in 18.
+  4. Signed by GC5Q654O…NIN3L6O6 with `stellar tx sign` and sent with `stellar tx send`; the envelope went
+     straight from one to the other and was not saved.
+
+Result
+  status            FAILED: txFailed, operation InvokeHostFunction Trapped (Horizon: successful false)
+  error             Error(Auth, InvalidAction) in the swapper at parent.require_auth(): "Unauthorized function call
+                    for address" CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6. Nothing after the check
+                    ran: no router call, no transfer
+  fee charged       22947 stroops (0.0022947 XLM) of a 49130 maximum: 100 inclusion + 22847 non-refundable resource fee.
+                    Higher than this short call needs, because the declared resources were borrowed from the full
+                    swap-and-pay footprint (step 1); the fee is charged on what is declared
+  caller XLM change -22947 (the fee only)
+  recipient USDC    unchanged (91454491 before and after)
+  trigger, swapper, payer contract balances: 0 XLM and 0 USDC before and after
+  ledger writes     none apart from the caller account's fee and sequence number; the swapper's instance lifetime is
+                    unchanged (live until ledger 6429193 before and after)
+
+Diagnostic events, in order, as returned by RPC (core_metrics omitted):
+  fn_call  execute_step_protected ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","58049026",6314851]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS error {"type":"system","code":6,"value":"scecInvalidAction"} => ["Unauthorized function call for address","CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6"]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS error {"type":"system","code":6,"value":"scecInvalidAction"} => "escalating error to VM trap from failed host function call: require_auth"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS log => ["VM call trapped with HostError","execute_step_protected",{"type":"system","code":6,"value":"scecInvalidAction"}]
+  host_fn_failed {"type":"system","code":6,"value":"scecInvalidAction"}
+
+The same refusal is tested in 01 (only_the_stored_parent_can_call_the_protected_path) and simulated in 18.
+
+Balances (stroops): see 23. GC5Q654O…NIN3L6O6 went from 99999999900 to 99999976953 XLM stroops, exactly this
+transaction's fee; its USDC (91454491) and every contract balance in the flow did not change.

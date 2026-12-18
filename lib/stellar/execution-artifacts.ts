@@ -23,7 +23,8 @@ export const ADDITIONAL_MUTATION_V1_WASM_HASHES: {
   readonly [K in keyof typeof MUTATION_V1_WASM_HASHES]: readonly string[];
 } = {
   // Sprint 2 D1 protected swap trigger (#1278): adds execute_swap_v1, every
-  // other entry point unchanged. Built from d6e3d68b with Rust 1.95.0 `stable`
+  // other entry point unchanged. Built from public b42574aa (private develop
+  // d6e3d68b, the same contracts/ tree c9e4198c) with Rust 1.95.0 `stable`
   // and rust-src, locked, release/wasm32v1-none, conditional-v2 off; 41,765
   // bytes (recipe: docs/soroban-smart-contracts.md). Mutation
   // acceptance: docs/instawards/sprint-2/evidence/d1/04-mutation-acceptance.txt.

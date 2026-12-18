@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "network": "testnet",
-  "contractSource": "d6e3d68b22a740cbc6528fc748b1f8379870f370",
+  "contractSource": "b42574aa451c343f00da993be2dc76174753b25d",
   "rust": "rustc 1.95.0 (59807616e 2026-04-14)",
   "sorobanSdk": "26.0.1",
   "evidenceKind": "local-guest-and-synthetic-rpc-only",
