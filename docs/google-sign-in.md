@@ -110,6 +110,15 @@ link accounts by email, change roles, or affect username/password registration.
   and wait ten minutes. The older code cannot read a code-less grant (its callback fails) and
   ignores `walletSignedOnly`, so a rollback lifts the deploy limit from every code-less account.
 
+### One Google account pick
+
+**Create account** (`/register`) shows the sign-up form on the page: username, the Terms box and one
+**Continue with Google** button. Starting there, a new person picks a Google account once. The
+login page links to it ("New to Paiflow? Create account") while any registration is open
+(`newAccountsOpen()`, `lib/auth/registration.ts`). A new person who instead presses Continue with
+Google on **Sign in** still picks twice: the first trip only finds that no account exists and sends
+them to Complete your signup, which starts a second trip to create it.
+
 ### Accepting the Terms
 
 Every new Google account accepts the [Terms of Service](https://beta.paiflow.xyz/terms.html) and
