@@ -134,31 +134,34 @@ swapper's output token are set only in their constructors. It is added because:
    window; `require_wallet(payer)`; exactly one next step.
 3. `payer.require_auth()`.
 4. Reject a used `(payer, nonce)`; store it until expiry.
-5. `transfer_exact` `amount` from the payer to the trigger, then from the trigger to
+5. Extend the contract instance's TTL (`bump_ttl`), as every existing entry point does.
+6. `transfer_exact` `amount` from the payer to the trigger, then from the trigger to
    the swapper. (`transfer_exact` checks both balances move by exactly `amount`.)
-6. Invoke the swapper's `execute_step_protected` with a plain `invoke_contract` (never
+7. Invoke the swapper's `execute_step_protected` with a plain `invoke_contract` (never
    `try_invoke`), so any failure below reverts the whole transaction.
-7. Emit the existing `deposit` event, `(deposit, payer) → amount`, **after**
+8. Emit the existing `deposit` event, `(deposit, payer) → amount`, **after**
    forwarding, as `execute_v1` does (owner decision 2026-12-18). Plain `deposit` emits
    before forwarding. A failed transaction emits no events either way.
 
 `execute_step_protected`, in order:
 
-1. `parent.require_auth()`.
-2. Check the expiry window; `asset` equals the stored `asset_in`; `asset_out` equals
+1. Extend the contract instance's TTL (`bump_ttl`), as `execute_step` does.
+2. `parent.require_auth()`.
+3. Check the expiry window; `asset` equals the stored `asset_in`; `asset_out` equals
    the stored `asset_out`; `amount > 0`; `min_out > 0`.
-3. Pre-authorize the router's nested `asset_in.transfer(swapper → pair, amount)`, as
+4. Pre-authorize the router's nested `asset_in.transfer(swapper → pair, amount)`, as
    `do_swap` does.
-4. Record the swapper's `asset_out` balance, call the router's
+5. Record the swapper's `asset_out` balance, call the router's
    `swap_exact_tokens_for_tokens` with `amount`, `min_out` as `amount_out_min`, the path
    `[asset_in, asset_out]`, the swapper as recipient and the deadline, then measure the
    **balance increase**. Require it to be ≥ `min_out`. This is the swapper's own
    backstop, and it is independent of the router's return value (owner decision
    2026-12-18): the guarantee rests on tokens actually received, so a router that
    reports more than it delivers is rejected, and `asset_out` already held by the
-   swapper never counts toward `min_out`. Cost: two balance reads.
-5. Transfer exactly that increase to the single next step and call its `execute_step`.
-6. Emit the existing `swap` event.
+   swapper never counts toward `min_out`. Cost: two balance reads. The subtraction uses
+   checked arithmetic.
+6. Transfer exactly that increase to the single next step and call its `execute_step`.
+7. Emit the existing `swap` event.
 
 The protected path is written as its own function, not as a change to `do_swap`, so the
 existing `execute_step` and `receive_and_forward` code paths are not edited. It swaps
@@ -192,8 +195,8 @@ permissionless and can leave idle balances; see
 
 - The protected path passes the payer's `min_out` to the router as `amount_out_min` and
   checks it again itself. The slippage-based minimum is **not** applied on this path:
-  SOW §4.1 says the swapper uses the approved minimum "instead of the slippage set at
-  deployment". The existing paths keep the slippage-based minimum unchanged.
+  the SOW's tools table (§3.5 "Why Stellar", line 123) says the new swapper calls the router "with the
+  payer-approved minimum output instead of the slippage set at deployment". The existing paths keep the slippage-based minimum unchanged.
 - Because the slippage floor is dropped, D2 refuses a `min_out` far below the quote
   (see "What D2 must check").
 
@@ -207,7 +210,7 @@ guaranteed minimum follows from that step's setting (payer:
 | Next step                                               | Recipient's guaranteed minimum                                                                                                         |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Pay, full amount                                        | `min_out`                                                                                                                              |
-| Pay, percentage                                         | that share of `min_out`                                                                                                                |
+| Pay, percentage                                         | that share of `min_out`, rounded down (`contracts/payment-math.rs:1-3`)                                                                |
 | Pay, fixed amount                                       | min(fixed, `min_out`)                                                                                                                  |
 | Split, percentages (covered, owner decision 2026-12-18) | each recipient's share of `min_out` under the splitter's rules: percentage shares rounded down; the last recipient takes the remainder |
 | Split, fixed amounts                                    | **none per payment**: not offered after a swap (owner decision 2026-12-18, below)                                                      |
@@ -250,7 +253,9 @@ Trigger (`ExecutionError`, `contracts/execution-v1.rs:12-23`; no new codes):
 | Payer is not a `G…` account                      | `InvalidInput` (102)                                       |
 | Not signed by the payer, or any argument changed | host authorization error                                   |
 | `(payer, nonce)` already used                    | `Replayed` (108)                                           |
+| Payer's XLM balance below `amount`               | `InvalidAmount` (103), from `transfer_exact`               |
 | Balances did not move by exactly `amount`        | `InvalidAmount` (103), from `transfer_exact`               |
+| Balance arithmetic overflow                      | `ArithmeticOverflow` (109), from `transfer_exact`          |
 | Next step has no `execute_step_protected`        | host error from `invoke_contract`; the transaction reverts |
 
 A trigger cannot inspect another contract's code on-chain, so a next step that is not a
@@ -258,15 +263,16 @@ new swapper is not detected by the trigger: the call traps and everything revert
 
 Swapper (`Error`, `contracts/actions/swapper/src/lib.rs:37-46`; one new code):
 
-| Condition                                                        | Error                         |
-| ---------------------------------------------------------------- | ----------------------------- |
-| Caller is not the stored parent                                  | host authorization error      |
-| Expired, or more than 720 ledgers ahead                          | `Expired` (9, **new**)        |
-| `asset` ≠ stored `asset_in`, or `asset_out` ≠ stored `asset_out` | `Unauthorized` (2)            |
-| `amount <= 0` or `min_out <= 0`                                  | `InvalidAmount` (3)           |
-| Router rejects (below minimum, no liquidity, any failure)        | the router's error propagates |
-| Balance increase below `min_out`                                 | `InsufficientOutput` (4)      |
-| Deadline overflow                                                | `BadDeadline` (6)             |
+| Condition                                                        | Error                                                                                  |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Caller is not the stored parent                                  | host authorization error                                                               |
+| Expired, or more than 720 ledgers ahead                          | `Expired` (9, **new**)                                                                 |
+| `asset` ≠ stored `asset_in`, or `asset_out` ≠ stored `asset_out` | `Unauthorized` (2)                                                                     |
+| `amount <= 0` or `min_out <= 0`                                  | `InvalidAmount` (3)                                                                    |
+| Router rejects (below minimum, no liquidity, any failure)        | the router's error propagates                                                          |
+| Balance increase below `min_out`                                 | `InsufficientOutput` (4)                                                               |
+| Balance-increase arithmetic overflow                             | `InvalidAmount` (3), as `do_swap` uses for overflow (the swapper has no overflow code) |
+| Deadline overflow                                                | `BadDeadline` (6)                                                                      |
 
 ### What D2 must check
 
@@ -354,19 +360,20 @@ Each SOW §6.1 / §6.3 item and the test that proves it. Unit tests are in the s
 payer are under `contracts/actions/payer/tests/` (#1279), including a variant on the
 shipped `.wasm` files.
 
-| SOW item                                                  | Test                                                                                                                                                           |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Successful swap meeting the approved minimum              | #1277 output ≥ `min_out` forwarded in full; output exactly `min_out` accepted. #1279 full-amount Pay: recipient ≥ minimum, balances exact                      |
-| Rejection of below-minimum output                         | #1277 output one unit below rejected; #1279 no-payment proof                                                                                                   |
-| Rejection of expired quotes                               | #1277/#1278 `now` and `now + 721` rejected, `now + 1` and `now + 720` accepted; #1279 no-payment proof                                                         |
-| Rejection of failed swaps                                 | #1277 router error propagates; #1279 no-payment proof                                                                                                          |
-| Rejection of replayed approvals                           | #1278 same approval in a new transaction → `Replayed`; #1279 no second payment                                                                                 |
-| Rejection of unauthorized callers                         | #1277 non-parent and another flow's trigger rejected; #1278 unsigned call, and changed `asset_out`, `min_out` or expiry under the signature                    |
-| No USDC paid after a rejected swap                        | #1279: recipient USDC and payer XLM unchanged, no contract keeps funds (below minimum, expired, failed swap)                                                   |
-| Wrong output token                                        | #1277 `asset_out` ≠ stored → rejected, nothing swapped                                                                                                         |
-| Idle funds untouched                                      | #1277 idle `asset_in`/`asset_out` in the swapper are neither swapped nor forwarded                                                                             |
-| Percentage, fixed and Split minimums                      | #1279 each recipient ≥ its derived minimum (Pay: percentage, fixed; Split: percentages). Fixed-amount Split after a swap is refused by flow validation (#1280) |
-| §6.3 "Swaps executed below the payer-approved minimum: 0" | Below-minimum tests above                                                                                                                                      |
-| §6.3 "Expired quotes executed on-chain: 0"                | Expiry tests above                                                                                                                                             |
-| Existing entry points unchanged                           | "Unchanged entry points" above; #1276 recipe proof and spec equality                                                                                           |
-| Deployed through the factory and registry; IDs and hashes | #1282 testnet rollout and evidence                                                                                                                             |
+| SOW item                                                                            | Test                                                                                                                                                           |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Successful swap meeting the approved minimum                                        | #1277 output ≥ `min_out` forwarded in full; output exactly `min_out` accepted. #1279 full-amount Pay: recipient ≥ minimum, balances exact                      |
+| Rejection of below-minimum output                                                   | #1277 output one unit below rejected; #1279 no-payment proof                                                                                                   |
+| Rejection of expired quotes                                                         | #1277/#1278 `now` and `now + 721` rejected, `now + 1` and `now + 720` accepted; #1279 no-payment proof                                                         |
+| Rejection of failed swaps                                                           | #1277 router error propagates; #1279 no-payment proof                                                                                                          |
+| Rejection of replayed approvals                                                     | #1278 same approval in a new transaction → `Replayed`; #1279 no second payment                                                                                 |
+| Rejection of unauthorized callers                                                   | #1277 non-parent and another flow's trigger rejected; #1278 unsigned call, and changed `asset_out`, `min_out` or expiry under the signature                    |
+| No USDC paid after a rejected swap                                                  | #1279: recipient USDC and payer XLM unchanged, no contract keeps funds (below minimum, expired, failed swap)                                                   |
+| Wrong output token                                                                  | #1277 `asset_out` ≠ stored → rejected, nothing swapped                                                                                                         |
+| Idle funds untouched                                                                | #1277 idle `asset_in`/`asset_out` in the swapper are neither swapped nor forwarded                                                                             |
+| Percentage, fixed and Split minimums                                                | #1279 each recipient ≥ its derived minimum (Pay: percentage, fixed; Split: percentages). Fixed-amount Split after a swap is refused by flow validation (#1280) |
+| §6.3 "Swaps executed below the payer-approved minimum: 0"                           | Below-minimum tests above                                                                                                                                      |
+| §6.3 "Expired quotes executed on-chain: 0"                                          | Expiry tests above                                                                                                                                             |
+| Existing entry points unchanged                                                     | "Unchanged entry points" above; #1276 recipe proof and spec equality                                                                                           |
+| §5.1 "Check XLM/USDC liquidity on testnet Soroswap" (and the risks table, line 166) | #1282: reserves, ledger and time recorded as evidence before the runs                                                                                          |
+| Deployed through the factory and registry; IDs and hashes                           | #1282 testnet rollout and evidence                                                                                                                             |
