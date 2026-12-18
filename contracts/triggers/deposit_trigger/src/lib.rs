@@ -1,6 +1,6 @@
 #![no_std]
 // The explicit execute_v2 ABI has eight wire arguments, including the bound route.
-#![allow(clippy::too_many_arguments)]
+#![cfg_attr(feature = "conditional-v2", allow(clippy::too_many_arguments))]
 #[cfg(feature = "conditional-v2")]
 #[path = "../../../conditional-v2.rs"]
 pub mod conditional_v2;
@@ -401,5 +401,33 @@ mod test {
         assert_eq!(tok.balance(&user), 500);
         assert_eq!(tok.balance(&contract_id), 0);
         assert_eq!(tok.balance(&next), 500);
+    }
+
+    // The feature-off `has_v2` / `require_not_v2` stand-ins are no-ops. That is
+    // safe only because this build can never install v2 state: a conditional-v2
+    // tagged constructor argument ({version: 2, manifest, node_id}) is neither a
+    // legacy next-step list nor a RootConfig, so the constructor fails (the host
+    // cannot decode the map as a RootConfig and traps) and no instance is created.
+    // Legacy construction is covered by `deposit_forwards_to_next`.
+    #[cfg(not(feature = "conditional-v2"))]
+    #[test]
+    #[should_panic(expected = "constructor invocation has failed")]
+    fn conditional_v2_init_is_refused_without_the_feature() {
+        use soroban_sdk::{Map, Symbol};
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let asset = env.register_stellar_asset_contract_v2(admin.clone());
+        let mut tagged: Map<Symbol, Val> = Map::new(&env);
+        tagged.set(Symbol::new(&env, "version"), 2u32.into_val(&env));
+        tagged.set(
+            Symbol::new(&env, "manifest"),
+            Map::<Symbol, Val>::new(&env).into_val(&env),
+        );
+        tagged.set(
+            Symbol::new(&env, "node_id"),
+            String::from_str(&env, "root").into_val(&env),
+        );
+        env.register(DepositTrigger, (admin, asset.address(), tagged));
     }
 }

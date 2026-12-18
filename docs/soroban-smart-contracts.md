@@ -487,8 +487,8 @@ their types and the tagged constructor) only with the Cargo feature `conditional
 is **off by default**. The default build is the standard trigger registered in the legacy
 DEPOSIT_TRIGGER slot, which refuses any build exporting `*_v2` methods
 (`lib/stellar/conditional-artifact-config-schema.ts`). Conditional deployments use their
-own pinned builds, rebuilt from tag `conditional-v2-artifacts`
-([`docs/conditional-execution-v2.md`](conditional-execution-v2.md)).
+own pinned builds, rebuilt from tag `conditional-v2-artifacts` with the recipe in the tag
+message and [`docs/conditional-v2-readiness.md`](conditional-v2-readiness.md).
 
 The payer's dev-dependency enables the feature, because the payer's conditional tests need
 the trigger's v2 code. The workspace uses Cargo's resolver 2, so dev-dependency features do
@@ -499,16 +499,25 @@ the release trigger contains no `execute_v2`.
 #### Reproducible builds
 
 A release `.wasm` embeds the source path and line number of every panic location, and the
-absolute paths of `CARGO_HOME` and the Rust toolchain. So a hash reproduces only with the
-same toolchain directory and `CARGO_HOME`, and any edit to a contract's sources, even a
-comment, changes its hash. The checkout's own location does not matter.
+**absolute** paths of the Cargo registry sources and the Rust standard library sources,
+e.g. `<HOME>/.cargo/registry/src/index.crates.io-…/soroban-sdk-26.0.1/…` and
+`<HOME>/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/…`.
+So a hash reproduces only when those absolute paths match exactly: the same home directory,
+`CARGO_HOME`, rustup toolchain directory name and installed components (the library path
+exists only with `rust-src`). Any edit to a contract's sources, even a comment, also
+changes its hash. The checkout's own location does not matter. To see the embedded paths:
+`strings -n 12 <file>.wasm | grep '^/'`.
 
 The registered builds reproduce with this recipe, from the `contracts/` directory of the
-pinned commit:
+pinned commit, on the machine that built them:
 
 ```bash
-# rustup toolchain "stable" = Rust 1.95.0, with the wasm32v1-none target;
-# not "+1.95.0", whose toolchain directory differs. CARGO_HOME = ~/.cargo.
+# Toolchain: rustup toolchain named "stable", currently rustc 1.95.0
+# (59807616e 2026-04-14), with components rust-src and wasm32v1-none.
+# Not "+1.95.0": a different toolchain directory name changes the embedded paths
+# (and here it has no wasm32v1-none target). If "stable" moves to a newer Rust,
+# install 1.95.0 under a toolchain directory with the same name, or the hashes change.
+# CARGO_HOME = <HOME>/.cargo (the default); RUSTUP_HOME = <HOME>/.rustup (the default).
 cargo build --locked --release --target wasm32v1-none --target-dir <empty dir>
 ```
 
