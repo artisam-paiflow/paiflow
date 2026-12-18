@@ -68,7 +68,8 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
   },
   2: {
     sprint: 2,
-    // Sprint 2 started 17 December 2026 (30 calendar days).
+    // Sprint 2 runs 17 December 2026 – 9 January 2027: week 1 is Thursday 17 to
+    // Saturday 19 December, then weeks run Monday to Saturday.
     start: "2026-12-17",
     evidenceDir: "docs/instawards/sprint-2/evidence",
     sowPath: "docs/instawards/sprint-2/sow.md",

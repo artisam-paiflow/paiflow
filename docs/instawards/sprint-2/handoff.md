@@ -1,7 +1,7 @@
 # Evidence handoff
 
 For the Ambassador Chapter Lead, Philippines chapter. This page is the evidence package for
-Paiflow's Instawards Sprint 2 (17 December 2026 – 15 January 2027). It follows the
+Paiflow's Instawards Sprint 2 (17 December 2026 – 9 January 2027). It follows the
 checklist in section 6.2 of the [Statement of Work](sow.md): one section
 per deliverable, each listing the evidence that section 6.1 promises, with a link to each item.
 
