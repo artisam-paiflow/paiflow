@@ -9,7 +9,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   code for new Google accounts (#1293). Sign-up then asks only for a username.
   Accounts created without a code are marked `walletSignedOnly` and, like
   sandbox sessions, may only deploy On Receive, Pay, Split and Swap pipelines;
-  conditional deployments and private template instances are refused. Migration
+  conditional deployments and private template instances are refused, the
+  relayer never pays to extend their contracts, and event polling stops after
+  24 hours, as for sandbox sessions. The switch fails closed: only `false`
+  drops the code. Migration
   `20261218052809_google_signup_without_code` makes the sign-up grant's code
   optional and adds the marker.
 

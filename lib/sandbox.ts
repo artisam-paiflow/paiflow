@@ -53,11 +53,18 @@ export function cronPollableDeploymentWhere(now: Date): Prisma.DeploymentWhereIn
   return {
     status: "CONFIRMED",
     serviceState: "ACTIVE",
-    // One object under NOT is NOT (a AND b): a row drops out only when it is
-    // sandbox-owned and past the window. Every other owner is polled as before.
-    NOT: {
-      owner: { role: Role.SANDBOX },
-      createdAt: { lt: new Date(now.getTime() - SANDBOX_POLL_WINDOW_MS) },
-    },
+    // Each object under NOT is NOT (a AND b): a row drops out only when its
+    // owner is limited (a sandbox session, or a code-less Google sign-up,
+    // #1293) and it is past the window. Every other owner is polled as before.
+    NOT: [
+      {
+        owner: { role: Role.SANDBOX },
+        createdAt: { lt: new Date(now.getTime() - SANDBOX_POLL_WINDOW_MS) },
+      },
+      {
+        owner: { walletSignedOnly: true },
+        createdAt: { lt: new Date(now.getTime() - SANDBOX_POLL_WINDOW_MS) },
+      },
+    ],
   };
 }

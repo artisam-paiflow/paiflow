@@ -33,6 +33,15 @@ describe("Google environment boundaries", () => {
       true,
     );
   });
+  it.each(["", " ", "1", "0", "no", "off", "flase", "FALSE ", " False"])(
+    "reads GOOGLE_SIGNUP_REQUIRES_CODE=%j fail-closed",
+    async (value) => {
+      const expected = value.trim().toLowerCase() !== "false";
+      expect(
+        (await parse({ GOOGLE_SIGNUP_REQUIRES_CODE: value })).GOOGLE_SIGNUP_REQUIRES_CODE,
+      ).toBe(expected);
+    },
+  );
   it("requires credentials and refuses Google registration without availability", async () => {
     await expect(parse({ GOOGLE_AUTH_ENABLED: "true" })).rejects.toThrow("GOOGLE_CLIENT_ID");
     delete process.env.GOOGLE_AUTH_ENABLED;

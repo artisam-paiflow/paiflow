@@ -100,6 +100,15 @@ link accounts by email, change roles, or affect username/password registration.
 - The `USER_REGISTER` audit entry records `accessCode: true|false`.
 - Switching codes back on voids any code-less grant still in flight: that sign-up has to start
   again with a code. Accounts already created keep working.
+- Paiflow's upkeep is limited for these accounts as for sandbox sessions: `cron/maintain-ttl`
+  never extends their contracts on the relayer's fees, and `cron/poll-events` stops polling a
+  deployment `SANDBOX_POLL_WINDOW_MS` (24 hours) after it was created. The builder does not offer
+  conditional flows to them.
+- The switch fails closed: only the exact value `false` (any case) drops the code. Unset, blank or
+  any other value, including a typo, keeps the code required.
+- **Before rolling back** to a release without this switch, set `GOOGLE_SIGNUP_REQUIRES_CODE=true`
+  and wait ten minutes. The older code cannot read a code-less grant (its callback fails) and
+  ignores `walletSignedOnly`, so a rollback lifts the deploy limit from every code-less account.
 
 ## Linking and recovery
 
