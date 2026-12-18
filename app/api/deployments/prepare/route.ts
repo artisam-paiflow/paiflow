@@ -29,7 +29,7 @@ import { assertDeploymentPreparationBudget } from "@/lib/stellar/deployment-prep
 import { getWasmHashes } from "@/lib/stellar/config";
 import { stellarRelayerAddress } from "@/lib/env";
 import { Role, type Deployment } from "@prisma/client";
-import { SANDBOX_TEMPLATE_KINDS } from "@/lib/sandbox";
+import { limitedToWalletSignedKinds, SANDBOX_TEMPLATE_KINDS } from "@/lib/sandbox";
 import { assertNoHiddenSurfaces, serverFeatures } from "@/lib/features";
 import { ConditionalCanvasSchema } from "@/lib/flows/conditional-canvas-schema";
 import {
@@ -70,10 +70,15 @@ function conditionalReceipt(deployment: Deployment) {
 }
 async function prepareConditionalOwner(
   body: ConditionalDeployPrepare,
-  user: { id: string; role: Role },
+  user: { id: string; role: Role; walletSignedOnly?: boolean },
 ) {
   if (user.role === Role.SANDBOX)
     throw new AppError("FORBIDDEN", "Conditional deployment requires a full owner account");
+  if (limitedToWalletSignedKinds(user))
+    throw new AppError(
+      "FORBIDDEN",
+      "Conditional deployment isn't available to accounts created without an access code.",
+    );
   const network = env().STELLAR_NETWORK,
     idempotencyKey = conditionalDeploymentKey(body.preparationKey);
   const previous = () =>
@@ -241,14 +246,17 @@ export async function POST(req: NextRequest) {
         `Cannot deploy: these recipients need Stellar addresses first: ${pending.join(", ")}. Resolve them in the flow editor before deploying.`,
       );
     }
-    if (user.role === Role.SANDBOX) {
+    if (limitedToWalletSignedKinds(user)) {
       const disallowed = [
         ...new Set(v.pipeline.filter((k) => !SANDBOX_TEMPLATE_KINDS.includes(k))),
       ];
       if (disallowed.length > 0) {
+        const builds = `it builds ${disallowed.join(", ")} ${disallowed.length === 1 ? "contract" : "contracts"}, which run on Paiflow's own signer`;
         throw new AppError(
           "FORBIDDEN",
-          `The sandbox cannot deploy this flow: it builds ${disallowed.join(", ")} ${disallowed.length === 1 ? "contract" : "contracts"}, which run on Paiflow's own signer. The sandbox is limited to ${SANDBOX_TEMPLATE_KINDS.join(", ")} pipelines, where every on-chain move is signed by your wallet — sign in with a full account to deploy it.`,
+          user.role === Role.SANDBOX
+            ? `The sandbox cannot deploy this flow: ${builds}. The sandbox is limited to ${SANDBOX_TEMPLATE_KINDS.join(", ")} pipelines, where every on-chain move is signed by your wallet — sign in with a full account to deploy it.`
+            : `This account cannot deploy this flow: ${builds}. Accounts created without an access code are limited to ${SANDBOX_TEMPLATE_KINDS.join(", ")} pipelines, where every on-chain move is signed by your wallet.`,
         );
       }
     }

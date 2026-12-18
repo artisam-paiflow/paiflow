@@ -197,9 +197,11 @@ With `SANDBOX_ENABLED=true` (testnet only — `env()` refuses it under mainnet),
 **allowlist** in `lib/sandbox-paths.ts`, checked in `middleware.ts` ahead of `PUBLIC_PATHS`.
 `SANDBOX_TEMPLATE_KINDS` (`lib/sandbox.ts`) is enforced against **every node** in
 `/api/deployments/prepare`: a sandbox may only deploy pipelines the visitor's own wallet signs end
-to end, never one the relayer later acts on. Nothing deletes sandbox users, so crons bound the work:
-`cronPollableDeploymentWhere()` limits polling to `SANDBOX_POLL_WINDOW_MS`, and `cron/auto-release`
-never loads a sandbox deployment.
+to end, never one the relayer later acts on. Accounts from a code-less Google sign-up
+(`GOOGLE_SIGNUP_REQUIRES_CODE=false`, `User.walletSignedOnly`) get the same limit through
+`limitedToWalletSignedKinds()`; see [`docs/google-sign-in.md`](docs/google-sign-in.md). Nothing
+deletes sandbox users, so crons bound the work: `cronPollableDeploymentWhere()` limits polling to
+`SANDBOX_POLL_WINDOW_MS`, and `cron/auto-release` never loads a sandbox deployment.
 
 ---
 

@@ -61,18 +61,21 @@ const NOW = new Date("2026-09-19T12:00:00.000Z");
 const attemptOrder = { eventsPolledAt: { sort: "asc", nulls: "first" } };
 
 describe("cronPollableDeploymentWhere", () => {
-  it("drops only deployments that are sandbox-owned and past the window", () => {
+  it("drops only deployments that are limited-owner and past the window", () => {
     expect(SANDBOX_POLL_WINDOW_MS).toBe(24 * 60 * 60 * 1000);
-    // Both conditions sit in one object under NOT, which Prisma reads as
-    // NOT (a AND b). Split across an array they would be NOT a AND NOT b, and
-    // every real user's day-old deployment would stop being polled.
+    // Each entry under NOT keeps owner AND age in one object, which Prisma reads
+    // as NOT (owner AND old). Splitting owner and age into separate entries
+    // would be NOT owner AND NOT old, and every real user's day-old deployment
+    // would stop being polled.
+    const old = { lt: new Date("2026-09-18T12:00:00.000Z") };
     expect(cronPollableDeploymentWhere(NOW)).toEqual({
       status: "CONFIRMED",
       serviceState: "ACTIVE",
-      NOT: {
-        owner: { role: Role.SANDBOX },
-        createdAt: { lt: new Date("2026-09-18T12:00:00.000Z") },
-      },
+      NOT: [
+        { owner: { role: Role.SANDBOX }, createdAt: old },
+        // Code-less Google sign-ups (#1293) get the sandbox's window.
+        { owner: { walletSignedOnly: true }, createdAt: old },
+      ],
     });
   });
 });

@@ -142,3 +142,37 @@ describe("Google code modal", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+describe("Google sign-up without an access code (#1293)", () => {
+  it("asks only for a username and never sends a code", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <GoogleButton signup codeScreen codeRequired={false} suggestedUsername="maria.santos" />,
+    );
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    expect(screen.queryByText(/access code/i)).toBeNull();
+    const input = screen.getByLabelText("Username");
+    await userEvent.clear(input);
+    await userEvent.type(input, "maria.tester");
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/google/signup",
+      expect.objectContaining({ body: JSON.stringify({ username: "maria.tester" }) }),
+    );
+    expect(signIn).toHaveBeenCalled();
+  });
+  it("can continue with an empty username, using the email prefix server-side", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoogleButton signup codeScreen codeRequired={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/google/signup",
+      expect.objectContaining({ body: JSON.stringify({}) }),
+    );
+  });
+});

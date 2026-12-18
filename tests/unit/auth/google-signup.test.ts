@@ -7,7 +7,11 @@ const h = vi.hoisted(() => ({
     user: { findFirst: vi.fn(), create: vi.fn() },
     auditLog: { create: vi.fn() },
   },
-  config: { GOOGLE_AUTH_ENABLED: true, ALLOW_GOOGLE_REGISTRATION: true },
+  config: {
+    GOOGLE_AUTH_ENABLED: true,
+    ALLOW_GOOGLE_REGISTRATION: true,
+    GOOGLE_SIGNUP_REQUIRES_CODE: true,
+  },
 }));
 vi.mock("@/lib/db", () => ({
   db: { ...h.tx, $transaction: async (fn: (tx: typeof h.tx) => unknown) => fn(h.tx) },
@@ -41,6 +45,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.config.GOOGLE_AUTH_ENABLED = true;
   h.config.ALLOW_GOOGLE_REGISTRATION = true;
+  h.config.GOOGLE_SIGNUP_REQUIRES_CODE = true;
   h.tx.googleSignupCode.findUnique.mockResolvedValue(validCode());
   h.tx.googleSignupCode.create.mockImplementation(async ({ data }) => ({ id: "code-id", ...data }));
   h.tx.googleSignupIntent.findUnique.mockResolvedValue(validIntent());
@@ -175,5 +180,79 @@ describe("Google reusable signup invitations", () => {
       resolveGoogleUser(profile, profile.sub, null, undefined, "valid-grant"),
     ).rejects.toThrow("registration-closed");
     expect(h.tx.user.create).not.toHaveBeenCalled();
+  });
+});
+describe("Google sign-up without an access code (#1293)", () => {
+  function codelessIntent() {
+    return {
+      id: "intent-id",
+      codeId: null,
+      expiresAt: new Date(Date.now() + GOOGLE_SIGNUP_INTENT_MS),
+      code: null,
+    };
+  }
+  beforeEach(() => {
+    h.config.GOOGLE_SIGNUP_REQUIRES_CODE = false;
+  });
+  it("issues a grant with no code and the full intent lifetime", async () => {
+    const before = Date.now();
+    const token = await createGoogleSignupIntent({ username: "tester.one" });
+    const data = h.tx.googleSignupIntent.create.mock.calls[0]![0].data;
+    expect(data).toMatchObject({ codeId: null, username: "tester.one" });
+    expect(data.tokenHash).toBe(signupHash(token));
+    expect(data.expiresAt.getTime()).toBeGreaterThanOrEqual(before + GOOGLE_SIGNUP_INTENT_MS);
+    expect(h.tx.googleSignupCode.findUnique).not.toHaveBeenCalled();
+  });
+  it("ignores a code a stale form still sends instead of checking it", async () => {
+    h.tx.googleSignupCode.findUnique.mockResolvedValue(null);
+    await createGoogleSignupIntent({ code: "no-longer-shown" });
+    expect(h.tx.googleSignupCode.findUnique).not.toHaveBeenCalled();
+    expect(h.tx.googleSignupIntent.create.mock.calls[0]![0].data.codeId).toBeNull();
+  });
+  it("still refuses when Google registration is closed", async () => {
+    h.config.ALLOW_GOOGLE_REGISTRATION = false;
+    await expect(createGoogleSignupIntent({})).rejects.toThrow("closed");
+    expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
+  });
+  it("creates a wallet-signed-only account from a code-less grant", async () => {
+    h.tx.googleSignupIntent.findUnique.mockResolvedValue(codelessIntent());
+    await resolveGoogleUser(profile, profile.sub, null, undefined, "grant");
+    expect(h.tx.user.create.mock.calls[0]![0].data).toMatchObject({
+      role: "USER",
+      walletSignedOnly: true,
+    });
+    expect(h.tx.auditLog.create.mock.calls[0]![0].data.metadata).toEqual({
+      method: "google",
+      accessCode: false,
+    });
+  });
+  it("keeps accounts from a coded grant unrestricted", async () => {
+    h.config.GOOGLE_SIGNUP_REQUIRES_CODE = true;
+    await resolveGoogleUser(profile, profile.sub, null, undefined, "grant");
+    expect(h.tx.user.create.mock.calls[0]![0].data.walletSignedOnly).toBe(false);
+    expect(h.tx.auditLog.create.mock.calls[0]![0].data.metadata.accessCode).toBe(true);
+  });
+  it("voids a code-less grant once codes are required again", async () => {
+    h.config.GOOGLE_SIGNUP_REQUIRES_CODE = true;
+    h.tx.googleSignupIntent.findUnique.mockResolvedValue(codelessIntent());
+    await expect(resolveGoogleUser(profile, profile.sub, null, undefined, "grant")).rejects.toThrow(
+      "signup-code-required",
+    );
+    expect(h.tx.user.create).not.toHaveBeenCalled();
+  });
+  it("still sends a new user without any grant to finish signing up", async () => {
+    await expect(resolveGoogleUser(profile, profile.sub, null)).rejects.toThrow(
+      "signup-code-required",
+    );
+    expect(h.tx.user.create).not.toHaveBeenCalled();
+  });
+});
+describe("access code required (default)", () => {
+  it("rejects a request without a code, naming the code field", async () => {
+    await expect(createGoogleSignupIntent({ username: "tester.one" })).rejects.toMatchObject({
+      code: "VALIDATION",
+      fields: { code: [expect.stringContaining("access code")] },
+    });
+    expect(h.tx.googleSignupIntent.create).not.toHaveBeenCalled();
   });
 });
