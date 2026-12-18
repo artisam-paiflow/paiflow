@@ -21,10 +21,12 @@ Files:
       the Soroswap router to 28 February 2027 (its code) and 5 April 2027 (the contract). The
       Split and swapper code had already expired and were restored first. Re-check before any
       later round; staging's automatic TTL maintenance is still off.
-- [ ] **Google sign-up opened up** (app change, not yet made): new Google accounts sign up
-      without an access code, choose a username and accept the terms. Today staging still asks for
-      a code and has no terms step. Then try it once with a fresh Google account.
-- [ ] **Staging healthy.** `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
+- [x] **Google sign-up opened up** (#1293: #1295, #1296, #1304; live on staging 2026-12-18 with
+      `GOOGLE_SIGNUP_REQUIRES_CODE=false`): new Google accounts sign up from Create account without
+      an access code, choose a username and accept the terms.
+- [ ] **Try sign-up once** with a fresh Google account: Create account → one Google pick →
+      dashboard; an On Schedule flow is refused, Receive → Pay deploys.
+- [x] **Staging healthy** (checked 2026-12-18, version `c331c99`). `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
 - [ ] **One end-to-end dry run** on staging with a real Freighter wallet: one XLM-only card (for
       example C09) and one conversion card (for example C35), following the PDF exactly.
