@@ -5,6 +5,20 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The contract registry keeps a replaced build registered alongside the new
+  one (#1307, Sprint 2 D1: "registered alongside the existing ones"). Each
+  kind has one active `ContractTemplate` row per network, which new
+  deployments and new flow-template publications use, and may have retained
+  rows (`active` NULL). A published template version pinned to a retained
+  build keeps preparing if its ABI digest still matches; the factory and
+  policy checks are unchanged. TTL maintenance keeps retained builds' code
+  alive. Registry writers refuse to make a retained build active again. New
+  one-time `pnpm contracts:retain-registry` re-adds the testnet DEPOSIT_TRIGGER
+  `2bd7fd8d…` and SWAPPER `b26ca591…` builds (dry run unless `--apply`;
+  runbook `docs/protected-swap-rollout.md`). `/admin/templates` marks rows
+  ACTIVE or RETAINED. Migration `20261218090000_registry_retained_builds`;
+  do not roll the app back below it while a retained row exists.
+
 - Create account shows the Google sign-up form (username, Terms box, one
   Continue with Google button) on the page instead of behind a second button
   and dialog, and the login page links new people to Create account while

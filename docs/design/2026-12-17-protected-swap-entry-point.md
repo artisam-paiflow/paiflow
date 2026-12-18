@@ -338,12 +338,15 @@ again at submission:
 ### SOW wording, as read here
 
 - **"Registered alongside the existing ones."** The registry holds one row per
-  `(kind, network)`, so the DEPOSIT_TRIGGER and SWAPPER rows are **replaced**. The old
+  `(kind, network)`, so the DEPOSIT*TRIGGER and SWAPPER rows are **replaced**. The old
   builds stay installed on-chain and trusted, and existing deployments keep their code.
   A new template kind would be a "new contract template", which SOW §3.7 puts out of
   scope. TTL maintenance keeps extending the code deployed instances run
   (`lib/stellar/ttl-maintenance.ts:353,419`), so old builds stay covered after the
   switch.
+  \_Follow-up (#1307, 18 December 2026): the registry now holds one active row per
+  `(kind, network)` and any number of retained ones; the two replaced builds are
+  registered again as retained rows ([runbook](../protected-swap-rollout.md#keep-the-replaced-builds-registered-1307)).*
 - **"The existing execute_v1 and execute_v2 entry points are unchanged."**
   `execute_v1`: its code is not edited, and regression tests run it on the shipped
   bytes. `execute_v2`: the registered trigger `2bd7fd8d…` never had it (it predates

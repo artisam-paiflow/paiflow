@@ -180,11 +180,11 @@ Trigger a redeploy. The build step runs `prisma migrate deploy`.
   ```sql
   SELECT kind, network, substring("wasmHash" for 12)
   FROM "ContractTemplate"
-  WHERE network = 'mainnet';
+  WHERE network = 'mainnet' AND active;
   ```
 
-  Expect one row per kind in `scripts/update-hashes.ts` — 20 at the time of
-  writing. Fewer means step 4 ran against the wrong database or with
+  Expect one active row per kind in `scripts/update-hashes.ts` — 20 at the time of
+  writing (retained rows, #1307, have `active` NULL). Fewer means step 4 ran against the wrong database or with
   `STELLAR_NETWORK` unset.
 
 - Confirm the factory landed:

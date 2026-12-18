@@ -586,7 +586,7 @@ Flow, per artifact:
 4. Build `Operation.uploadContractWasm({ wasm })`, simulate against Soroban
    RPC, assemble with the simulation result (sets resource fees), sign with the
    `UPLOADER_SECRET` keypair, submit, and wait for finality.
-5. Record the hash in `ContractTemplate` for the network.
+5. Record the hash in `ContractTemplate` as the kind's active row for the network.
 6. Extend the new code entry to the network's maximum TTL (`extendFootprintTtl`,
    shared with `pnpm contracts:extend-ttl` via `scripts/wasm-ttl.ts`), logging the
    fee first. A fresh upload otherwise lives only the minimum persistent TTL (~7 days

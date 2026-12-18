@@ -18,10 +18,11 @@ owner's go-ahead at the time.
 
 So this rollout uses two narrow tools:
 
-| Command                          | Does                                                                                                                                                        | Never                                                    |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `pnpm contracts:upload-only`     | Uploads exactly the named `.wasm` files (skips code already on the network) and extends each to the maximum TTL; prints hashes, sizes and transactions      | Writes the registry, the database, `.env.local` or files |
-| `pnpm contracts:switch-registry` | Switches the DEPOSIT_TRIGGER and SWAPPER rows of one network in **one** transaction, only if each holds the expected current hash; dry run unless `--apply` | Creates rows, touches other kinds, writes env files      |
+| Command                          | Does                                                                                                                                                               | Never                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `pnpm contracts:upload-only`     | Uploads exactly the named `.wasm` files (skips code already on the network) and extends each to the maximum TTL; prints hashes, sizes and transactions             | Writes the registry, the database, `.env.local` or files                              |
+| `pnpm contracts:switch-registry` | Switches the DEPOSIT_TRIGGER and SWAPPER rows of one network in **one** transaction, only if each holds the expected current hash; dry run unless `--apply`        | Creates rows, touches other kinds, writes env files                                   |
+| `pnpm contracts:retain-registry` | One-time (#1307): registers the two builds the switch replaced again, as **retained** rows alongside the active ones, in one transaction; dry run unless `--apply` | Changes an active row, makes a retained build active, writes env files or the network |
 
 `contracts:switch-registry` also refuses: a file not named `deposit_trigger.wasm` /
 `paiflow_swapper.wasm`; a build that does not export `execute_swap_v1` /
@@ -72,8 +73,9 @@ Re-running it after a completed switch reports `already-switched` and writes not
    it restarts.
 6. **Republish affected flow-template versions.** A published version pins its builds; after
    the switch, preparing from a version that contains a deposit trigger or swapper fails with
-   "publish a new version" (`lib/flow-templates/artifacts.ts`). Instances already created
-   are unaffected.
+   "publish a new version" (`lib/flow-templates/artifacts.ts`), unless the replaced build is
+   then retained with the same ABI digest (next section). Instances already created are
+   unaffected.
 7. **The owner updates the hash variables**: `STELLAR_WASM_HASH_DEPOSIT_TRIGGER_TESTNET` and
    `STELLAR_WASM_HASH_SWAPPER_TESTNET` in `.env.local` and in Railway, so the configuration
    agrees with the registry. Otherwise `lib/stellar/config.ts`'s env fallback (used only when
@@ -85,11 +87,80 @@ Re-running it after a completed switch reports `already-switched` and writes not
    Receive → Pay check and an execution-v1 Pay/Split deploy and `execute_v1` payment still
    work (#1282).
 
+## Keep the replaced builds registered (#1307)
+
+SOW D1: "the new versions are registered alongside the existing ones". The switch above
+replaced the two rows in place, so this one-time step adds the replaced builds back:
+DEPOSIT_TRIGGER `2bd7fd8d…` and SWAPPER `b26ca591…` (the older trigger `501864f2…` is not
+re-added). The tool holds the two hashes; it takes no others and only `--network=testnet`.
+
+How the registry holds them: `ContractTemplate.active` is TRUE on the one build per kind and
+network that new deployments and new flow-template publications use, and NULL on a
+**retained** build (never false: a CHECK refuses it). A retained row is read only by the pin
+check of published flow-template versions: a version that pinned the build prepares again if
+its pinned ABI digest equals the retained row's, and every policy check still applies. TTL
+maintenance keeps a retained build's code alive. A retained build is **never made active
+again** by the tools: `setWasmHash`, `switchWasmHashes`, `contracts:update-hashes` and
+`contracts:upload` refuse its hash.
+
+1. **Release the app with the migration** `20261218090000_registry_retained_builds` (it runs
+   on start, `scripts/start-railway.sh`). Existing rows become active; nothing else changes.
+   From then on, do not roll the app back below this release while a retained row exists:
+   older code assumes one row per kind and could read a retained build as the active one.
+   Delete the retained rows first (owner-approved) if a rollback is ever needed.
+2. **Fetch the two old builds read-only** from the network, for example with
+   `stellar contract fetch --wasm-hash <hash> --network testnet -o <dir>/<name>.wasm`, or
+   from RPC `getLedgerEntries` on the contract-code keys. Nothing is signed or submitted.
+3. **Dry run**, with `DATABASE_URL` naming the target environment's database:
+
+   ```bash
+   pnpm contracts:retain-registry --network=testnet \
+     --trigger=<dir>/deposit_trigger.wasm --swapper=<dir>/paiflow_swapper.wasm
+   ```
+
+   It refuses a file whose sha256 is not the named build, a conditional-v2 ABI, code that is
+   missing or archived on the network, a kind without an active row, a hash that is the
+   active build, a build already registered with other ABI metadata, and a half-retained
+   set. It prints, per build, the ABI digest (sha256 of the canonical ABI JSON extracted
+   from the exact bytes) and every published flow-template version node that pins the build,
+   split into `matching` and `differing` digests.
+
+4. **Compare the ABI digests** before applying. A version pinning the build prepares again
+   only if its pinned `abiHash` equals the printed `abiDigest`. The three testnet versions
+   that pin `2bd7fd8d` were published on 4-5 November 2026, before ABI extraction (#1209),
+   so their digest may differ. The tool reports a difference and does not hide it; if any
+   pin is in `differing`, stop and take it to the owner before applying. A read-only
+   cross-check of the pins:
+
+   ```sql
+   SELECT v.id, v."createdAt", n->>'nodeId' AS node, n->>'wasmHash' AS wasm, n->>'abiHash' AS abi
+   FROM "FlowTemplateVersion" v, jsonb_array_elements(v.artifacts->'nodes') n
+   WHERE v.network = 'testnet'
+     AND n->>'wasmHash' IN ('2bd7fd8d6251092f49833513f50e3c04b9188f8da47a7cb73e5c84b521dc16ec',
+                            'b26ca591192cf9c092447585f487a2b754e6285dfde7804df144f8116196fe46');
+   ```
+
+5. **Apply**: the same command with `--apply`. Re-running reports `already-retained` and
+   writes nothing.
+6. **Read back every row** of the two kinds: one active and one retained each.
+
+   ```sql
+   SELECT kind, "wasmHash", active, "uploadedAt" FROM "ContractTemplate"
+   WHERE network = 'testnet' AND kind IN ('DEPOSIT_TRIGGER', 'SWAPPER')
+   ORDER BY kind, active NULLS LAST;
+   ```
+
+   No restart is needed for the retained rows: new deployments read only the active rows, and
+   the pin check reads the registry on every preparation. The admin page `/admin/templates`
+   marks each row ACTIVE or RETAINED.
+
 ## Reverting
 
 The old builds stay installed on the network and trusted by the app, and deployed instances
 keep their code, so reverting means pointing the two rows back at the old hashes, together,
 in one transaction. `contracts:switch-registry` only moves forward to builds that export the
 protected entry points, so a revert is an owner-approved incident step, not a routine
-command. Never revert the app below the release from step 2 once any deployment uses the new
+command. Once the old builds are retained (#1307), the tools also refuse to make
+a retained build active again, so such a revert first removes the retained rows, in the same
+owner-approved step. Never revert the app below the release from step 2 once any deployment uses the new
 trigger.
