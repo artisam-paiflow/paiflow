@@ -44,13 +44,19 @@ const SUGGESTIONS_ROWS = [
     "Remove last node",
   ],
   [
-    "Pay to a bank account",
+    "Pay Alice in XLM",
     "Add a condition",
     "Change schedule to daily",
     "Add a split",
     "Change pay amount",
   ],
-  ["Set up payroll", "Remove a condition", "Change asset to USDC", "Make Bob 30%", "Set to hourly"],
+  [
+    "Set up a subscription",
+    "Remove a condition",
+    "Change asset to USDC",
+    "Make Bob 30%",
+    "Set to hourly",
+  ],
 ];
 
 function patchSummary(patch: unknown[]): string {

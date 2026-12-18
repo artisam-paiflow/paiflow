@@ -1,19 +1,27 @@
 import "server-only";
-import type { NextRequest } from "next/server";
-import { redirect } from "next/navigation";
-import NextAuth from "next-auth";
-import Credentials from "next-auth/providers/credentials";
-import { PrismaAdapter } from "@auth/prisma-adapter";
-import { z } from "zod";
-import { db } from "./db";
-import { env } from "./env";
-import { log } from "./log";
-import { audit } from "./audit";
-import { AppError } from "./errors";
-import { hashApiToken } from "./auth/api-token";
-import { isSessionCurrent } from "./auth/session-version";
-import { captureServer } from "./analytics/server";
 import { Role } from "@prisma/client";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import NextAuth, { type NextAuthConfig } from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
+import { z } from "zod";
+import { captureServer } from "@/lib/analytics/server";
+import { audit } from "@/lib/audit";
+import {
+  googleAdapter,
+  resolveGoogleUser,
+  GoogleAuthError,
+  GOOGLE_LINK_COOKIE,
+} from "@/lib/auth/google";
+import { GOOGLE_SIGNUP_COOKIE, GOOGLE_SIGNUP_INTENT_MS } from "@/lib/auth/google-signup";
+import { GOOGLE_USERNAME_COOKIE } from "@/lib/auth/google-username";
+import { safeReturnPath } from "@/lib/safe-return-path";
+import { isSessionCurrent } from "@/lib/auth/session-version";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { AppError } from "@/lib/errors";
+import { log } from "@/lib/log";
 import { authConfig as edgeConfig } from "@/auth.config";
 
 // Lazy-load argon2 so it isn't statically reachable from non-auth route
@@ -103,7 +111,7 @@ async function authorizeUser(input: unknown): Promise<{
     return null;
   }
 
-  const ok = await verifyPassword(user.passwordHash, password);
+  const ok = await verifyPassword(user.passwordHash ?? "", password);
   if (!ok) {
     const failed = user.failedLogins + 1;
     const lock =
@@ -134,9 +142,142 @@ async function authorizeUser(input: unknown): Promise<{
 
 export const fullAuthConfig = {
   ...edgeConfig,
-  adapter: PrismaAdapter(db),
+  adapter: googleAdapter,
+  logger: {
+    // Auth.js causes/debug payloads can contain callback query and token sets.
+    error() {
+      log.error("Authentication request failed");
+    },
+    warn() {
+      log.warn("Authentication configuration warning");
+    },
+    debug() {},
+  },
+  callbacks: {
+    ...edgeConfig.callbacks,
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+      const current = await auth();
+      const user = current?.user as
+        | { id?: string; sessionVersion?: number; authenticatedAt?: unknown }
+        | undefined;
+      const session =
+        user?.id && typeof user.sessionVersion === "number"
+          ? {
+              id: user.id,
+              sessionVersion: user.sessionVersion,
+              authenticatedAt: user.authenticatedAt,
+            }
+          : null;
+      if (user?.id && !session)
+        return `${env().AUTH_URL.replace(/\/$/, "")}/auth/error?error=account-disabled`;
+      const jar = await cookies();
+      const intent = jar.get(GOOGLE_LINK_COOKIE)?.value;
+      const signupToken = jar.get(GOOGLE_SIGNUP_COOKIE)?.value;
+      if (signupToken)
+        jar.set(GOOGLE_SIGNUP_COOKIE, "", {
+          path: "/",
+          secure: process.env.NODE_ENV === "production",
+          httpOnly: true,
+          sameSite: "lax",
+          maxAge: 0,
+        });
+      // Clear regardless of success. Database consumption is atomic and remains
+      // authoritative if two callbacks carry the same browser cookie.
+      if (intent)
+        jar.set(GOOGLE_LINK_COOKIE, "", {
+          path: "/",
+          secure: process.env.NODE_ENV === "production",
+          httpOnly: true,
+          sameSite: "lax",
+          maxAge: 0,
+        });
+      try {
+        await resolveGoogleUser(profile, account.providerAccountId, session, intent, signupToken);
+        jar.set(GOOGLE_USERNAME_COOKIE, "", {
+          path: "/",
+          secure: process.env.NODE_ENV === "production",
+          httpOnly: true,
+          sameSite: "lax",
+          maxAge: 0,
+        });
+        return true;
+      } catch (error) {
+        if (error instanceof GoogleAuthError) {
+          if (!session && error.reason === "signup-code-required") {
+            if (error.suggestedUsername)
+              jar.set(GOOGLE_USERNAME_COOKIE, error.suggestedUsername, {
+                path: "/",
+                secure: process.env.NODE_ENV === "production",
+                httpOnly: true,
+                sameSite: "lax",
+                maxAge: GOOGLE_SIGNUP_INTENT_MS / 1000,
+              });
+            const origin = new URL(env().AUTH_URL).origin;
+            const target = new URL("/auth/signup", origin);
+            const callbackUrl = jar.get(
+              origin.startsWith("https:") ? "__Secure-authjs.callback-url" : "authjs.callback-url",
+            )?.value;
+            target.searchParams.set("from", safeReturnPath(callbackUrl, origin));
+            return target.toString();
+          }
+          return `${env().AUTH_URL.replace(/\/$/, "")}/${session ? "account?googleError=" : "auth/error?error="}${error.reason}`;
+        }
+        throw error;
+      }
+    },
+    async jwt(params) {
+      // Refuse a deactivated account between callback provisioning and issuance.
+      if (params.user && params.account?.provider === "google") {
+        const row = await db.user.findUnique({ where: { id: params.user.id } });
+        if (
+          !row?.isActive ||
+          row.role === Role.SANDBOX ||
+          row.sessionVersion !== (params.user as { sessionVersion?: number }).sessionVersion
+        )
+          return null;
+        params.user = { ...params.user, ...row };
+      }
+      return edgeConfig.callbacks!.jwt!(params);
+    },
+  },
+  events: {
+    async signIn({ user, account }) {
+      if (account?.provider !== "google" || !user.id) return;
+      const version = (user as { sessionVersion?: number }).sessionVersion;
+      if (typeof version !== "number") return;
+      const updated = await db.user.updateMany({
+        where: {
+          id: user.id,
+          isActive: true,
+          role: { not: Role.SANDBOX },
+          sessionVersion: version,
+        },
+        data: { lastLoginAt: new Date(), failedLogins: 0, lockedUntil: null },
+      });
+      // Auth.js still emits this event when jwt returned null. Do not record a
+      // successful login or refresh a deactivated/revoked account in that case.
+      if (updated.count !== 1) return;
+      await audit({ action: "USER_LOGIN", userId: user.id, metadata: { method: "google" } });
+      void captureServer(user.id, "login_succeeded", { method: "google" });
+    },
+  },
   secret: env().AUTH_SECRET,
   providers: [
+    ...(env().GOOGLE_AUTH_ENABLED
+      ? [
+          Google({
+            clientId: env().GOOGLE_CLIENT_ID,
+            clientSecret: env().GOOGLE_CLIENT_SECRET,
+            checks: ["pkce", "state", "nonce"],
+            authorization: {
+              params: { scope: "openid email", access_type: "online", prompt: "select_account" },
+            },
+            // No provider access/refresh/ID tokens survive into persisted state.
+            account: () => ({}),
+          }),
+        ]
+      : []),
     Credentials({
       name: "Credentials",
       credentials: {
@@ -146,7 +287,7 @@ export const fullAuthConfig = {
       authorize: authorizeUser,
     }),
   ],
-};
+} satisfies NextAuthConfig;
 
 export const { handlers, auth, signIn, signOut } = NextAuth(fullAuthConfig);
 
@@ -180,77 +321,6 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     // a demoted admin through.
     role: row.role,
   };
-}
-
-export async function requireDevAuth(req: NextRequest): Promise<{ user: SessionUser }> {
-  // Per-developer machine tokens are the machine path into the dev endpoints;
-  // they carry an owner, so every caller that gets through here can be
-  // ownership-filtered. requireDevApiToken() rejects a SANDBOX owner itself,
-  // so both paths below are covered.
-  try {
-    return { user: await requireDevApiToken(req) };
-  } catch (err) {
-    if (err instanceof AppError && err.code === "UNAUTHENTICATED") {
-      const user = await requireSession();
-      // These endpoints mutate deployed contracts and several sign with the
-      // relayer key. A SANDBOX session is a throwaway identity anyone can mint
-      // without an account, so it never reaches them — middleware blocks these
-      // paths too, but this must not be the only thing standing in the way.
-      if (user.role === Role.SANDBOX) {
-        throw new AppError("FORBIDDEN", "Not available in the sandbox");
-      }
-      return { user };
-    }
-    throw err;
-  }
-}
-
-/**
- * Resolve a per-developer API token to the Paiflow user that owns it. Every
- * machine caller must carry an owner, so that endpoints which CREATE owned rows
- * (e.g. the dev-payroll deploy) have someone to attribute them to, and every
- * other dev endpoint can filter on `ownerId`. The caller presents the token in
- * the `x-dev-api-secret` header (or `Authorization: Bearer <token>`); we match
- * its SHA-256 hash against an active `DevApiToken` row and return the mapped
- * user.
- *
- * This is token-only auth: there is no interactive-session fallback. The route
- * it guards signs and submits a relayer-funded on-chain deploy, so it must not
- * be reachable by an arbitrary logged-in user — only by a caller holding a
- * minted `DevApiToken` (see scripts/create-dev-api-token.ts).
- */
-export async function requireDevApiToken(req: NextRequest): Promise<SessionUser> {
-  const raw =
-    req.headers.get("x-dev-api-secret") ??
-    req.headers
-      .get("authorization")
-      ?.replace(/^Bearer\s+/i, "")
-      .trim() ??
-    null;
-
-  if (raw) {
-    const tokenHash = hashApiToken(raw);
-    const token = await db.devApiToken.findUnique({
-      where: { tokenHash },
-      include: { user: true },
-    });
-    if (token && !token.revokedAt && token.user.isActive) {
-      // scripts/create-dev-api-token.ts will mint a token for any existing user,
-      // SANDBOX included. The endpoints behind this helper mutate deployed
-      // contracts and sign with the relayer key, so the role is refused here
-      // rather than only on the session fallback in requireDevAuth().
-      if (token.user.role === Role.SANDBOX) {
-        throw new AppError("FORBIDDEN", "Not available in the sandbox");
-      }
-      // Best-effort last-used stamp; never block the request on it.
-      db.devApiToken
-        .update({ where: { id: token.id }, data: { lastUsedAt: new Date() } })
-        .catch(() => {});
-      return { id: token.user.id, username: token.user.username, role: token.user.role };
-    }
-  }
-
-  throw new AppError("UNAUTHENTICATED", "A valid developer API token is required");
 }
 
 export async function requireSession(opts?: { role?: Role }): Promise<SessionUser> {

@@ -22,3 +22,15 @@ next-env.d.ts
 .agents/
 skills-lock.json
 .claude/
+
+hackathon-teams/
+
+# Local cross-session memory
+/temp-memory.md
+
+# Local organiser policies; excluded from participant publications.
+/docs/hackathon/internal-judging-notes.md
+
+# SDK build and package artifacts
+/packages/sdk/dist/
+/packages/sdk/*.tgz

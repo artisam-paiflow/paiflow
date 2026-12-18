@@ -1,3 +1,17 @@
+// Admission/retirement is exercised with real PostgreSQL in retirement.test.ts.
+// This suite isolates its existing domain behavior from that service boundary.
+vi.mock("@/lib/deployments/service-route", () => ({
+  deploymentServiceRoute: (handler: unknown) => handler,
+}));
+vi.mock("@/lib/deployments/service-work", () => ({
+  assertDeploymentService: vi.fn(async () => undefined),
+  withDeploymentWork: async (_id: string, _kind: string, fn: () => Promise<unknown>) => fn(),
+  runDeploymentWork: async (_id: string, _kind: string, fn: () => Promise<unknown>) => fn(),
+  beforeExternalRelayer: vi.fn(async () => undefined),
+  observeExternalRelayer: vi.fn(async () => undefined),
+  beforeServiceSubmission: vi.fn(async () => undefined),
+  observeServiceTransaction: vi.fn(async () => undefined),
+}));
 /**
  * #468 integration: prepare → sign the returned XDR with a test key → submit.
  *
@@ -15,13 +29,22 @@ import {
   TransactionBuilder,
   rpc,
   xdr,
+  StrKey,
   type Transaction,
 } from "@stellar/stellar-sdk";
 
 const { mockDb, mockRpc, mockBuildHint } = vi.hoisted(() => ({
-  mockDb: { deploymentApiToken: { findUnique: vi.fn(), update: vi.fn() } },
+  mockDb: {
+    $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(mockDb)),
+    deploymentApiToken: { findUnique: vi.fn(), update: vi.fn() },
+    signedTransaction: {
+      createMany: vi.fn(async () => ({ count: 1 })),
+      findUnique: vi.fn(async () => null),
+    },
+    analyticsDelivery: { createMany: vi.fn(async () => ({ count: 1 })) },
+  },
   mockRpc: {
-    getAccount: vi.fn(),
+    _getLedgerEntries: vi.fn(),
     simulateTransaction: vi.fn(),
     getTransaction: vi.fn(),
     sendTransaction: vi.fn(),
@@ -46,6 +69,7 @@ vi.mock("@/lib/audit", () => ({
 import { POST as prepare } from "@/app/api/v1/deployments/[id]/execute/route";
 import { POST as submit } from "@/app/api/v1/deployments/[id]/execute/submit/route";
 import { audit } from "@/lib/audit";
+import { paymentAccountResponse } from "../../stellar/payment-account-fixture";
 import {
   DEPLOYMENT_ID,
   OTHER_CONTRACT,
@@ -93,8 +117,9 @@ beforeEach(async () => {
   mockDb.deploymentApiToken.update.mockResolvedValue({});
   mockBuildHint.mockResolvedValue({ addressMap: { [ROUTER]: "soroswap_router" } });
 
-  const { Account } = await import("@stellar/stellar-sdk");
-  mockRpc.getAccount.mockImplementation(async (a: string) => new Account(a, "41"));
+  mockRpc._getLedgerEntries.mockImplementation(async (key: xdr.LedgerKey) =>
+    paymentAccountResponse(StrKey.encodeEd25519PublicKey(key.account().accountId().ed25519())),
+  );
   mockRpc.simulateTransaction.mockResolvedValue({
     id: "sim",
     latestLedger: 1000,
@@ -105,6 +130,23 @@ beforeEach(async () => {
 });
 
 describe("prepare → sign → submit", () => {
+  it.each(["unsigned", "wrong-key", "wrong-network"])(
+    "refuses %s before signed attribution and relay (#550)",
+    async (kind) => {
+      const unsigned = await prepareDeposit();
+      const tx = TransactionBuilder.fromXDR(
+        unsigned,
+        kind === "wrong-network" ? Networks.PUBLIC : Networks.TESTNET,
+      ) as Transaction;
+      if (kind !== "unsigned") tx.sign(kind === "wrong-key" ? Keypair.random() : partner);
+      const result = await postSigned(tx.toXDR());
+      expect(result.status).toBe(422);
+      expect((await result.json()).error.message).toContain("source account");
+      expect(mockDb.signedTransaction.createMany).not.toHaveBeenCalled();
+      expect(mockRpc.getTransaction).not.toHaveBeenCalled();
+      expect(mockRpc.sendTransaction).not.toHaveBeenCalled();
+    },
+  );
   it("lands SUCCESS for the envelope prepare built, signed by the partner", async () => {
     const signed = sign(await prepareDeposit());
     const txHash = signed.hash().toString("hex");

@@ -1,31 +1,41 @@
 import { z } from "zod";
 import { StrKey } from "@stellar/stellar-sdk";
+import { integerNumber } from "@/lib/validation/number";
 import { formatStroops } from "@/lib/utils";
+import {
+  AdditionalRecipientSchema,
+  FlowFieldPoliciesSchema,
+  PolicyIdSchema,
+} from "./field-policies";
+import { hasRetiredPayoutInput } from "./retired-inputs";
+import { hasRetiredPayrollInput, PAYROLL_RETIRED_MESSAGE } from "./retired-payroll";
 import { bpsSchema, TOTAL_BPS } from "./primitives";
-
+import { looksLikeSecretSeed, SECRET_SEED_MESSAGE } from "./secret-seed";
 const PENDING_PREFIX = "PENDING:";
-
 export function isPendingAddress(addr: string): boolean {
   return addr.startsWith(PENDING_PREFIX);
 }
-
 export function getPendingLabels(graph: FlowGraph): string[] {
   const labels = new Set<string>();
   for (const n of graph.nodes) {
+    const policy = graph.fieldPolicies?.nodes.find((p) => p.nodeId === n.id);
     if (n.type === "split") {
       for (const r of n.config.recipients) {
-        // Fiat split recipients get an auto-generated cash-out contract at
-        // deploy time, so they don't need a wallet address.
-        if (r.payoutMode === "fiat") continue;
-        if (isPendingAddress(r.address)) {
+        if (
+          isPendingAddress(r.address) &&
+          !(
+            policy?.kind === "split" &&
+            policy.rows.find((row) => row.rowId === r.rowId)?.recipient === "execution"
+          )
+        ) {
           labels.add(r.label ?? "unnamed");
         }
       }
     }
     if (
       n.type === "pay" &&
-      n.config.payoutMode !== "fiat" &&
-      isPendingAddress(n.config.recipient)
+      isPendingAddress(n.config.recipient) &&
+      !(policy?.kind === "pay" && policy.recipient === "execution")
     ) {
       labels.add(n.config.recipient.slice(PENDING_PREFIX.length) || "unnamed");
     }
@@ -34,9 +44,6 @@ export function getPendingLabels(graph: FlowGraph): string[] {
     }
     if (n.type === "subscription" && isPendingAddress(n.config.subscriber)) {
       labels.add(n.config.subscriber.slice(PENDING_PREFIX.length) || "unnamed");
-    }
-    if (n.type === "payroll" && isPendingAddress(n.config.employer)) {
-      labels.add(n.config.employer.slice(PENDING_PREFIX.length) || "unnamed");
     }
     if (n.type === "yield" && isPendingAddress(n.config.vault)) {
       labels.add(n.config.vault.slice(PENDING_PREFIX.length) || "unnamed");
@@ -51,15 +58,9 @@ export function getPendingLabels(graph: FlowGraph): string[] {
   }
   return [...labels];
 }
-
 function validAddress(s: string): boolean {
   return StrKey.isValidEd25519PublicKey(s) || isPendingAddress(s);
 }
-
-function validSplitRecipientAddress(s: string): boolean {
-  return StrKey.isValidEd25519PublicKey(s) || StrKey.isValidContract(s) || isPendingAddress(s);
-}
-
 export const AssetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("native") }),
   z.object({
@@ -83,12 +84,21 @@ export const AssetSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type Asset = z.infer<typeof AssetSchema>;
-
-const stellarAccount = z.string().refine((s) => validAddress(s), "Invalid Stellar address");
-const splitRecipientAddress = z
-  .string()
-  .refine((s) => validSplitRecipientAddress(s), "Invalid Stellar address");
-
+// Any string parses. The builder autosaves the whole graph on every keystroke,
+// so a half-typed or cleared address has to save, or every PATCH 422s and the
+// user's other edits are lost with it (#588). `lib/flows/address-rules.ts`
+// holds the real check (a complete G… wallet address or a
+// PENDING: placeholder), and validateFlow applies it, so /deployments/prepare
+// still refuses anything else. A custom asset's issuer is not typed in any
+// panel and stays strict above.
+//
+// The one thing refused at parse time is a string that could be a secret seed
+// (S…): no address starts with S, and a pasted secret key must never be
+// stored in Flow.graph (CLAUDE.md §0). The panel clears such a paste before it
+// is sent, so this only stops a direct API write.
+const notSecretSeed = (s: string) => !looksLikeSecretSeed(s);
+const stellarAccount = z.string().refine(notSecretSeed, SECRET_SEED_MESSAGE);
+const splitRecipientAddress = z.string().refine(notSecretSeed, SECRET_SEED_MESSAGE);
 export const OnReceiveTrigger = z.object({
   id: z.string().min(1),
   type: z.literal("on_receive"),
@@ -100,22 +110,20 @@ export const OnReceiveTrigger = z.object({
       .optional(),
   }),
 });
-
 export const OnScheduleTrigger = z.object({
   id: z.string().min(1),
   type: z.literal("on_schedule"),
   config: z.object({
-    intervalAmount: z.number().int().positive().default(1),
+    intervalAmount: integerNumber().positive().default(1),
     intervalUnit: z.enum(["minute", "hour", "day", "week", "month"]),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime().optional(),
-    occurrences: z.number().int().positive().optional(),
+    occurrences: integerNumber().positive().optional(),
     timeZone: z.string().optional(),
     pauseAllowed: z.boolean().optional(),
     retrieveAllowed: z.boolean().optional(),
   }),
 });
-
 export const WebhookTrigger = z.object({
   id: z.string().min(1),
   type: z.literal("webhook"),
@@ -124,7 +132,6 @@ export const WebhookTrigger = z.object({
     relayer: stellarAccount,
   }),
 });
-
 export const Web2WebhookTrigger = z.object({
   id: z.string().min(1),
   type: z.literal("web2_webhook"),
@@ -132,7 +139,6 @@ export const Web2WebhookTrigger = z.object({
     asset: AssetSchema,
   }),
 });
-
 export const SubscriptionTrigger = z.object({
   id: z.string().min(1),
   type: z.literal("subscription"),
@@ -140,27 +146,12 @@ export const SubscriptionTrigger = z.object({
     asset: AssetSchema,
     subscriber: stellarAccount,
     amountPerPeriodStroops: z.string().regex(/^\d+$/, "Amount must be a positive integer string"),
-    intervalAmount: z.number().int().positive().default(1),
+    intervalAmount: integerNumber().positive().default(1),
     intervalUnit: z.enum(["minute", "hour", "day", "week", "month"]).default("day"),
     endsAt: z.string().datetime().optional(),
-    occurrences: z.number().int().positive().optional(),
+    occurrences: integerNumber().positive().optional(),
   }),
 });
-
-export const PayrollTrigger = z.object({
-  id: z.string().min(1),
-  type: z.literal("payroll"),
-  config: z.object({
-    asset: AssetSchema,
-    employer: stellarAccount,
-    intervalAmount: z.number().int().positive().default(1),
-    intervalUnit: z.enum(["minute", "hour", "day", "week", "month"]).default("week"),
-    endsAt: z.string().datetime().optional(),
-    occurrences: z.number().int().positive().optional(),
-    fillScheduleViaApi: z.boolean().default(false),
-  }),
-});
-
 export const OracleTrigger = z.object({
   id: z.string().min(1),
   type: z.literal("oracle"),
@@ -169,13 +160,13 @@ export const OracleTrigger = z.object({
     threshold: z.string().regex(/^\d+$/, "Threshold must be a positive integer string"),
   }),
 });
-
 export const PayAction = z.object({
   id: z.string().min(1),
   type: z.literal("pay"),
   config: z
     .object({
       recipient: stellarAccount,
+      email: z.string().max(254).optional(),
       asset: AssetSchema,
       mode: z.enum(["fixed", "percentage"]).optional(),
       amountStroops: z
@@ -184,66 +175,44 @@ export const PayAction = z.object({
         .optional(),
       percentage: z.number().min(0).max(100).optional(),
       fullAmount: z.boolean().default(false),
-      fillValueViaApi: z.boolean().optional(),
-      // Fiat payout: at deploy time a cash-out contract is generated for the
-      // recipient and the payer sinks their share to the off-ramp treasury.
-      payoutMode: z.enum(["crypto", "fiat"]).optional(),
-      accountName: z.string().optional(),
-      accountNumber: z.string().optional(),
-      bankCode: z.string().optional(),
+      payoutMode: z.literal("crypto").optional(),
+      accountName: z.never().optional(),
+      accountNumber: z.never().optional(),
+      bankCode: z.never().optional(),
     })
-    .refine(
-      (c) => {
-        if (c.fullAmount || c.fillValueViaApi) return true;
-        if (c.mode === "fixed") return !!c.amountStroops && c.amountStroops !== "0";
-        if (c.mode === "percentage") return c.percentage !== undefined && c.percentage > 0;
-        return false;
-      },
-      { message: "Invalid pay configuration for the selected mode" },
-    ),
+    // Only the mode is structural here. A zero or missing amount/percentage is
+    // what a half-edited panel autosaves (a cleared field, a fresh switch to
+    // percentage), so it must parse or every save 422s and the edit is lost
+    // (#583). `validateFlow` refuses it before deploy, with a field error.
+    .refine((c) => c.fullAmount || c.mode !== undefined, {
+      message: "Invalid pay configuration for the selected mode",
+    }),
 });
-
 const SplitRecipientBase = z.object({
+  // Stable identity only for new policy-aware definitions; legacy rows stay unchanged.
+  rowId: PolicyIdSchema.optional(),
   address: splitRecipientAddress,
+  email: z.string().max(254).optional(),
   label: z.string().max(64).optional(),
-  payoutMode: z.enum(["crypto", "fiat"]).optional(),
-  // Bank destination for fiat payouts. Required at design time for immutable
-  // payroll flows; optional for dev-mode / mutable flows that configure them
-  // via API after deploy.
-  accountName: z.string().optional(),
-  accountNumber: z.string().optional(),
-  bankCode: z.string().optional(),
+  payoutMode: z.literal("crypto").optional(),
+  accountName: z.never().optional(),
+  accountNumber: z.never().optional(),
+  bankCode: z.never().optional(),
 });
-
-export const SplitRecipient = z
-  .discriminatedUnion("mode", [
-    SplitRecipientBase.extend({
-      mode: z.literal("percentage"),
-      bps: z.number().int().min(1).max(10_000),
-    }),
-    SplitRecipientBase.extend({
-      mode: z.literal("fixed"),
-      amountStroops: z.string().regex(/^\d+$/, "Amount must be a positive integer string"),
-    }),
-  ])
-  .refine(
-    (r) => {
-      // Contract addresses are always fiat destinations (cash-out contracts).
-      if (StrKey.isValidContract(r.address)) {
-        return r.payoutMode === "fiat";
-      }
-      // Wallet addresses may be crypto or, in payroll contexts, fiat with bank
-      // details. The more specific "wallet + fiat" rules are enforced in
-      // validateFlow depending on trigger type and dev mode.
-      return true;
-    },
-    {
-      message: "Contract addresses (C...) must use fiat payout.",
-      path: ["address"],
-    },
-  );
+export const SplitRecipient = z.discriminatedUnion("mode", [
+  SplitRecipientBase.extend({
+    mode: z.literal("percentage"),
+    // 0 parses so a cleared or not-yet-set share can autosave (#583);
+    // `validateFlow` refuses it before deploy.
+    bps: bpsSchema(),
+  }),
+  SplitRecipientBase.extend({
+    mode: z.literal("fixed"),
+    amountStroops: z.string().regex(/^\d+$/, "Amount must be a positive integer string"),
+  }),
+]);
+// Draft address strings remain permissive; addressIssues checks wallets before deploy.
 export type SplitRecipient = z.infer<typeof SplitRecipient>;
-
 // Backward compatibility: older flows stored recipients with `bps` but no
 // `mode`. Hydrate them to percentage mode before parsing.
 function hydrateSplitRecipient(r: unknown): unknown {
@@ -252,74 +221,128 @@ function hydrateSplitRecipient(r: unknown): unknown {
   }
   return r;
 }
-
 export function migrateFlowGraph(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
-  const graph = raw as { nodes?: unknown[] };
+  const graph = raw as {
+    nodes?: unknown[];
+    edges?: unknown[];
+    positions?: Record<string, unknown>;
+  };
   if (!Array.isArray(graph.nodes)) return raw;
+  const record = (value: unknown): Record<string, unknown> | undefined =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined;
+  const emailIds = new Set<string>();
+  const emails = new Map<string, string>();
+  for (const value of graph.nodes) {
+    const node = record(value);
+    if (node?.type !== "email_notify") continue;
+    if (typeof node.id === "string") emailIds.add(node.id);
+    const rows = record(node.config)?.recipients;
+    if (!Array.isArray(rows)) continue;
+    for (const value of rows) {
+      const row = record(value);
+      // Invalid legacy drafts are discarded rather than making a saved flow unloadable.
+      if (
+        typeof row?.address === "string" &&
+        typeof row.email === "string" &&
+        row.email.trim().length <= 254 &&
+        isValidEmailAddress(row.email.trim()) &&
+        !emails.has(row.address)
+      ) {
+        emails.set(row.address, row.email.trim());
+      }
+    }
+  }
+  const copyEmail = (value: unknown, addressKey: string): unknown => {
+    const row = record(value);
+    if (!row) return value;
+    const address = row[addressKey];
+    const email = typeof address === "string" ? emails.get(address) : undefined;
+    return email && !row.email ? { ...row, email } : value;
+  };
   return {
     ...graph,
-    nodes: graph.nodes.map((n) => {
-      if (!n || typeof n !== "object") return n;
-      const node = n as { type?: unknown; config?: { recipients?: unknown[] } };
-      if (node.type === "split" && Array.isArray(node.config?.recipients)) {
-        return {
-          ...node,
-          config: {
-            ...node.config,
-            recipients: node.config.recipients.map(hydrateSplitRecipient),
-          },
+    ...(Array.isArray(graph.edges)
+      ? {
+          edges: graph.edges.filter((value) => {
+            const edge = record(value);
+            return !emailIds.has(String(edge?.source)) && !emailIds.has(String(edge?.target));
+          }),
+        }
+      : {}),
+    ...(graph.positions
+      ? {
+          positions: Object.fromEntries(
+            Object.entries(graph.positions).filter(([id]) => !emailIds.has(id)),
+          ),
+        }
+      : {}),
+    nodes: graph.nodes
+      .filter((value) => record(value)?.type !== "email_notify")
+      .map((value) => {
+        const original = record(value);
+        const n =
+          original?.type === "pay"
+            ? { ...original, config: copyEmail(original.config, "recipient") }
+            : value;
+        if (!n || typeof n !== "object") return n;
+        const node = n as {
+          type?: unknown;
+          config?: {
+            recipients?: unknown[];
+          };
         };
-      }
-      if (node.type === "subscription" && node.config && typeof node.config === "object") {
-        const cfg = node.config as { intervalAmount?: unknown; intervalUnit?: unknown };
-        if (cfg.intervalAmount === undefined || cfg.intervalUnit === undefined) {
+        if (node.type === "split" && Array.isArray(node.config?.recipients)) {
           return {
             ...node,
             config: {
               ...node.config,
-              intervalAmount: 1,
-              intervalUnit: "day",
+              recipients: node.config.recipients.map((r) =>
+                hydrateSplitRecipient(copyEmail(r, "address")),
+              ),
             },
           };
         }
-      }
-      if (node.type === "payroll" && node.config && typeof node.config === "object") {
-        const cfg = node.config as { fillScheduleViaApi?: unknown };
-        if (cfg.fillScheduleViaApi === undefined) {
-          return {
-            ...node,
-            config: {
-              ...node.config,
-              fillScheduleViaApi: false,
-            },
+        if (node.type === "subscription" && node.config && typeof node.config === "object") {
+          const cfg = node.config as {
+            intervalAmount?: unknown;
+            intervalUnit?: unknown;
           };
+          if (cfg.intervalAmount === undefined || cfg.intervalUnit === undefined) {
+            return {
+              ...node,
+              config: {
+                ...node.config,
+                intervalAmount: 1,
+                intervalUnit: "day",
+              },
+            };
+          }
         }
-      }
-      if (node.type === "pay" && node.config && typeof node.config === "object") {
-        const cfg = node.config as { fillValueViaApi?: unknown; mode?: unknown };
-        const updates: Record<string, unknown> = {};
-        if (cfg.fillValueViaApi === undefined) {
-          updates.fillValueViaApi = false;
-        }
-        if (cfg.mode === undefined) {
-          updates.mode = "fixed";
-        }
-        if (Object.keys(updates).length > 0) {
-          return {
-            ...node,
-            config: {
-              ...node.config,
-              ...updates,
-            },
+        if (node.type === "pay" && node.config && typeof node.config === "object") {
+          const cfg = node.config as {
+            mode?: unknown;
           };
+          const updates: Record<string, unknown> = {};
+          if (cfg.mode === undefined) {
+            updates.mode = "fixed";
+          }
+          if (Object.keys(updates).length > 0) {
+            return {
+              ...node,
+              config: {
+                ...node.config,
+                ...updates,
+              },
+            };
+          }
         }
-      }
-      return n;
-    }),
+        return n;
+      }),
   };
 }
-
 export function splitTotalFixedStroops(recipients: SplitRecipient[]): string | null {
   let total = 0n;
   let hasFixed = false;
@@ -331,16 +354,14 @@ export function splitTotalFixedStroops(recipients: SplitRecipient[]): string | n
   }
   return hasFixed ? total.toString() : null;
 }
-
 export const SplitAction = z.object({
   id: z.string().min(1),
   type: z.literal("split"),
   config: z.object({
     asset: AssetSchema,
-    // Empty recipients are allowed in dev mode; "fill via API after deploy" uses
-    // an empty list as its sentinel. validateFlow enforces at least one recipient
-    // for non-dev flows.
     recipients: z.array(SplitRecipient).min(0).max(20),
+    // Initial stored mutable roster; never defaults for payer execution inputs.
+    additionalRecipients: z.array(AdditionalRecipientSchema).max(20).optional(),
     amountPerIntervalStroops: z
       .string()
       .regex(/^\d+$/, "Amount must be a positive integer string")
@@ -352,7 +373,6 @@ export const SplitAction = z.object({
       .optional(),
   }),
 });
-
 /**
  * Soroswap's pool fee is 0.3%. A max slippage below it can never be met, because
  * the contract's minimum is the spot price less this bound while the router's
@@ -360,7 +380,6 @@ export const SplitAction = z.object({
  * schema keeps `min(0)` so graphs saved before that rule still parse.
  */
 export const MIN_SWAP_SLIPPAGE_BPS = 30;
-
 export const SwapAction = z.object({
   id: z.string().min(1),
   type: z.literal("swap"),
@@ -375,10 +394,9 @@ export const SwapAction = z.object({
     // any integer-valued float, and anything past 2^64 makes nativeToScVal throw
     // a plain Error, surfacing from /api/deployments/prepare as a 500 instead of
     // a 422. A day is already far beyond a useful router deadline.
-    deadlineSecs: z.number().int().min(1).max(86_400).default(300),
+    deadlineSecs: z.number().int().min(1).max(86400).default(300),
   }),
 });
-
 export const YieldAction = z.object({
   id: z.string().min(1),
   type: z.literal("yield"),
@@ -387,7 +405,6 @@ export const YieldAction = z.object({
     vault: stellarAccount,
   }),
 });
-
 export const EmailRecipient = z.object({
   address: z.string().min(1),
   // Not `.email()`: the config panel autosaves every keystroke, so a half-typed
@@ -395,14 +412,11 @@ export const EmailRecipient = z.object({
   email: z.string(),
 });
 export type EmailRecipient = z.infer<typeof EmailRecipient>;
-
 const EmailAddress = z.string().email();
-
 /** The check `EmailRecipient.email` used to make at parse time, for validateFlow. */
 export function isValidEmailAddress(s: string): boolean {
   return EmailAddress.safeParse(s).success;
 }
-
 export const EmailNotifyAction = z.object({
   id: z.string().min(1),
   type: z.literal("email_notify"),
@@ -417,18 +431,6 @@ export const EmailNotifyAction = z.object({
     body: z.string().default(""),
   }),
 });
-
-export const CashOutAction = z.object({
-  id: z.string().min(1),
-  type: z.literal("cash_out"),
-  config: z.object({
-    asset: AssetSchema,
-    accountName: z.string().default(""),
-    accountNumber: z.string().default(""),
-    bankCode: z.string().default(""),
-  }),
-});
-
 export const ConditionLogic = z.object({
   id: z.string().min(1),
   type: z.literal("condition"),
@@ -454,95 +456,180 @@ export const ConditionLogic = z.object({
     z.object({
       kind: z.literal("multisig"),
       signers: z.array(stellarAccount).min(1).max(20),
-      threshold: z.number().int().min(1),
+      threshold: integerNumber().min(1),
     }),
   ]),
 });
-
+export const HoldAction = z.object({
+  id: z.string().min(1),
+  type: z.literal("hold"),
+  config: z.object({}).strict(),
+});
+export const ReturnToOwnerAction = z.object({
+  id: z.string().min(1),
+  type: z.literal("return_to_owner"),
+  config: z.object({}).strict(),
+});
 export const FlowNodeSchema = z.discriminatedUnion("type", [
   OnReceiveTrigger,
   OnScheduleTrigger,
   WebhookTrigger,
   Web2WebhookTrigger,
   SubscriptionTrigger,
-  PayrollTrigger,
   OracleTrigger,
   PayAction,
   SplitAction,
   SwapAction,
   YieldAction,
   EmailNotifyAction,
-  CashOutAction,
   ConditionLogic,
+  HoldAction,
+  ReturnToOwnerAction,
 ]);
 export type FlowNode = z.infer<typeof FlowNodeSchema>;
-
+/**
+ * Which output of a condition an edge leaves from: `"true"` when the condition
+ * is met, `"false"` when it is not. The value doubles as the React Flow source
+ * handle id on the condition node.
+ *
+ * Only a condition with two outputs may carry `"false"` (today the amount
+ * kinds, see `lib/flows/branches.ts`); `lib/flows/validate.ts` refuses it
+ * anywhere else. The schema does not, because the builder autosaves the whole
+ * graph and a user who switches a wired amount condition to a time condition
+ * must still be able to save while the validator tells them to move the edge.
+ *
+ * Absent on every edge saved before branches existed. `edgeBranch()` reads a
+ * handle-less edge out of a condition as `"true"`, which is what such an edge
+ * always meant: the steps that run when the condition holds.
+ */
+export const EdgeBranchSchema = z.enum(["true", "false"]);
+export type EdgeBranch = z.infer<typeof EdgeBranchSchema>;
 export const FlowEdgeSchema = z.object({
   id: z.string().min(1),
   source: z.string().min(1),
   target: z.string().min(1),
+  sourceHandle: EdgeBranchSchema.optional(),
 });
 export type FlowEdge = z.infer<typeof FlowEdgeSchema>;
-
-// Sender KYC profile (mirrors the SenderSchema in
-// app/api/deployments/[id]/offramp-sender/route.ts). PDAX requires this for
-// every fiat payout. Collected at flow-design time in the builder so non-dev
-// flows with fiat payouts can deploy with it already on file; dev flows may
-// still leave it blank and submit it post-deploy via the API.
-export const SenderKycSchema = z.object({
-  firstName: z.string().min(1).max(128),
-  middleName: z.string().max(128).optional(),
-  lastName: z.string().min(1).max(128),
-  countryOrigin: z.string().min(1).max(128),
-  addressLineOne: z.string().max(256).optional(),
-  addressLineTwo: z.string().max(256).optional(),
-  city: z.string().max(128).optional(),
-  province: z.string().max(128).optional(),
-  country: z.string().max(128).optional(),
-  zipCode: z.string().max(32).optional(),
-  phoneNumber: z.string().max(64).optional(),
-  nationality: z.string().max(128).optional(),
-  nationalIdentityNumber: z.string().max(128).optional(),
-  dob: z.string().max(32).optional(),
-  placeOfBirth: z.string().max(128).optional(),
-  sourceOfFunds: z.string().min(1).max(128),
-  email: z.string().email().max(256).optional(),
+export const NotifySchema = z.object({
+  mode: z.enum(["off", "every_transaction", "shortfalls_only"]),
+  // Drafts autosave on each keystroke; validity is checked separately.
+  sendTo: z.string().max(254),
 });
-export type SenderKyc = z.infer<typeof SenderKycSchema>;
-
-export const FlowGraphSchema = z.object({
+const FlowGraphShape = z.object({
+  fieldPolicies: FlowFieldPoliciesSchema.optional(),
   nodes: z.array(FlowNodeSchema).max(40),
   edges: z.array(FlowEdgeSchema).max(80),
-  // Dev mode turns this flow into a parameterized one: nodes with a dev
-  // counterpart (pay, split, subscription) deploy as their mutable `_DEV`
-  // variant whose recipients / amounts / schedule can be left blank at design
-  // time and filled or changed later via the API.
-  devMode: z.boolean().optional(),
-  senderKyc: SenderKycSchema.optional(),
+  notify: NotifySchema.optional(),
+  senderKyc: z.never().optional(),
   // Canvas layout: node positions keyed by node id. UI-only state — ignored by
   // validation and pipeline compilation, but persisted with the flow so the
   // builder reopens with the same arrangement instead of re-cascading nodes.
   positions: z.record(z.string(), z.object({ x: z.number(), y: z.number() })).optional(),
 });
+/** Canvas graphs have no top-level wire version. Conditional-v2 uses a separate
+ * normalized definition; reject its reserved fields before legacy normalization
+ * and unknown-key stripping can reinterpret it as a constant canvas graph. */
+const CONDITIONAL_DEFINITION_KEYS = [
+  "generation",
+  "conditionalPolicies",
+  "version",
+  "root",
+  "prefix",
+  "condition",
+  "trueBranch",
+  "falseBranch",
+] as const;
+function hasConditionalDefinition(raw: unknown): boolean {
+  return (
+    typeof raw === "object" &&
+    raw !== null &&
+    !Array.isArray(raw) &&
+    CONDITIONAL_DEFINITION_KEYS.some((key) => Object.hasOwn(raw, key))
+  );
+}
+// Every stored-graph reader and save boundary converts legacy nodes before parsing.
+export const FlowGraphSchema = z
+  .unknown()
+  .refine((raw) => !hasConditionalDefinition(raw), {
+    message: "Conditional-v2 definitions are unavailable in canvas runtime entry points.",
+  })
+  .refine((raw) => !hasRetiredPayoutInput(raw), {
+    message: "Fiat payouts and bank/KYC configuration have been retired.",
+  })
+  .refine((value) => !hasRetiredPayrollInput(value), { message: PAYROLL_RETIRED_MESSAGE })
+  .pipe(z.preprocess(migrateFlowGraph, FlowGraphShape))
+  .superRefine((graph, ctx) => {
+    const ids = graph.nodes.map((n) => n.id);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: "custom", path: ["nodes"], message: "Duplicate node ID" });
+    graph.nodes.forEach((node, index) => {
+      if (node.type !== "split" || node.config.additionalRecipients === undefined) return;
+      const policy = graph.fieldPolicies?.nodes.find((policy) => policy.nodeId === node.id);
+      if (policy?.kind !== "split" || policy.additionalRecipients !== "mutable")
+        ctx.addIssue({
+          code: "custom",
+          path: ["nodes", index, "config", "additionalRecipients"],
+          message: "Initial stored roster requires an explicit mutable additional-recipient policy",
+        });
+    });
+    graph.fieldPolicies?.nodes.forEach((policy, index) => {
+      const path = ["fieldPolicies", "nodes", index];
+      const node = graph.nodes.find((n) => n.id === policy.nodeId);
+      if (!node || node.type !== policy.kind) {
+        ctx.addIssue({
+          code: "custom",
+          path,
+          message: "Policy must reference a matching Pay or Split node",
+        });
+        return;
+      }
+      if (policy.kind === "pay" && node.type === "pay") {
+        if (node.config.fullAmount && policy.payoutValue !== "constant")
+          ctx.addIssue({
+            code: "custom",
+            path,
+            message: "Full-amount Pay has no stored payout value",
+          });
+      }
+      if (policy.kind === "split" && node.type === "split") {
+        const rows = node.config.recipients;
+        const rowIds = rows.map((r) => r.rowId);
+        if (
+          rows.some((r) => !r.rowId) ||
+          new Set(rowIds).size !== rowIds.length ||
+          rows.length !== policy.rows.length ||
+          policy.rows.some((r, i) => r.rowId !== rows[i]?.rowId)
+        )
+          ctx.addIssue({
+            code: "custom",
+            path,
+            message: "Policy rows must match every configured row ID in order",
+          });
+        if (rows.some((r) => r.mode !== policy.allocationMode))
+          ctx.addIssue({
+            code: "custom",
+            path,
+            message: "Split allocation mode must match every configured row",
+          });
+      }
+    });
+  });
 export type FlowGraph = z.infer<typeof FlowGraphSchema>;
-
 export const FlowSaveSchema = z.object({
   name: z.string().min(1).max(80),
   description: z.string().max(280).optional(),
   graph: FlowGraphSchema,
 });
 export type FlowSaveInput = z.infer<typeof FlowSaveSchema>;
-
 export const FlowPatchSchema = FlowSaveSchema.partial();
 export type FlowPatchInput = z.infer<typeof FlowPatchSchema>;
-
 export type TriggerNode =
   | z.infer<typeof OnReceiveTrigger>
   | z.infer<typeof OnScheduleTrigger>
   | z.infer<typeof WebhookTrigger>
   | z.infer<typeof Web2WebhookTrigger>
   | z.infer<typeof SubscriptionTrigger>
-  | z.infer<typeof PayrollTrigger>
   | z.infer<typeof OracleTrigger>;
 export type ActionNode =
   | z.infer<typeof PayAction>
@@ -550,11 +637,15 @@ export type ActionNode =
   | z.infer<typeof SwapAction>
   | z.infer<typeof YieldAction>
   | z.infer<typeof EmailNotifyAction>
-  | z.infer<typeof CashOutAction>;
+  | z.infer<typeof HoldAction>
+  | z.infer<typeof ReturnToOwnerAction>;
 export type LogicNode = z.infer<typeof ConditionLogic>;
-
-export type ContractActionNode = Exclude<ActionNode, { type: "email_notify" }>;
-
+export type ContractActionNode = Exclude<
+  ActionNode,
+  {
+    type: "email_notify" | "hold" | "return_to_owner";
+  }
+>;
 export function isTrigger(n: FlowNode): n is TriggerNode {
   return (
     n.type === "on_receive" ||
@@ -562,7 +653,6 @@ export function isTrigger(n: FlowNode): n is TriggerNode {
     n.type === "webhook" ||
     n.type === "web2_webhook" ||
     n.type === "subscription" ||
-    n.type === "payroll" ||
     n.type === "oracle"
   );
 }
@@ -572,33 +662,25 @@ export function isAction(n: FlowNode): n is ActionNode {
     n.type === "split" ||
     n.type === "swap" ||
     n.type === "yield" ||
-    n.type === "email_notify" ||
-    n.type === "cash_out"
+    n.type === "hold" ||
+    n.type === "return_to_owner" ||
+    n.type === "email_notify"
   );
 }
 export function isContractAction(n: FlowNode): n is ContractActionNode {
-  return (
-    n.type === "pay" ||
-    n.type === "split" ||
-    n.type === "swap" ||
-    n.type === "yield" ||
-    n.type === "cash_out"
-  );
+  return n.type === "pay" || n.type === "split" || n.type === "swap" || n.type === "yield";
 }
 export function isLogic(n: FlowNode): n is LogicNode {
   return n.type === "condition";
 }
-
 export function assetLabel(asset: Asset): string {
   if (asset.kind === "native") return "XLM";
   if (asset.kind === "known") return asset.symbol;
   return asset.code;
 }
-
 export function stroopsToDisplay(stroops: string, asset: Asset): string {
   return `${formatStroops(stroops)} ${assetLabel(asset)}`;
 }
-
 export function tokenAmountToStroops(amount: string): string {
   const cleaned = amount.replace(/[^0-9.]/g, "");
   const parts = cleaned.split(".");
@@ -607,17 +689,13 @@ export function tokenAmountToStroops(amount: string): string {
   const combined = (whole + frac).replace(/^0+/, "") || "0";
   return combined;
 }
-
 export { TOTAL_BPS };
-
 export function bpsToPct(bps: number): number {
   return bps / 100;
 }
-
 export function pctToBps(pct: number): number {
   return Math.round(pct * 100);
 }
-
 /**
  * The amount a subscription pulls each period. When the subscription feeds a
  * split whose recipients are all fixed amounts, the pull is DERIVED as the
@@ -628,13 +706,26 @@ export function pctToBps(pct: number): number {
  */
 export function subscriptionAmountPerPeriodStroops(graph: FlowGraph): string | undefined {
   const trigger = graph.nodes.find(
-    (n): n is Extract<FlowNode, { type: "subscription" }> => n.type === "subscription",
+    (
+      n,
+    ): n is Extract<
+      FlowNode,
+      {
+        type: "subscription";
+      }
+    > => n.type === "subscription",
   );
   if (!trigger) return undefined;
-
   const downstreamId = graph.edges.find((e) => e.source === trigger.id)?.target;
   const action = graph.nodes.find(
-    (n): n is Extract<FlowNode, { type: "split" }> => n.type === "split" && n.id === downstreamId,
+    (
+      n,
+    ): n is Extract<
+      FlowNode,
+      {
+        type: "split";
+      }
+    > => n.type === "split" && n.id === downstreamId,
   );
   if (action) {
     const recipients = action.config.recipients;
@@ -646,7 +737,6 @@ export function subscriptionAmountPerPeriodStroops(graph: FlowGraph): string | u
   }
   return trigger.config.amountPerPeriodStroops;
 }
-
 export function sourceAmountStroops(graph: FlowGraph): string | undefined {
   const trigger = graph.nodes.find(isTrigger);
   if (trigger?.type === "on_receive" && trigger.config.minAmountStroops) {
@@ -658,17 +748,6 @@ export function sourceAmountStroops(graph: FlowGraph): string | undefined {
   if (trigger?.type === "subscription") {
     return subscriptionAmountPerPeriodStroops(graph) ?? trigger.config.amountPerPeriodStroops;
   }
-  if (trigger?.type === "payroll") {
-    const action = graph.nodes.find(
-      (n): n is Extract<FlowNode, { type: "split" }> => n.type === "split",
-    );
-    if (action) {
-      const total = action.config.recipients
-        .filter((r) => r.mode === "fixed")
-        .reduce((sum, r) => sum + BigInt(r.amountStroops), 0n);
-      if (total > 0n) return total.toString();
-    }
-  }
   const condition = graph.nodes.find(isLogic);
   if (condition?.type === "condition") {
     const c = condition.config;
@@ -677,4 +756,34 @@ export function sourceAmountStroops(graph: FlowGraph): string | undefined {
     }
   }
   return undefined;
+}
+/** Strip personal notification data before handing a graph to a public surface. */
+export function withoutNotificationEmails(graph: FlowGraph): FlowGraph {
+  const { notify: _notify, ...rest } = graph;
+  return {
+    ...rest,
+    nodes: graph.nodes
+      .filter((n) => n.type !== "email_notify")
+      .map((n) => {
+        if (n.type === "pay") {
+          const { email: _email, ...config } = n.config;
+          return { ...n, config };
+        }
+        if (n.type === "split")
+          return {
+            ...n,
+            config: {
+              ...n.config,
+              recipients: n.config.recipients.map((r) => {
+                const { email: _email, ...recipient } = r;
+                return recipient;
+              }),
+            },
+          };
+        return n;
+      }),
+  };
+}
+export function sandboxNotifications(graph: FlowGraph): FlowGraph {
+  return { ...withoutNotificationEmails(graph), notify: { mode: "off", sendTo: "" } };
 }

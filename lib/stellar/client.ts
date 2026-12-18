@@ -1,14 +1,25 @@
 import "server-only";
 import { rpc, Horizon, StrKey } from "@stellar/stellar-sdk";
+import { beforeServiceSubmission, observeServiceTransaction } from "@/lib/deployments/service-work";
 import { stellarHorizonUrl, stellarRpcUrl, stellarRelayerAddress } from "@/lib/env";
 import { AppError } from "@/lib/errors";
+
+import {
+  interactiveRpcBudget,
+  INTERACTIVE_RPC_BUDGET_MS,
+  InteractiveRpcDeadlineError,
+  withoutInteractiveRpcBudget,
+} from "./interactive-rpc-budget";
 
 const MAX_SAFE_SEQ = BigInt(Number.MAX_SAFE_INTEGER);
 
 const g = globalThis as unknown as {
   __sorobanRpc?: rpc.Server;
   __horizon?: Horizon.Server;
+  __interactiveRpcServers?: WeakMap<object, rpc.Server>;
+  __interactiveHorizonServers?: WeakMap<object, Horizon.Server>;
   __relayerValidated?: boolean;
+  __relayerPendingBarrier?: () => Promise<void>;
 };
 
 async function validateRelayerSequence(server: rpc.Server) {
@@ -47,26 +58,91 @@ export const STELLAR_HTTP_TIMEOUT_MS = 10_000;
 // charge that landed on-chain as failed.
 export const TENANT_RELAYER_TIMEOUT_MS = 45_000;
 
+function createRpcServer(): rpc.Server {
+  const server = new rpc.Server(stellarRpcUrl(), { allowHttp: false });
+  // SDK 16.3.1 ignores rpc.Server's timeout constructor option.
+  server.httpClient.defaults.timeout = STELLAR_HTTP_TIMEOUT_MS;
+  const send = server.sendTransaction.bind(server);
+  server.sendTransaction = async (transaction) => {
+    const hash = transaction.hash().toString("hex");
+    await beforeServiceSubmission(hash, "rpc");
+    const result = await send(transaction);
+    if (result.status === "ERROR" || result.status === "TRY_AGAIN_LATER")
+      await observeServiceTransaction(hash, "REJECTED");
+    return result;
+  };
+  const get = server.getTransaction.bind(server);
+  server.getTransaction = async (hash) => {
+    const result = await get(hash);
+    if (
+      (result.status === "SUCCESS" || result.status === "FAILED") &&
+      Number.isSafeInteger(result.ledger) &&
+      result.ledger > 0
+    )
+      await observeServiceTransaction(hash, result.status, result.ledger);
+    return result;
+  };
+  return server;
+}
+
 export function sorobanRpc(): rpc.Server {
   if (!g.__sorobanRpc) {
-    g.__sorobanRpc = new rpc.Server(stellarRpcUrl(), { allowHttp: false });
-    // Set on the client, not passed as `{ timeout }`: stellar-sdk 15.1.0 declares
-    // that option on rpc.Server and its constructor never reads it.
-    g.__sorobanRpc.httpClient.defaults.timeout = STELLAR_HTTP_TIMEOUT_MS;
-    // Validate in background; don't block startup.
-    validateRelayerSequence(g.__sorobanRpc).catch(() => {});
+    g.__sorobanRpc = createRpcServer();
+    // Startup validation belongs to the shared background client, not the first request.
+    withoutInteractiveRpcBudget(() => validateRelayerSequence(g.__sorobanRpc!)).catch(() => {});
   }
-  return g.__sorobanRpc;
+  const budget = interactiveRpcBudget();
+  if (!budget) return g.__sorobanRpc;
+  const clients = (g.__interactiveRpcServers ??= new WeakMap());
+  let server = clients.get(budget);
+  if (!server) {
+    server = createRpcServer();
+    server.httpClient.defaults.timeout = INTERACTIVE_RPC_BUDGET_MS;
+    server.httpClient.interceptors.request.use((config) => {
+      const remaining = budget.deadlineAt - Date.now();
+      if (remaining <= 0 || budget.signal.aborted) throw new InteractiveRpcDeadlineError();
+      // SDK16's fetch client accepts signal at runtime but omits it from its config type.
+      // Each dispatch gets only the remaining time, including response/body cancellation.
+      return Object.assign(config, { timeout: remaining, signal: budget.signal });
+    });
+    clients.set(budget, server);
+  }
+  return server;
+}
+
+function createHorizonServer(): Horizon.Server {
+  const server = new Horizon.Server(stellarHorizonUrl(), { allowHttp: false });
+  const submit = server.submitTransaction.bind(server);
+  server.submitTransaction = async (transaction, options) => {
+    const hash = transaction.hash().toString("hex");
+    await beforeServiceSubmission(hash, "horizon");
+    // A thrown transport error is deliberately left PENDING.
+    const result = await submit(transaction, options);
+    await observeServiceTransaction(hash, "SUCCESS", result.ledger);
+    return result;
+  };
+  // submitTransaction's explicit timeout is overridden only in interactive work.
+  server.httpClient.defaults.timeout = STELLAR_HTTP_TIMEOUT_MS;
+  return server;
 }
 
 export function horizon(): Horizon.Server {
-  if (!g.__horizon) {
-    g.__horizon = new Horizon.Server(stellarHorizonUrl(), { allowHttp: false });
-    // Horizon.Server has no timeout option either. submitTransaction passes
-    // its own 60s per request, which overrides this default.
-    g.__horizon.httpClient.defaults.timeout = STELLAR_HTTP_TIMEOUT_MS;
+  const shared = (g.__horizon ??= createHorizonServer());
+  const budget = interactiveRpcBudget();
+  if (!budget) return shared;
+  const clients = (g.__interactiveHorizonServers ??= new WeakMap());
+  let server = clients.get(budget);
+  if (!server) {
+    server = createHorizonServer();
+    server.httpClient.defaults.timeout = INTERACTIVE_RPC_BUDGET_MS;
+    server.httpClient.interceptors.request.use((config) => {
+      const remaining = budget.deadlineAt - Date.now();
+      if (remaining <= 0 || budget.signal.aborted) throw new InteractiveRpcDeadlineError();
+      return Object.assign(config, { timeout: remaining, signal: budget.signal });
+    });
+    clients.set(budget, server);
   }
-  return g.__horizon;
+  return server;
 }
 
 export function decodeContractAddress(addr: string): Buffer {
@@ -92,8 +168,16 @@ export function decodeContractAddress(addr: string): Buffer {
 // dedicated single signer) on top of this.
 let relayerQueue = Promise.resolve<unknown>(undefined);
 
+/** Register source-lane reconciliation without importing channel code into the RPC client. */
+export function registerRelayerPendingBarrier(barrier: () => Promise<void>): void {
+  g.__relayerPendingBarrier = barrier;
+}
+
 export async function withRelayerLock<T>(fn: () => Promise<T>): Promise<T> {
-  const promise = relayerQueue.then(() => fn());
+  const promise = relayerQueue.then(async () => {
+    await g.__relayerPendingBarrier?.();
+    return fn();
+  });
   relayerQueue = promise.then(
     () => {},
     () => {},

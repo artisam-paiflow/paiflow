@@ -1,85 +1,127 @@
 import { NextResponse } from "next/server";
+import { withInteractiveRpcBudget } from "@/lib/stellar/interactive-rpc-budget";
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
+import { assertAmountMatchesFlow } from "@/lib/stellar/assert-inbound-amount";
 import { env, stellarPassphrase } from "@/lib/env";
 import { v1Route } from "@/lib/api/v1/handler";
 import { V1_RATE_LIMITS } from "@/lib/api/v1/limits";
-import { envelopeExpiresAt, resolveSwapperPipeline } from "@/lib/api/v1/execute";
-import {
-  EXECUTE_PREREQUISITES,
-  ExecutePrepareSchema,
-  type ExecutePrepared,
-} from "@/lib/api/v1/schema";
+import { envelopeExpiresAt, resolveExecutablePipeline } from "@/lib/api/v1/execute";
+import { ExecutePrepareSchema, type ExecutePrepared } from "@/lib/api/v1/schema";
 import { clientIp } from "@/lib/rate-limit";
 import { buildPipelineErrorHint } from "@/lib/stellar/pipeline-error-hint";
-import { SimulationError } from "@/lib/stellar/sim-error";
+import { prepareFailure } from "@/lib/api/v1/prepare-error";
 import { prepareTriggerTx } from "@/lib/stellar/trigger";
+import { prepareExecutionPayment } from "@/lib/api/v1/execution-payments";
+import { executionIdempotencyKey } from "@/lib/api/v1/execution-intent";
+import { linkApiTransaction } from "@/lib/api/request-history/context";
+import { hasExecutionPolicies } from "@/lib/api/v1/execution-schema";
+import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
+import {
+  ConditionalExecutePrepareSchema,
+  conditionalExecutionVersion,
+} from "@/lib/api/v1/conditional-execution-schema";
+import { prepareConditionalExecutionPayment } from "@/lib/api/v1/conditional-execution-payments";
 
 /**
- * Prepare the unsigned deposit that executes a swapper flow. The caller signs
+ * Prepare the unsigned deposit that executes a deposit-triggered flow. The caller signs
  * it with the `from` key and posts it to `…/execute/submit`; no key is held here.
  */
 export const POST = v1Route(
-  { rateLimit: V1_RATE_LIMITS.execute },
-  async ({ req, params, token, deployment }) => {
-    const input = ExecutePrepareSchema.parse(
-      await req.json().catch(() => {
+  { operation: "POST execute", rateLimit: V1_RATE_LIMITS.execute },
+  async ({ req, params, token, tokenType, deployment }) =>
+    withInteractiveRpcBudget(async () => {
+      const version = conditionalExecutionVersion(new URL(req.url).searchParams);
+      const body = await req.json().catch(() => {
         throw new AppError("VALIDATION", "Request body must be valid JSON");
-      }),
-    );
-    const { nodes, triggerAddress } = resolveSwapperPipeline(deployment);
+      });
+      if (version === 2) {
+        const input = ConditionalExecutePrepareSchema.parse(body);
+        const data = await prepareConditionalExecutionPayment(
+          deployment,
+          input,
+          executionIdempotencyKey(req.headers.get("idempotency-key")),
+        );
+        linkApiTransaction(data.txHash);
+        await audit({
+          action: "API_EXECUTE_PREPARED",
+          userId: deployment.ownerId,
+          ip: clientIp(req),
+          metadata: {
+            deploymentId: params.id,
+            tokenId: token.id,
+            tokenType,
+            intent: data.intent,
+            txHash: data.txHash,
+            executionVersion: 2,
+          },
+        });
+        return NextResponse.json({ data });
+      }
+      if (hasConditionalDeploymentDeclaration(deployment.paramsSnapshot))
+        throw new AppError("VALIDATION", "Conditional execution requires explicit version2 opt-in");
+      const input = ExecutePrepareSchema.parse(body);
+      const { nodes, triggerAddress } = resolveExecutablePipeline(deployment);
 
-    const { xdr } = await prepareTriggerTx({
-      contractAddress: triggerAddress,
-      amount: input.amount,
-      fromAddress: input.from,
-      isPipeline: true,
-      hint: () => buildPipelineErrorHint(nodes),
-    }).catch((err: unknown) => {
-      throw prepareFailure(err);
-    });
+      if (hasExecutionPolicies(deployment.graphSnapshot)) {
+        const data = await prepareExecutionPayment(
+          deployment,
+          input,
+          executionIdempotencyKey(req.headers.get("idempotency-key")),
+        );
+        linkApiTransaction(data.txHash!);
+        await audit({
+          action: "API_EXECUTE_PREPARED",
+          userId: deployment.ownerId,
+          ip: clientIp(req),
+          metadata: {
+            deploymentId: params.id,
+            tokenId: token.id,
+            tokenType,
+            intent: data.intent,
+            txHash: data.txHash,
+          },
+        });
+        return NextResponse.json({ data });
+      }
+      if (input.arguments !== undefined)
+        throw new AppError("VALIDATION", "Legacy deployments do not accept execution arguments", {
+          arguments: ["This deployment has no execution input capability"],
+        });
 
-    await audit({
-      action: "API_EXECUTE_PREPARED",
-      userId: deployment.ownerId,
-      ip: clientIp(req),
-      metadata: {
-        deploymentId: params.id,
-        tokenId: token.id,
-        from: input.from,
+      assertAmountMatchesFlow(deployment.id, deployment.graphSnapshot, input.amount, {
+        fixedSplitBatching: true,
+      });
+
+      const { xdr } = await prepareTriggerTx({
+        contractAddress: triggerAddress,
         amount: input.amount,
-      },
-    });
+        fromAddress: input.from,
+        isPipeline: true,
+        hint: () => buildPipelineErrorHint(nodes),
+      }).catch((err: unknown) => {
+        throw prepareFailure(err);
+      });
 
-    const data: ExecutePrepared = {
-      xdr,
-      networkPassphrase: stellarPassphrase(),
-      network: env().STELLAR_NETWORK,
-      expiresAt: envelopeExpiresAt(xdr),
-    };
-    return NextResponse.json({ data });
-  },
+      await audit({
+        action: "API_EXECUTE_PREPARED",
+        userId: deployment.ownerId,
+        ip: clientIp(req),
+        metadata: {
+          deploymentId: params.id,
+          tokenId: token.id,
+          tokenType,
+          from: input.from,
+          amount: input.amount,
+        },
+      });
+
+      const data: ExecutePrepared = {
+        xdr,
+        networkPassphrase: stellarPassphrase(),
+        network: env().STELLAR_NETWORK,
+        expiresAt: envelopeExpiresAt(xdr),
+      };
+      return NextResponse.json({ data });
+    }),
 );
-
-function prepareFailure(err: unknown): AppError {
-  if (err instanceof AppError) {
-    // A simulation revert is about this deposit, not the RPC being down: an
-    // unfunded `from`, a missing trustline, a pool with no liquidity.
-    if (err instanceof SimulationError) {
-      return new AppError(
-        "VALIDATION",
-        `${err.message} ${EXECUTE_PREREQUISITES}`,
-        undefined,
-        err.details,
-      );
-    }
-    return err;
-  }
-  if (err instanceof Error && err.message.startsWith("Account not found")) {
-    return new AppError(
-      "INSUFFICIENT_FUNDS",
-      `The \`from\` account does not exist on this network. ${EXECUTE_PREREQUISITES}`,
-    );
-  }
-  return new AppError("UPSTREAM_RPC", "The Soroban RPC request failed; try again");
-}

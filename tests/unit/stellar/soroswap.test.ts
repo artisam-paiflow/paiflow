@@ -66,6 +66,7 @@ vi.mock("@/lib/stellar/relayer", () => ({
 }));
 
 import { AppError } from "@/lib/errors";
+import { simulationFailure } from "@/lib/stellar/sim-error";
 import { readSoroswapQuote } from "@/lib/stellar/soroswap";
 
 const NATIVE_TO_USDC = {
@@ -106,6 +107,14 @@ describe("readSoroswapQuote", () => {
     expect(q.amountOutMinStroops).toBe(MIN_1PCT.toString());
   });
 
+  it("rejects a quote whose contract spot multiplication would overflow i128", async () => {
+    const amount = ((1n << 127n) - 1n).toString();
+    stub.amountsOut = [BigInt(amount), ROUTER_OUTPUT];
+    await expect(
+      readSoroswapQuote({ ...NATIVE_TO_USDC, amountStroops: amount }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
   it("resolves the factory through the cached reader", async () => {
     await readSoroswapQuote(NATIVE_TO_USDC);
     expect(stub.cacheBuilds).toBe(1);
@@ -114,6 +123,9 @@ describe("readSoroswapQuote", () => {
   const unusable: Array<[string, unknown]> = [
     ["an empty vec", []],
     ["a scalar", 10_562_889n],
+    ["a wrong input echo", [1n, ROUTER_OUTPUT]],
+    ["a multi-hop vec", [BigInt(TEN_XLM), 1n, ROUTER_OUTPUT]],
+    ["an overflowing output", [BigInt(TEN_XLM), 1n << 127n]],
     ["a trailing zero", [BigInt(TEN_XLM), 0n]],
     ["a non-bigint element", [BigInt(TEN_XLM), "10562889"]],
   ];
@@ -167,14 +179,43 @@ describe("readSoroswapQuote", () => {
 
   it("reports a failing get_pair as a missing pool, keeping the reason in details", async () => {
     stub.getPair = () => {
-      throw new AppError("UPSTREAM_RPC", "get_pair() simulation failed: PairDoesNotExist");
+      throw simulationFailure(
+        `HostError: Error(Contract, #205)\n[Diagnostic Event] contract:${FACTORY}, topics:[error, Error(Contract, #205)]`,
+      );
     };
     await expect(readSoroswapQuote(NATIVE_TO_USDC)).rejects.toMatchObject({
       code: "VALIDATION",
       message: "Soroswap has no liquidity pool for this asset pair on this network.",
-      details: expect.stringContaining("PairDoesNotExist"),
+      details: expect.stringContaining("Error(Contract, #205)"),
     });
   });
+
+  it.each([
+    new AppError("UPSTREAM_RPC", "RPC unavailable"),
+    new Error("socket hang up"),
+    simulationFailure(
+      `HostError: Error(Contract, #201)\n[Diagnostic Event] contract:${FACTORY}, topics:[error, Error(Contract, #201)]`,
+    ),
+    simulationFailure(
+      `HostError: Error(Contract, #205)\n[Diagnostic Event] contract:${FACTORY}, topics:[error, Error(Contract, #205)]\n[Diagnostic Event] contract:${PAIR}, topics:[error, Error(Contract, #205)]`,
+    ),
+    simulationFailure("HostError: Error(Contract, #205)"),
+    simulationFailure(
+      `HostError: Error(Context, InvalidAction)\n[Diagnostic Event] contract:${FACTORY}, topics:[error, Error(Contract, #205)]`,
+    ),
+    simulationFailure(
+      `HostError: Error(Contract, #201)\n[Diagnostic Event] contract:${FACTORY}, topics:[error, Error(Contract, #205)]`,
+    ),
+    new AppError("UPSTREAM_RPC", `contract:${FACTORY}, topics:[error, Error(Contract, #205)]`),
+  ])(
+    "preserves transport, unrelated, unattributed, and non-simulation failures (%#)",
+    async (error) => {
+      stub.getPair = () => {
+        throw error;
+      };
+      await expect(readSoroswapQuote(NATIVE_TO_USDC)).rejects.toBe(error);
+    },
+  );
 
   it("does not disguise an unfunded relayer as a missing pool", async () => {
     stub.getPair = () => {

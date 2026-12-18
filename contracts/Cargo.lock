@@ -247,20 +247,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cash_out"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
-name = "cash_out_dev"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
 name = "cc"
 version = "1.2.63"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1051,13 +1037,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "paiflow-payroll"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
 name = "paiflow-splitter"
 version = "0.1.0"
 dependencies = [
@@ -1110,14 +1089,11 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 name = "payer"
 version = "0.1.0"
 dependencies = [
+ "deposit_trigger",
  "paiflow-splitter",
- "soroban-sdk",
-]
-
-[[package]]
-name = "payer_dev"
-version = "0.1.0"
-dependencies = [
+ "paiflow-subscription",
+ "paiflow-webhook",
+ "router",
  "soroban-sdk",
 ]
 
@@ -1370,9 +1346,9 @@ dependencies = [
 
 [[package]]
 name = "serde_with"
-version = "3.20.0"
+version = "3.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e72c1c2cb7b223fafb600a619537a871c2818583d619401b785e7c0b746ccde2"
+checksum = "76a5c54c7310e7b8b9577c286d7e399ddd876c3e12b3ed917a8aabc4b96e9e8c"
 dependencies = [
  "base64",
  "bs58",
@@ -1391,9 +1367,9 @@ dependencies = [
 
 [[package]]
 name = "serde_with_macros"
-version = "3.20.0"
+version = "3.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b90c488738ecb4fb0262f41f43bc40efc5868d9fb744319ddf5f5317f417bfac"
+checksum = "84d57bc0c8b9a17920c178daa6bb924850d54a9c97ab45194bb8c17ad66bb660"
 dependencies = [
  "darling 0.23.0",
  "proc-macro2",
@@ -1660,13 +1636,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "splitter_dev"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1723,13 +1692,6 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
-
-[[package]]
-name = "subscription_dev"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
 
 [[package]]
 name = "subtle"
@@ -1801,6 +1763,13 @@ dependencies = [
 
 [[package]]
 name = "timelock"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "timelock_branch"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { StrKey } from "@stellar/stellar-sdk";
+import { Address, StrKey } from "@stellar/stellar-sdk";
+import { deploymentServiceRoute } from "@/lib/deployments/service-route";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -13,6 +14,7 @@ import { ChargeRelayerMode } from "@prisma/client";
 import { prepareSubscriptionSetRelayerInvocation } from "@/lib/stellar/invoke";
 import { readSubscriptionRelayer } from "@/lib/stellar/relayer";
 import { stellarPassphrase } from "@/lib/env";
+import { registerLegacyPreparation } from "@/lib/stellar/legacy-submission";
 
 const PostSchema = z.object({
   mode: z.enum(["PLATFORM", "USER", "MANUAL"]),
@@ -28,7 +30,7 @@ function serializeDate(date: Date | null): string | null {
   return date ? date.toISOString() : null;
 }
 
-export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandler(async () => {
     const user = await requireSession();
     const { id } = await ctx.params;
@@ -56,7 +58,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   });
 }
 
-export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function POSTHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandler(async () => {
     const user = await requireSession();
     const { id } = await ctx.params;
@@ -167,6 +169,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         adminAddress: d.sourceAccount,
         newRelayerAddress,
       });
+      await registerLegacyPreparation({
+        deployment: { ...d, chargeRelayerAddress: newRelayerAddress },
+        kind: "INVOKE",
+        unsignedXdr: xdr,
+        sourceAddress: d.sourceAccount,
+        contractAddress: subscriptionNode.contractAddress,
+        method: "set_relayer",
+        expectedArgs: [new Address(newRelayerAddress).toScVal()],
+      });
       setRelayerXdr = xdr;
     }
 
@@ -180,3 +191,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     });
   });
 }
+
+export const GET = deploymentServiceRoute(GETHandler, "owner");
+
+export const POST = deploymentServiceRoute(POSTHandler, "owner");

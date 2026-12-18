@@ -1,41 +1,40 @@
 "use client";
-
-import { useEffect, useMemo, useRef, useState } from "react";
+import { isConditionalCanvas, type OrdinaryFlowGraph } from "@/lib/flows/ordinary-schema";
+import { ConditionalNotice } from "./conditional-settings";
+import { useEffect, useMemo } from "react";
 import type { FlowNode, FlowGraph } from "@/lib/flows/schema";
 import {
   isPendingAddress,
-  bpsToPct,
-  pctToBps,
   sourceAmountStroops,
   isTrigger,
   TOTAL_BPS,
   assetLabel,
   stroopsToDisplay,
-  tokenAmountToStroops,
   splitTotalFixedStroops,
-  type SplitRecipient,
 } from "@/lib/flows/schema";
-import { cn, formatStroops, shortAddr } from "@/lib/utils";
+import { cn, formatStroops } from "@/lib/utils";
 import { NODE_TYPE_LABELS } from "@/lib/flows/node-labels";
-import AddressInput from "./address-input";
 import type { AddressEntry } from "@/lib/address-book.types";
 import type { StellarNetwork } from "@/lib/stellar/explorer";
-import { computeAssetFlow, FIAT_PAYOUT_TRIGGERS, type ValidationIssue } from "@/lib/flows/validate";
-import { nodeIssues } from "@/lib/flows/issue-paths";
+import { computeAssetFlow, type ValidationIssue } from "@/lib/flows/validate";
+import { fieldErrorUnder, nodeIssues } from "@/lib/flows/issue-paths";
+import type { FeatureFlags } from "@/lib/feature-flags";
+import type { NodeFieldPolicy } from "@/lib/flows/field-policies";
+import { builderNodePolicy, executionEditingIssue } from "./field-policy.utils";
+import { FieldPolicyNotice } from "./field-policy-notice";
+import { PayRecipientEditor } from "./panels/pay-recipient-editor";
 import { AssetField, Field } from "./panels/asset-fields";
+import { IntervalField } from "./panels/interval-field";
 import SwapPanel from "./panels/swap-panel";
-
-/**
- * Sentinel for an address field a developer chose to leave blank at design time
- * and fill via the API after deploy (dev mode only). It is a `PENDING:` value, so
- * `isPendingAddress` recognizes it and the deploy resolver encodes it as a blank
- * (`None` / `ScVal::Void`) on the matching `_DEV` contract.
- */
-const API_FILL_ADDRESS = "PENDING:__api__";
-function isApiFillAddress(addr: string): boolean {
-  return addr === API_FILL_ADDRESS;
-}
-
+import { SplitRecipientsEditor } from "./panels/split-recipients-editor";
+import { AmountInput } from "./inputs/amount-input";
+import { PercentageInput } from "./inputs/percentage-input";
+import { Field as SharedField } from "./inputs/field";
+import { inputClass } from "./inputs/styles";
+import { NodeAssetField } from "./panels/node-asset-field";
+import { RecipientEmailField } from "./notification-settings";
+import AddressInput from "./address-input";
+import { AddressPicker } from "./inputs/address-picker";
 const TIMEZONES = [
   "UTC",
   "America/New_York",
@@ -57,7 +56,6 @@ const TIMEZONES = [
   "Australia/Sydney",
   "Pacific/Auckland",
 ];
-
 function getTimezoneOffsetMinutes(timeZone: string, date: Date): number {
   const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -72,14 +70,12 @@ function getTimezoneOffsetMinutes(timeZone: string, date: Date): number {
   const mins = match[2] ? parseInt(match[2], 10) : 0;
   return hours * 60 + Math.sign(hours) * mins;
 }
-
 function formatIsoForTimezone(iso: string, timeZone: string): string {
   const d = new Date(iso);
   const offset = getTimezoneOffsetMinutes(timeZone, d);
   const adjusted = new Date(d.getTime() + offset * 60000);
   return adjusted.toISOString().slice(0, 16);
 }
-
 function isoFromLocalAndTimezone(local: string, timeZone: string): string {
   const [datePart, timePart] = local.split("T");
   if (!datePart || !timePart) return new Date().toISOString();
@@ -96,13 +92,14 @@ function isoFromLocalAndTimezone(local: string, timeZone: string): string {
   const diff = (browserOffset - targetOffset) * 60000;
   return new Date(browserDate.getTime() + diff).toISOString();
 }
-
 type Props = {
   node: FlowNode | null;
-  graph: FlowGraph;
+  graph: OrdinaryFlowGraph;
   /** The graph's validation issues, computed once by the builder and shared with this panel. */
   errors: ValidationIssue[];
   onChange: (n: FlowNode) => void;
+  onPolicyChange?: (policy: NodeFieldPolicy) => void;
+  executionAvailable?: boolean;
   onDelete: (id: string) => void;
   addressBook?: AddressEntry[];
   refreshAddressBook?: () => void;
@@ -118,18 +115,22 @@ type Props = {
   /** The Soroswap router this environment resolves to; `undefined` when unset. */
   routerContractId?: string;
   /**
-   * Hide the internal node-type label + Delete header row. Set when the floating
-   * wrapper renders its own draggable header with the title and Delete control,
+   * Hide the internal node-type label + Delete header row. Set when the docked
+   * wrapper renders its own fixed header with the title and Delete control,
    * so the title isn't duplicated.
    */
   hideHeader?: boolean;
+  /** Surface switches from the server (#722). */
+  features: FeatureFlags;
+  sandbox?: boolean;
 };
-
 export default function ConfigPanel({
   node,
   graph,
   errors,
   onChange,
+  onPolicyChange,
+  executionAvailable = false,
   onDelete,
   addressBook = [],
   refreshAddressBook,
@@ -139,12 +140,13 @@ export default function ConfigPanel({
   network,
   routerContractId,
   hideHeader = false,
+  features,
+  sandbox = false,
 }: Props) {
   const expectedAsset = useMemo(
     () => (node ? (computeAssetFlow(graph).get(node.id) ?? null) : null),
     [graph, node],
   );
-
   const nodeErrors = useMemo(
     () =>
       node
@@ -156,9 +158,19 @@ export default function ConfigPanel({
         : { field: new Map<string, string>(), general: [] },
     [errors, graph.nodes, node],
   );
-
   const fieldError = (name: string): string | null => nodeErrors.field.get(name) ?? null;
-
+  // Every AssetField edits `config.asset`; a Zod issue lands under it
+  // (`asset.code`, `asset.issuer`), validateFlow's mismatch on it (#407).
+  const assetError = fieldErrorUnder(nodeErrors.field, "asset");
+  const conditional = isConditionalCanvas(graph);
+  // Reuse only the Pay/Split declaration controls; this is a UI value adapter,
+  // never a v1 runtime payload or parser.
+  const policies = conditional
+    ? { version: 1 as const, nodes: graph.conditionalPolicies.nodes }
+    : graph.fieldPolicies;
+  const nodePolicy = node ? builderNodePolicy(node, policies) : undefined;
+  const splitPolicy = nodePolicy?.kind === "split" ? nodePolicy : undefined;
+  const executionIssue = conditional ? undefined : executionEditingIssue(graph);
   if (!node) {
     return (
       <aside
@@ -168,49 +180,9 @@ export default function ConfigPanel({
       </aside>
     );
   }
-
   const trigger = graph.nodes.find(isTrigger);
   const triggerType = trigger?.type ?? null;
   const sourceAmount = sourceAmountStroops(graph);
-  const devMode = graph.devMode === true;
-
-  // Native fiat payout (bank transfer via an auto-generated cash-out contract)
-  // is available on pay/split nodes for non-dev flows whose payouts route
-  // through the payer/splitter. Payroll also allows it in dev mode (bank
-  // details are filled via the API after deploy).
-  const fiatPayoutAvailable =
-    triggerType === "payroll" ||
-    (!devMode && triggerType !== null && FIAT_PAYOUT_TRIGGERS.has(triggerType));
-
-  // Payroll distributions must be fixed salary amounts. If a user switches an
-  // existing percentage split to a payroll trigger, convert the recipients to
-  // fixed amounts so the UI stays consistent and the flow can validate.
-  useEffect(() => {
-    if (triggerType !== "payroll" || node.type !== "split") return;
-    const hasPercentage = node.config.recipients.some((r) => r.mode === "percentage");
-    if (!hasPercentage) return;
-    onChange({
-      ...node,
-      config: {
-        ...node.config,
-        recipients: node.config.recipients.map((r) =>
-          r.mode === "percentage"
-            ? {
-                address: r.address,
-                label: r.label,
-                payoutMode: r.payoutMode,
-                accountName: r.accountName,
-                accountNumber: r.accountNumber,
-                bankCode: r.bankCode,
-                mode: "fixed" as const,
-                amountStroops: "0",
-              }
-            : r,
-        ),
-      },
-    } as FlowNode);
-  }, [triggerType, node, onChange]);
-
   // Streamer (on_schedule) vests a fixed amount per interval — "send full
   // amount" and percentage mode have no referent because the funded total is
   // derived from the configured amount (unlike on_receive, where the incoming
@@ -229,14 +201,11 @@ export default function ConfigPanel({
       },
     } as FlowNode);
   }, [triggerType, node, onChange]);
-
   return (
     <aside
       data-testid="config-panel"
       className={cn(
-        // Render at natural full height (no internal scrollbar / height cap):
-        // a tall panel (e.g. the splitter) is brought into view by panning the
-        // canvas or dragging the panel header, not by scrolling inside it.
+        // The docked container owns scrolling; fields keep their natural height.
         "space-y-4 border-l border-zinc-800 bg-zinc-950 p-4 text-sm",
         className,
       )}
@@ -270,36 +239,37 @@ export default function ConfigPanel({
 
       {node.type === "on_receive" && (
         <>
-          <AssetField
+          <NodeAssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
           />
-          <Field
+          <AmountInput
             label={`Minimum amount (${assetLabel(node.config.asset)}), optional`}
             error={fieldError("minAmountStroops")}
-          >
-            <input
-              className="input font-mono"
-              value={
-                node.config.minAmountStroops ? formatStroops(node.config.minAmountStroops) : ""
-              }
-              placeholder="Any amount"
-              onChange={(e) => {
-                const stroops = tokenAmountToStroops(e.target.value);
-                onChange({
-                  ...node,
-                  config: { ...node.config, minAmountStroops: stroops || undefined },
-                });
-              }}
-            />
-            {node.config.minAmountStroops && (
-              <div className="mt-0.5 text-[11px] text-zinc-500">
-                ≥ {stroopsToDisplay(node.config.minAmountStroops, node.config.asset)}
-              </div>
-            )}
-          </Field>
+            value={node.config.minAmountStroops}
+            placeholder="Any amount"
+            onChange={(stroops) => {
+              onChange({
+                ...node,
+                config: { ...node.config, minAmountStroops: stroops || undefined },
+              });
+            }}
+            commit="draft"
+            echo={false}
+            asset={node.config.asset}
+            hint={
+              <>
+                {node.config.minAmountStroops && (
+                  <div className="mt-0.5 text-[11px] text-zinc-500">
+                    ≥ {stroopsToDisplay(node.config.minAmountStroops, node.config.asset)}
+                  </div>
+                )}
+              </>
+            }
+          />
         </>
       )}
 
@@ -322,142 +292,136 @@ export default function ConfigPanel({
           const tz = cfg.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
           return (
             <>
-              <Field label="Interval" error={fieldError("intervalAmount")}>
-                <div className="flex gap-2">
-                  <input
-                    className="input w-20 text-right"
-                    type="number"
-                    min={1}
-                    value={amount}
-                    onChange={(e) => {
-                      const v = Math.max(1, Math.floor(Number(e.target.value) || 1));
-                      onChange({
-                        ...node,
-                        config: { ...cfg, intervalAmount: v, intervalUnit: unit, timeZone: tz },
-                      } as FlowNode);
-                    }}
-                  />
+              <IntervalField
+                shared
+                amount={amount}
+                unit={unit}
+                amountError={fieldError("intervalAmount")}
+                unitError={fieldError("intervalUnit")}
+                onAmountChange={(intervalAmount) =>
+                  onChange({
+                    ...node,
+                    config: { ...cfg, intervalAmount, intervalUnit: unit, timeZone: tz },
+                  } as FlowNode)
+                }
+                onUnitChange={(intervalUnit) =>
+                  onChange({
+                    ...node,
+                    config: { ...cfg, intervalAmount: amount, intervalUnit, timeZone: tz },
+                  } as FlowNode)
+                }
+              />
+              <SharedField label="Timezone">
+                {(control) => (
                   <select
-                    className="input flex-1"
-                    value={unit}
+                    {...control}
+                    className={inputClass}
+                    value={tz}
                     onChange={(e) => {
-                      const newUnit = e.target.value as typeof unit;
-                      onChange({
-                        ...node,
-                        config: {
-                          ...cfg,
-                          intervalAmount: amount,
-                          intervalUnit: newUnit,
-                          timeZone: tz,
-                        },
-                      } as FlowNode);
+                      const newTz = e.target.value;
+                      const localStart = formatIsoForTimezone(cfg.startsAt, tz);
+                      const atStart = isoFromLocalAndTimezone(localStart, newTz);
+                      const next: typeof cfg = {
+                        ...cfg,
+                        startsAt: atStart,
+                        timeZone: newTz,
+                      };
+                      if (cfg.endsAt) {
+                        const localEnd = formatIsoForTimezone(cfg.endsAt, tz);
+                        next.endsAt = isoFromLocalAndTimezone(localEnd, newTz);
+                      }
+                      onChange({ ...node, config: next } as FlowNode);
                     }}
                   >
-                    <option value="minute">Minute(s)</option>
-                    <option value="hour">Hour(s)</option>
-                    <option value="day">Day(s)</option>
-                    <option value="week">Week(s)</option>
-                    <option value="month">Month(s)</option>
+                    {TIMEZONES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
                   </select>
-                </div>
-              </Field>
-              <Field label="Timezone">
-                <select
-                  className="input"
-                  value={tz}
-                  onChange={(e) => {
-                    const newTz = e.target.value;
-                    const localStart = formatIsoForTimezone(cfg.startsAt, tz);
-                    const atStart = isoFromLocalAndTimezone(localStart, newTz);
-                    const next: typeof cfg = {
-                      ...cfg,
-                      startsAt: atStart,
-                      timeZone: newTz,
-                    };
-                    if (cfg.endsAt) {
-                      const localEnd = formatIsoForTimezone(cfg.endsAt, tz);
-                      next.endsAt = isoFromLocalAndTimezone(localEnd, newTz);
-                    }
-                    onChange({ ...node, config: next } as FlowNode);
-                  }}
-                >
-                  {TIMEZONES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Starts at" error={fieldError("startsAt")}>
-                <input
-                  className="input"
-                  type="datetime-local"
-                  value={formatIsoForTimezone(cfg.startsAt, tz)}
-                  onChange={(e) => {
-                    const at = isoFromLocalAndTimezone(e.target.value, tz);
-                    onChange({
-                      ...node,
-                      config: { ...cfg, startsAt: at, timeZone: tz },
-                    } as FlowNode);
-                  }}
-                />
-              </Field>
-              <Field label="Ends at — optional" error={fieldError("endsAt")}>
-                <div className="flex gap-1">
+                )}
+              </SharedField>
+              <SharedField label="Starts at" error={fieldError("startsAt")}>
+                {(control) => (
                   <input
-                    className="input"
+                    {...control}
+                    className={inputClass}
                     type="datetime-local"
-                    value={cfg.endsAt ? formatIsoForTimezone(cfg.endsAt, tz) : ""}
+                    value={formatIsoForTimezone(cfg.startsAt, tz)}
                     onChange={(e) => {
-                      const local = e.target.value;
+                      const at = isoFromLocalAndTimezone(e.target.value, tz);
+                      onChange({
+                        ...node,
+                        config: { ...cfg, startsAt: at, timeZone: tz },
+                      } as FlowNode);
+                    }}
+                  />
+                )}
+              </SharedField>
+              <SharedField label="Ends at — optional" error={fieldError("endsAt")}>
+                {(control) => (
+                  <>
+                    <div className="flex gap-1">
+                      <input
+                        {...control}
+                        className={inputClass}
+                        type="datetime-local"
+                        value={cfg.endsAt ? formatIsoForTimezone(cfg.endsAt, tz) : ""}
+                        onChange={(e) => {
+                          const local = e.target.value;
+                          onChange({
+                            ...node,
+                            config: {
+                              ...cfg,
+                              endsAt: local ? isoFromLocalAndTimezone(local, tz) : undefined,
+                              occurrences: undefined,
+                              timeZone: tz,
+                            },
+                          } as FlowNode);
+                        }}
+                      />
+                      {cfg.endsAt && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange({
+                              ...node,
+                              config: { ...cfg, endsAt: undefined, timeZone: tz },
+                            } as FlowNode)
+                          }
+                          className="rounded border border-zinc-700 px-2 text-zinc-400 hover:text-red-300"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </SharedField>
+              <SharedField label="Occurrences — optional" error={fieldError("occurrences")}>
+                {(control) => (
+                  <input
+                    {...control}
+                    className={inputClass}
+                    type="number"
+                    min="1"
+                    placeholder="e.g. 5"
+                    value={cfg.occurrences ?? ""}
+                    onChange={(e) =>
                       onChange({
                         ...node,
                         config: {
                           ...cfg,
-                          endsAt: local ? isoFromLocalAndTimezone(local, tz) : undefined,
-                          occurrences: undefined,
+                          endsAt: undefined,
+                          occurrences: e.target.value ? Number(e.target.value) : undefined,
                           timeZone: tz,
                         },
-                      } as FlowNode);
-                    }}
+                      } as FlowNode)
+                    }
                   />
-                  {cfg.endsAt && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...node,
-                          config: { ...cfg, endsAt: undefined, timeZone: tz },
-                        } as FlowNode)
-                      }
-                      className="rounded border border-zinc-700 px-2 text-zinc-400 hover:text-red-300"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              </Field>
-              <Field label="Occurrences — optional" error={fieldError("occurrences")}>
-                <input
-                  className="input"
-                  type="number"
-                  min="1"
-                  placeholder="e.g. 5"
-                  value={cfg.occurrences ?? ""}
-                  onChange={(e) =>
-                    onChange({
-                      ...node,
-                      config: {
-                        ...cfg,
-                        endsAt: undefined,
-                        occurrences: e.target.value ? Number(e.target.value) : undefined,
-                        timeZone: tz,
-                      },
-                    } as FlowNode)
-                  }
-                />
-              </Field>
-              <Field label="Allow pause / resume">
+                )}
+              </SharedField>
+              <SharedField group label="Allow pause / resume">
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -477,8 +441,8 @@ export default function ConfigPanel({
                     Allow pausing this stream after deployment
                   </span>
                 </label>
-              </Field>
-              <Field label="Allow retrieve unvested">
+              </SharedField>
+              <SharedField group label="Allow retrieve unvested">
                 <label
                   className={`flex items-center gap-2 ${!(cfg.pauseAllowed ?? true) ? "cursor-not-allowed opacity-50" : ""}`}
                 >
@@ -497,193 +461,95 @@ export default function ConfigPanel({
                     Allow admin to retrieve unvested funds while paused
                   </span>
                 </label>
-              </Field>
+              </SharedField>
             </>
           );
         })()}
 
       {node.type === "pay" && (
         <>
-          <AssetField
+          {conditional ? (
+            <ConditionalNotice available={executionAvailable} />
+          ) : (
+            graph.fieldPolicies && <FieldPolicyNotice available={executionAvailable} />
+          )}
+          {!sandbox && nodePolicy?.kind === "pay" && nodePolicy.recipient === "constant" && (
+            <RecipientEmailField
+              shared
+              value={node.config.email}
+              onChange={(email) => onChange({ ...node, config: { ...node.config, email } })}
+            />
+          )}
+          <NodeAssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
             expectedAsset={expectedAsset}
           />
 
-          {!(fiatPayoutAvailable && node.config.payoutMode === "fiat") && (
-            <ApiFillField
-              label="Recipient (G… or PENDING:)"
-              devMode={devMode}
-              active={isApiFillAddress(node.config.recipient)}
-              onActivate={() =>
-                onChange({ ...node, config: { ...node.config, recipient: API_FILL_ADDRESS } })
-              }
-              onDeactivate={() => onChange({ ...node, config: { ...node.config, recipient: "" } })}
-              hint="Recipient set via the API after deploy"
+          {onPolicyChange && nodePolicy?.kind === "pay" ? (
+            <PayRecipientEditor
+              recipient={node.config.recipient}
+              policy={nodePolicy}
+              fullAmount={node.config.fullAmount}
+              executionIssue={executionIssue}
               error={fieldError("recipient")}
-            >
-              <AddressInput
-                value={node.config.recipient}
-                onChange={(recipient) =>
-                  onChange({
-                    ...node,
-                    config: { ...node.config, recipient },
-                  })
-                }
-                pending={isPendingAddress(node.config.recipient)}
-                error={!!fieldError("recipient")}
-                addressBook={addressBook}
-                onAddressBookChange={refreshAddressBook}
-                addressBookLoading={addressBookLoading}
-                addressBookError={addressBookError}
-              />
-            </ApiFillField>
+              onRecipientChange={(recipient) =>
+                onChange({ ...node, config: { ...node.config, recipient } })
+              }
+              onPolicyChange={onPolicyChange}
+              addressBook={addressBook}
+              refreshAddressBook={refreshAddressBook}
+              addressBookLoading={addressBookLoading}
+              addressBookError={addressBookError}
+            />
+          ) : (
+            <AddressPicker
+              label="Recipient (G… or PENDING:)"
+              error={fieldError("recipient")}
+              value={node.config.recipient}
+              onChange={(recipient) => onChange({ ...node, config: { ...node.config, recipient } })}
+              pending={isPendingAddress(node.config.recipient)}
+              addressBook={addressBook}
+              onAddressBookChange={refreshAddressBook}
+              addressBookLoading={addressBookLoading}
+              addressBookError={addressBookError}
+            />
           )}
+          {false}
 
-          {fiatPayoutAvailable && (
-            <div className="space-y-2 pt-1">
-              <Field label="Payout mode">
-                <select
-                  className="input text-xs"
-                  value={node.config.payoutMode ?? "crypto"}
-                  onChange={(e) => {
-                    const mode = e.target.value as "crypto" | "fiat";
-                    onChange({
-                      ...node,
-                      config: {
-                        ...node.config,
-                        payoutMode: mode,
-                        // Fiat payouts get an auto-generated cash-out contract,
-                        // so the wallet address is replaced with a sentinel —
-                        // like fiat split recipients.
-                        recipient:
-                          mode === "fiat"
-                            ? "PENDING:fiat"
-                            : isPendingAddress(node.config.recipient)
-                              ? "PENDING:unnamed"
-                              : node.config.recipient,
-                        ...(mode === "fiat" && !devMode
-                          ? {
-                              accountName: node.config.accountName ?? "",
-                              accountNumber: node.config.accountNumber ?? "",
-                              bankCode: node.config.bankCode ?? "",
-                            }
-                          : {}),
-                      },
-                    } as FlowNode);
-                  }}
-                >
-                  <option value="crypto">Crypto (wallet)</option>
-                  <option value="fiat">Fiat (bank transfer)</option>
-                </select>
-              </Field>
-
-              {node.config.payoutMode === "fiat" && !devMode && (
-                <>
-                  <Field label="Account name" error={fieldError("accountName")}>
-                    <input
-                      className="input text-xs"
-                      value={node.config.accountName ?? ""}
-                      placeholder="Juan Dela Cruz"
-                      onChange={(e) =>
-                        onChange({
-                          ...node,
-                          config: { ...node.config, accountName: e.target.value },
-                        } as FlowNode)
-                      }
-                    />
-                  </Field>
-                  <Field label="Account number" error={fieldError("accountNumber")}>
-                    <input
-                      className="input text-xs"
-                      value={node.config.accountNumber ?? ""}
-                      placeholder="1234567890"
-                      onChange={(e) =>
-                        onChange({
-                          ...node,
-                          config: { ...node.config, accountNumber: e.target.value },
-                        } as FlowNode)
-                      }
-                    />
-                  </Field>
-                  <Field label="Bank" error={fieldError("bankCode")}>
-                    <select
-                      className="input text-xs"
-                      value={node.config.bankCode ?? ""}
-                      onChange={(e) =>
-                        onChange({
-                          ...node,
-                          config: { ...node.config, bankCode: e.target.value },
-                        } as FlowNode)
-                      }
-                    >
-                      <option value="">— select bank —</option>
-                      <option value="BASECPH">BASECPH — BDO</option>
-                      <option value="BACTBPH">BACTBPH — BPI</option>
-                    </select>
-                  </Field>
-                </>
-              )}
-
-              {node.config.payoutMode === "fiat" && devMode && (
-                <div className="rounded border border-amber-800/40 bg-amber-950/20 px-2 py-1 text-[10px] text-amber-300">
-                  Bank details configured via API after deploy.
-                </div>
-              )}
-            </div>
-          )}
-
-          {devMode && (
-            <label className="flex cursor-pointer items-center justify-between rounded border border-amber-800/40 bg-amber-950/10 px-3 py-2">
-              <span className="text-xs text-amber-300">
-                Fill payment value via API after deploy
-              </span>
-              <input
-                type="checkbox"
-                checked={node.config.fillValueViaApi}
-                onChange={(e) =>
-                  onChange({
-                    ...node,
-                    config: { ...node.config, fillValueViaApi: e.target.checked },
-                  } as FlowNode)
-                }
-              />
-            </label>
-          )}
-
-          {node.config.fillValueViaApi ? (
-            <div className="flex items-center gap-1.5 rounded border border-amber-800/40 bg-amber-950/20 px-3 py-2 font-mono text-[12px] text-amber-300">
-              <span className="material-symbols-outlined text-[14px]">tune</span>
-              Payment value set via the API after deploy
-            </div>
-          ) : triggerType === "on_schedule" ? (
+          {triggerType === "on_schedule" ? (
             // Scheduled streams vest a fixed amount per interval — full-amount
             // and percentage modes are not offered here.
-            <Field
+            <AmountInput
               label={`Amount per interval (${assetLabel(node.config.asset)})`}
               error={fieldError("amountStroops")}
-            >
-              <input
-                className="input"
-                value={node.config.amountStroops ? formatStroops(node.config.amountStroops) : ""}
-                onChange={(e) =>
-                  onChange({
-                    ...node,
-                    config: {
-                      ...node.config,
-                      amountStroops: tokenAmountToStroops(e.target.value),
-                    },
-                  } as FlowNode)
-                }
-              />
-              {node.config.amountStroops && (
-                <div className="mt-0.5 text-[11px] text-zinc-500">
-                  = {stroopsToDisplay(node.config.amountStroops, node.config.asset)} per interval
-                </div>
-              )}
-            </Field>
+              value={node.config.amountStroops}
+              onChange={(stroops) =>
+                onChange({
+                  ...node,
+                  config: {
+                    ...node.config,
+                    amountStroops: stroops,
+                  },
+                } as FlowNode)
+              }
+              commit="draft"
+              echo={false}
+              asset={node.config.asset}
+              hint={
+                <>
+                  {node.config.amountStroops && (
+                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                      = {stroopsToDisplay(node.config.amountStroops, node.config.asset)} per
+                      interval
+                    </div>
+                  )}
+                </>
+              }
+            />
           ) : (
             <>
               <label className="flex items-center gap-2">
@@ -708,78 +574,66 @@ export default function ConfigPanel({
 
               {!node.config.fullAmount && (
                 <>
-                  <Field label="Mode">
-                    <select
-                      className="input"
-                      value={node.config.mode}
-                      onChange={(e) =>
-                        onChange({
-                          ...node,
-                          config: {
-                            ...node.config,
-                            mode: e.target.value as "fixed" | "percentage",
-                          },
-                        } as FlowNode)
-                      }
-                    >
-                      <option value="fixed">Fixed amount</option>
-                      <option value="percentage">Percentage</option>
-                    </select>
-                  </Field>
-
-                  {node.config.mode === "fixed" && (
-                    <Field
-                      label={`Amount (${assetLabel(node.config.asset)})`}
-                      error={fieldError("amountStroops")}
-                    >
-                      <input
-                        className="input"
-                        value={
-                          node.config.amountStroops ? formatStroops(node.config.amountStroops) : ""
-                        }
+                  <SharedField label="Mode">
+                    {(control) => (
+                      <select
+                        {...control}
+                        className={inputClass}
+                        value={node.config.mode}
                         onChange={(e) =>
                           onChange({
                             ...node,
                             config: {
                               ...node.config,
-                              amountStroops: tokenAmountToStroops(e.target.value),
+                              mode: e.target.value as "fixed" | "percentage",
                             },
-                          })
+                          } as FlowNode)
                         }
-                      />
-                      {node.config.amountStroops && (
-                        <div className="mt-0.5 text-[11px] text-zinc-500">
-                          = {stroopsToDisplay(node.config.amountStroops, node.config.asset)}
-                        </div>
-                      )}
-                    </Field>
+                      >
+                        <option value="fixed">Fixed amount</option>
+                        <option value="percentage">Percentage</option>
+                      </select>
+                    )}
+                  </SharedField>
+
+                  {node.config.mode === "fixed" && (
+                    <AmountInput
+                      label={`Amount (${assetLabel(node.config.asset)})`}
+                      error={fieldError("amountStroops")}
+                      value={node.config.amountStroops}
+                      onChange={(stroops) =>
+                        onChange({
+                          ...node,
+                          config: {
+                            ...node.config,
+                            amountStroops: stroops,
+                          },
+                        })
+                      }
+                      commit="draft"
+                      echo={false}
+                      asset={node.config.asset}
+                      hint={
+                        <>
+                          {node.config.amountStroops && (
+                            <div className="mt-0.5 text-[11px] text-zinc-500">
+                              = {stroopsToDisplay(node.config.amountStroops, node.config.asset)}
+                            </div>
+                          )}
+                        </>
+                      }
+                    />
                   )}
 
                   {node.config.mode === "percentage" && (
-                    <Field label="Percentage" error={fieldError("percentage")}>
-                      <div className="relative">
-                        <input
-                          className="input pr-6"
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={node.config.percentage ?? ""}
-                          onChange={(e) => {
-                            const v = Number(e.target.value);
-                            onChange({
-                              ...node,
-                              config: {
-                                ...node.config,
-                                percentage: isNaN(v) ? 0 : Math.min(100, Math.max(0, v)),
-                              },
-                            });
-                          }}
-                        />
-                        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[11px] text-zinc-500">
-                          %
-                        </span>
-                      </div>
-                    </Field>
+                    <PercentageInput
+                      label="Percentage"
+                      error={fieldError("percentage")}
+                      value={node.config.percentage}
+                      onChange={(percentage) =>
+                        onChange({ ...node, config: { ...node.config, percentage } })
+                      }
+                    />
                   )}
                 </>
               )}
@@ -790,43 +644,23 @@ export default function ConfigPanel({
 
       {node.type === "split" && (
         <>
-          <AssetField
+          {conditional ? (
+            <ConditionalNotice available={executionAvailable} />
+          ) : (
+            graph.fieldPolicies && <FieldPolicyNotice available={executionAvailable} />
+          )}
+          <NodeAssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
             expectedAsset={expectedAsset}
           />
 
-          {devMode && (
-            <label className="flex cursor-pointer items-center justify-between rounded border border-amber-800/40 bg-amber-950/10 px-3 py-2">
-              <span className="text-xs text-amber-300">Fill recipients via API after deploy</span>
-              <input
-                type="checkbox"
-                checked={node.config.recipients.length === 0}
-                onChange={(e) =>
-                  onChange({
-                    ...node,
-                    config: {
-                      ...node.config,
-                      recipients: e.target.checked
-                        ? []
-                        : [{ address: "", mode: "percentage" as const, bps: 0 }],
-                    },
-                  } as FlowNode)
-                }
-              />
-            </label>
-          )}
+          {false}
 
-          {devMode && node.config.recipients.length === 0 ? (
-            <div className="flex items-center gap-1.5 rounded border border-amber-800/40 bg-amber-950/20 px-3 py-2 font-mono text-[12px] text-amber-300">
-              <span className="material-symbols-outlined text-[14px]">tune</span>
-              Recipients set via the API after deploy
-            </div>
-          ) : (
-            <></>
-          )}
+          {<></>}
 
           {triggerType === "on_schedule" &&
             (node.config.recipients.length > 0 &&
@@ -843,7 +677,7 @@ export default function ConfigPanel({
                 — the sum of the recipient amounts below
               </div>
             ) : (
-              <Field
+              <AmountInput
                 label={
                   <>
                     Amount per interval ({assetLabel(node.config.asset)}){" "}
@@ -851,47 +685,57 @@ export default function ConfigPanel({
                   </>
                 }
                 error={fieldError("amountPerIntervalStroops")}
-              >
-                <input
-                  className="input"
-                  value={
-                    node.config.amountPerIntervalStroops
-                      ? formatStroops(node.config.amountPerIntervalStroops)
-                      : ""
-                  }
-                  placeholder="Amount released each interval"
-                  onChange={(e) => {
-                    const stroops = tokenAmountToStroops(e.target.value);
-                    onChange({
-                      ...node,
-                      config: {
-                        ...node.config,
-                        amountPerIntervalStroops: stroops || undefined,
-                      },
-                    });
-                  }}
-                />
-                {node.config.amountPerIntervalStroops && (
-                  <div className="mt-0.5 text-[11px] text-zinc-500">
-                    = {stroopsToDisplay(node.config.amountPerIntervalStroops, node.config.asset)}{" "}
-                    per interval
-                  </div>
-                )}
-              </Field>
+                value={node.config.amountPerIntervalStroops}
+                placeholder="Amount released each interval"
+                onChange={(stroops) => {
+                  onChange({
+                    ...node,
+                    config: {
+                      ...node.config,
+                      amountPerIntervalStroops: stroops || undefined,
+                    },
+                  });
+                }}
+                commit="draft"
+                echo={false}
+                asset={node.config.asset}
+                hint={
+                  <>
+                    {node.config.amountPerIntervalStroops && (
+                      <div className="mt-0.5 text-[11px] text-zinc-500">
+                        ={" "}
+                        {stroopsToDisplay(node.config.amountPerIntervalStroops, node.config.asset)}{" "}
+                        per interval
+                      </div>
+                    )}
+                  </>
+                }
+              />
             ))}
 
           {node.type === "split" && (
             <SplitRecipientsEditor
-              node={node as Extract<FlowNode, { type: "split" }>}
+              allocationMode={policies && splitPolicy ? splitPolicy.allocationMode : undefined}
+              policy={onPolicyChange ? splitPolicy : undefined}
+              onPolicyChange={onPolicyChange}
+              executionIssue={executionIssue}
+              node={
+                node as Extract<
+                  FlowNode,
+                  {
+                    type: "split";
+                  }
+                >
+              }
               trigger={trigger}
               sourceAmount={sourceAmount}
-              devMode={devMode}
               addressBook={addressBook}
               refreshAddressBook={refreshAddressBook}
               addressBookLoading={addressBookLoading}
               addressBookError={addressBookError}
               fieldErrors={nodeErrors.field}
               onChange={onChange}
+              sandbox={sandbox}
             />
           )}
         </>
@@ -901,6 +745,7 @@ export default function ConfigPanel({
         <>
           <AssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
@@ -927,8 +772,9 @@ export default function ConfigPanel({
 
       {node.type === "web2_webhook" && (
         <>
-          <AssetField
+          <NodeAssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
@@ -942,39 +788,33 @@ export default function ConfigPanel({
 
       {node.type === "subscription" && (
         <>
-          <AssetField
+          <NodeAssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
           />
-          <ApiFillField
-            label="Subscriber address (G… or PENDING:)"
-            devMode={devMode}
-            active={isApiFillAddress(node.config.subscriber)}
-            onActivate={() =>
-              onChange({ ...node, config: { ...node.config, subscriber: API_FILL_ADDRESS } })
+          <>
+            {
+              <AddressPicker
+                label="Subscriber address (G… or PENDING:)"
+                error={fieldError("subscriber")}
+                value={node.config.subscriber}
+                onChange={(subscriber) =>
+                  onChange({
+                    ...node,
+                    config: { ...node.config, subscriber },
+                  })
+                }
+                pending={isPendingAddress(node.config.subscriber)}
+                addressBook={addressBook}
+                onAddressBookChange={refreshAddressBook}
+                addressBookLoading={addressBookLoading}
+                addressBookError={addressBookError}
+              />
             }
-            onDeactivate={() => onChange({ ...node, config: { ...node.config, subscriber: "" } })}
-            hint="Subscriber set via the API after deploy"
-            error={fieldError("subscriber")}
-          >
-            <AddressInput
-              value={node.config.subscriber}
-              onChange={(subscriber) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, subscriber },
-                })
-              }
-              pending={isPendingAddress(node.config.subscriber)}
-              error={!!fieldError("subscriber")}
-              addressBook={addressBook}
-              onAddressBookChange={refreshAddressBook}
-              addressBookLoading={addressBookLoading}
-              addressBookError={addressBookError}
-            />
-          </ApiFillField>
+          </>
           {(() => {
             // When the subscription feeds a split whose recipients are all
             // fixed amounts, the per-period pull is DERIVED from their sum
@@ -991,42 +831,33 @@ export default function ConfigPanel({
                 : null;
             if (fixedTotal && fixedTotal !== "0") {
               return (
-                <Field label={`Amount per period (${assetLabel(node.config.asset)})`}>
+                <SharedField group label={`Amount per period (${assetLabel(node.config.asset)})`}>
                   <div className="rounded border border-zinc-800 bg-zinc-900/50 p-2 text-xs text-zinc-400">
                     Derived from the split recipients: {formatStroops(fixedTotal)}{" "}
                     {assetLabel(node.config.asset)} per period (sum of the fixed amounts).
                   </div>
-                </Field>
+                </SharedField>
               );
             }
             return (
-              <Field
+              <AmountInput
                 label={`Amount per period (${assetLabel(node.config.asset)})`}
                 error={fieldError("amountPerPeriodStroops")}
-              >
-                <input
-                  className="input"
-                  value={formatStroops(node.config.amountPerPeriodStroops)}
-                  onChange={(e) =>
-                    onChange({
-                      ...node,
-                      config: {
-                        ...node.config,
-                        amountPerPeriodStroops: tokenAmountToStroops(e.target.value),
-                      },
-                    })
-                  }
-                />
-                <ApiFillHint
-                  show={
-                    devMode &&
-                    (!node.config.amountPerPeriodStroops ||
-                      node.config.amountPerPeriodStroops === "0")
-                  }
-                >
-                  Leave empty to set the amount via the API after deploy.
-                </ApiFillHint>
-              </Field>
+                value={node.config.amountPerPeriodStroops}
+                onChange={(stroops) =>
+                  onChange({
+                    ...node,
+                    config: {
+                      ...node.config,
+                      amountPerPeriodStroops: stroops,
+                    },
+                  })
+                }
+                commit="draft"
+                echo={false}
+                asset={node.config.asset}
+                hint={<>{null}</>}
+              />
             );
           })()}
           {(() => {
@@ -1040,221 +871,32 @@ export default function ConfigPanel({
             const unit = cfg.intervalUnit ?? "day";
             return (
               <>
-                <Field label="Interval" error={fieldError("intervalAmount")}>
-                  <div className="flex gap-2">
-                    <input
-                      className="input w-20 text-right"
-                      type="number"
-                      min={1}
-                      value={amount}
-                      onChange={(e) => {
-                        const v = Math.max(1, Math.floor(Number(e.target.value) || 1));
-                        onChange({
-                          ...node,
-                          config: { ...cfg, intervalAmount: v, intervalUnit: unit },
-                        } as FlowNode);
-                      }}
-                    />
-                    <select
-                      className="input flex-1"
-                      value={unit}
-                      onChange={(e) => {
-                        const newUnit = e.target.value as typeof unit;
-                        onChange({
-                          ...node,
-                          config: { ...cfg, intervalAmount: amount, intervalUnit: newUnit },
-                        } as FlowNode);
-                      }}
-                    >
-                      <option value="minute">Minute(s)</option>
-                      <option value="hour">Hour(s)</option>
-                      <option value="day">Day(s)</option>
-                      <option value="week">Week(s)</option>
-                      <option value="month">Month(s)</option>
-                    </select>
-                  </div>
-                </Field>
-                <Field label="Ends at — optional" error={fieldError("endsAt")}>
-                  <div className="flex gap-1">
-                    <input
-                      className="input"
-                      type="datetime-local"
-                      value={
-                        cfg.endsAt
-                          ? formatIsoForTimezone(
-                              cfg.endsAt,
-                              Intl.DateTimeFormat().resolvedOptions().timeZone,
-                            )
-                          : ""
-                      }
-                      onChange={(e) => {
-                        const local = e.target.value;
-                        onChange({
-                          ...node,
-                          config: {
-                            ...cfg,
-                            endsAt: local
-                              ? isoFromLocalAndTimezone(
-                                  local,
-                                  Intl.DateTimeFormat().resolvedOptions().timeZone,
-                                )
-                              : undefined,
-                            occurrences: undefined,
-                          },
-                        } as FlowNode);
-                      }}
-                    />
-                    {cfg.endsAt && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onChange({
-                            ...node,
-                            config: { ...cfg, endsAt: undefined },
-                          } as FlowNode)
-                        }
-                        className="rounded border border-zinc-700 px-2 text-zinc-400 hover:text-red-300"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                </Field>
-                <Field label="Occurrences — optional" error={fieldError("occurrences")}>
-                  <input
-                    className="input"
-                    type="number"
-                    min="1"
-                    placeholder="e.g. 5"
-                    value={cfg.occurrences ?? ""}
-                    onChange={(e) =>
-                      onChange({
-                        ...node,
-                        config: {
-                          ...cfg,
-                          endsAt: undefined,
-                          occurrences: e.target.value ? Number(e.target.value) : undefined,
-                        },
-                      } as FlowNode)
-                    }
-                  />
-                </Field>
-              </>
-            );
-          })()}
-        </>
-      )}
-
-      {node.type === "payroll" && (
-        <>
-          <AssetField
-            asset={node.config.asset}
-            onChange={(asset) =>
-              onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
-            }
-          />
-          <ApiFillField
-            label="Employer address (G… or PENDING:)"
-            devMode={devMode}
-            active={isApiFillAddress(node.config.employer)}
-            onActivate={() =>
-              onChange({ ...node, config: { ...node.config, employer: API_FILL_ADDRESS } })
-            }
-            onDeactivate={() => onChange({ ...node, config: { ...node.config, employer: "" } })}
-            hint="Employer set via the API after deploy"
-            error={fieldError("employer")}
-          >
-            <AddressInput
-              value={node.config.employer}
-              onChange={(employer) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, employer },
-                })
-              }
-              pending={isPendingAddress(node.config.employer)}
-              error={!!fieldError("employer")}
-              addressBook={addressBook}
-              onAddressBookChange={refreshAddressBook}
-              addressBookLoading={addressBookLoading}
-              addressBookError={addressBookError}
-            />
-          </ApiFillField>
-          {(() => {
-            const cfg = node.config as {
-              intervalAmount?: number;
-              intervalUnit?: "minute" | "hour" | "day" | "week" | "month";
-              endsAt?: string;
-              occurrences?: number;
-              fillScheduleViaApi?: boolean;
-            };
-            const amount = cfg.intervalAmount ?? 1;
-            const unit = cfg.intervalUnit ?? "week";
-            return (
-              <>
-                {devMode && (
-                  <label className="flex cursor-pointer items-center justify-between rounded border border-amber-800/40 bg-amber-950/10 px-3 py-2">
-                    <span className="text-xs text-amber-300">
-                      Fill schedule via API after deploy
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={cfg.fillScheduleViaApi ?? false}
-                      onChange={(e) =>
-                        onChange({
-                          ...node,
-                          config: { ...cfg, fillScheduleViaApi: e.target.checked },
-                        } as FlowNode)
-                      }
-                    />
-                  </label>
-                )}
-
-                {devMode && cfg.fillScheduleViaApi ? (
-                  <div className="flex items-center gap-1.5 rounded border border-amber-800/40 bg-amber-950/20 px-3 py-2 font-mono text-[12px] text-amber-300">
-                    <span className="material-symbols-outlined text-[14px]">tune</span>
-                    Schedule set via the API after deploy
-                  </div>
-                ) : (
-                  <>
-                    <Field label="Interval" error={fieldError("intervalAmount")}>
-                      <div className="flex gap-2">
-                        <input
-                          className="input w-20 text-right"
-                          type="number"
-                          min={1}
-                          value={amount}
-                          onChange={(e) => {
-                            const v = Math.max(1, Math.floor(Number(e.target.value) || 1));
-                            onChange({
-                              ...node,
-                              config: { ...cfg, intervalAmount: v, intervalUnit: unit },
-                            } as FlowNode);
-                          }}
-                        />
-                        <select
-                          className="input flex-1"
-                          value={unit}
-                          onChange={(e) => {
-                            const newUnit = e.target.value as typeof unit;
-                            onChange({
-                              ...node,
-                              config: { ...cfg, intervalAmount: amount, intervalUnit: newUnit },
-                            } as FlowNode);
-                          }}
-                        >
-                          <option value="minute">Minute(s)</option>
-                          <option value="hour">Hour(s)</option>
-                          <option value="day">Day(s)</option>
-                          <option value="week">Week(s)</option>
-                          <option value="month">Month(s)</option>
-                        </select>
-                      </div>
-                    </Field>
-                    <Field label="Ends at — optional" error={fieldError("endsAt")}>
+                <IntervalField
+                  shared
+                  amount={amount}
+                  unit={unit}
+                  amountError={fieldError("intervalAmount")}
+                  unitError={fieldError("intervalUnit")}
+                  onAmountChange={(intervalAmount) =>
+                    onChange({
+                      ...node,
+                      config: { ...cfg, intervalAmount, intervalUnit: unit },
+                    } as FlowNode)
+                  }
+                  onUnitChange={(intervalUnit) =>
+                    onChange({
+                      ...node,
+                      config: { ...cfg, intervalAmount: amount, intervalUnit },
+                    } as FlowNode)
+                  }
+                />
+                <SharedField label="Ends at — optional" error={fieldError("endsAt")}>
+                  {(control) => (
+                    <>
                       <div className="flex gap-1">
                         <input
-                          className="input"
+                          {...control}
+                          className={inputClass}
                           type="datetime-local"
                           value={
                             cfg.endsAt
@@ -1296,34 +938,31 @@ export default function ConfigPanel({
                           </button>
                         )}
                       </div>
-                    </Field>
-                    <Field label="Occurrences — optional" error={fieldError("occurrences")}>
-                      <input
-                        className="input"
-                        type="number"
-                        min="1"
-                        placeholder="e.g. 5"
-                        value={cfg.occurrences ?? ""}
-                        onChange={(e) =>
-                          onChange({
-                            ...node,
-                            config: {
-                              ...cfg,
-                              endsAt: undefined,
-                              occurrences: e.target.value ? Number(e.target.value) : undefined,
-                            },
-                          } as FlowNode)
-                        }
-                      />
-                    </Field>
-                  </>
-                )}
-
-                <div className="rounded border border-zinc-800 bg-zinc-900/50 p-2 text-xs text-zinc-400">
-                  Connect a Split action with fixed amounts to set employee salaries, or leave the
-                  Split recipients empty in dev mode to configure salaries via the API. The payroll
-                  contract pulls the total from the employer each period and distributes it.
-                </div>
+                    </>
+                  )}
+                </SharedField>
+                <SharedField label="Occurrences — optional" error={fieldError("occurrences")}>
+                  {(control) => (
+                    <input
+                      {...control}
+                      className={inputClass}
+                      type="number"
+                      min="1"
+                      placeholder="e.g. 5"
+                      value={cfg.occurrences ?? ""}
+                      onChange={(e) =>
+                        onChange({
+                          ...node,
+                          config: {
+                            ...cfg,
+                            endsAt: undefined,
+                            occurrences: e.target.value ? Number(e.target.value) : undefined,
+                          },
+                        } as FlowNode)
+                      }
+                    />
+                  )}
+                </SharedField>
               </>
             );
           })()}
@@ -1334,6 +973,7 @@ export default function ConfigPanel({
         <>
           <AssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
@@ -1373,6 +1013,7 @@ export default function ConfigPanel({
         <>
           <AssetField
             asset={node.config.asset}
+            error={assetError}
             onChange={(asset) =>
               onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
             }
@@ -1398,188 +1039,94 @@ export default function ConfigPanel({
         </>
       )}
 
-      {node.type === "email_notify" && (
-        <>
-          <EmailRecipientsField
-            node={node}
-            graph={graph}
-            onChange={onChange}
-            error={fieldError("recipients")}
-          />
-          <Field label="Subject" error={fieldError("subject")}>
-            <input
-              className="input"
-              value={node.config.subject}
-              placeholder="Payment notification"
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, subject: e.target.value },
-                } as FlowNode)
-              }
-            />
-          </Field>
-          <Field label="Body" error={fieldError("body")}>
-            <textarea
-              className="input"
-              rows={5}
-              value={node.config.body}
-              placeholder="A payment of {{amount}} {{asset}} was received."
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, body: e.target.value },
-                } as FlowNode)
-              }
-            />
-          </Field>
-          <EmailVariablesHint graph={graph} nodeId={node.id} />
-        </>
-      )}
-
-      {node.type === "cash_out" && (
-        <>
-          <div className="flex items-start gap-1.5 rounded border border-amber-800/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-300">
-            <span className="material-symbols-outlined text-[14px]">payments</span>
-            <span>
-              Terminal cash-out. Funds leave the chain to the off-ramp treasury, then a bank payout
-              is made via PDAX.{" "}
-              {devMode
-                ? "Bank details can be left blank and filled via the API after deploy."
-                : "Bank details must be set before deploy."}
-            </span>
-          </div>
-          <AssetField
-            asset={node.config.asset}
-            onChange={(asset) =>
-              onChange({ ...node, config: { ...node.config, asset } } as FlowNode)
-            }
-          />
-          <Field label="Account name" error={fieldError("accountName")}>
-            <input
-              className="input"
-              value={node.config.accountName}
-              placeholder="Juan Dela Cruz"
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, accountName: e.target.value },
-                } as FlowNode)
-              }
-            />
-          </Field>
-          <Field label="Account number" error={fieldError("accountNumber")}>
-            <input
-              className="input"
-              value={node.config.accountNumber}
-              placeholder="1234567890"
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, accountNumber: e.target.value },
-                } as FlowNode)
-              }
-            />
-          </Field>
-          <Field label="Bank" error={fieldError("bankCode")}>
-            <select
-              className="input"
-              value={node.config.bankCode}
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  config: { ...node.config, bankCode: e.target.value },
-                } as FlowNode)
-              }
-            >
-              <option value="">
-                {devMode ? "— set via API after deploy —" : "— select bank —"}
-              </option>
-              <option value="BASECPH">BASECPH — BDO</option>
-              <option value="BACTBPH">BACTBPH — BPI</option>
-            </select>
-          </Field>
-          <ApiFillHint
-            show={
-              devMode &&
-              !node.config.accountName &&
-              !node.config.accountNumber &&
-              !node.config.bankCode
-            }
-          >
-            Leave the bank fields empty to fill them via the API after deploy. The contract deploys
-            &ldquo;not configured&rdquo; and guards execution until they are set.
-          </ApiFillHint>
-        </>
+      {(node.type === "hold" || node.type === "return_to_owner") && (
+        <p className="text-on-surface-variant text-body-sm">
+          {node.type === "hold"
+            ? "Connect Hold to the before side of a time condition. Funds stay strictly locked until the deadline, then follow the after destination. Early release is impossible."
+            : conditional
+              ? "Returns this branch’s full incoming budget to the immutable deployment owner/admin, whose full wallet address is resolved and reviewed before signing. This is not a refund to the payer. Connect directly to True or False of the amount condition."
+              : "Returns 100% of the incoming amount to the wallet that signs deployment. The recipient is resolved during preparation and stays immutable. Connect directly after an amount, time, or multisig condition."}
+        </p>
       )}
 
       {node.type === "condition" && (
         <>
-          <Field label="Condition kind">
-            <select
-              className="input"
-              value={node.config.kind}
-              onChange={(e) => {
-                const k = e.target.value;
-                if (k === "amount_gt" || k === "amount_lt") {
-                  onChange({ ...node, config: { kind: k, amountStroops: "10000000" } } as FlowNode);
-                } else if (k === "oracle_gte") {
-                  onChange({
-                    ...node,
-                    config: {
-                      kind: "oracle_gte",
-                      oracle: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-                      key: "price",
-                      threshold: "100",
-                    },
-                  });
-                } else if (k === "time_after" || k === "time_before") {
-                  onChange({
-                    ...node,
-                    config: {
-                      kind: k,
-                      at: new Date().toISOString(),
-                      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    },
-                  } as FlowNode);
-                } else if (k === "multisig") {
-                  onChange({
-                    ...node,
-                    config: {
-                      kind: "multisig",
-                      signers: ["PENDING:signer1"],
-                      threshold: 1,
-                    },
-                  });
-                }
-              }}
-            >
-              <option value="amount_gt">amount ≥</option>
-              <option value="amount_lt">amount &lt;</option>
-              <option value="time_after">time after</option>
-              <option value="time_before">time before</option>
-            </select>
-          </Field>
-          {(node.config.kind === "amount_gt" || node.config.kind === "amount_lt") && (
-            <Field label="Threshold" error={fieldError("amountStroops")}>
-              <input
-                className="input"
-                value={formatStroops(node.config.amountStroops)}
+          <SharedField label="Condition kind">
+            {(control) => (
+              <select
+                {...control}
+                className={inputClass}
+                value={node.config.kind}
                 onChange={(e) => {
-                  const stroops = tokenAmountToStroops(e.target.value);
-                  const next =
-                    node.config.kind === "amount_gt"
-                      ? { kind: "amount_gt" as const, amountStroops: stroops }
-                      : { kind: "amount_lt" as const, amountStroops: stroops };
-                  onChange({ ...node, config: next } as FlowNode);
+                  const k = e.target.value;
+                  if (k === "amount_gt" || k === "amount_lt") {
+                    onChange({
+                      ...node,
+                      config: { kind: k, amountStroops: "10000000" },
+                    } as FlowNode);
+                  } else if (k === "oracle_gte") {
+                    onChange({
+                      ...node,
+                      config: {
+                        kind: "oracle_gte",
+                        oracle: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+                        key: "price",
+                        threshold: "100",
+                      },
+                    });
+                  } else if (k === "time_after" || k === "time_before") {
+                    onChange({
+                      ...node,
+                      config: {
+                        kind: k,
+                        at: new Date().toISOString(),
+                        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                      },
+                    } as FlowNode);
+                  } else if (k === "multisig") {
+                    onChange({
+                      ...node,
+                      config: {
+                        kind: "multisig",
+                        signers: ["PENDING:signer1"],
+                        threshold: 1,
+                      },
+                    });
+                  }
                 }}
-              />
-              {trigger?.type === "on_receive" && (
-                <div className="mt-0.5 text-[11px] text-zinc-500">
-                  = {stroopsToDisplay(node.config.amountStroops, trigger.config.asset)}
-                </div>
-              )}
-            </Field>
+              >
+                <option value="amount_gt">amount &gt;</option>
+                <option value="amount_lt">amount &lt;</option>
+                <option value="time_after">time after</option>
+                <option value="time_before">time before</option>
+              </select>
+            )}
+          </SharedField>
+          {(node.config.kind === "amount_gt" || node.config.kind === "amount_lt") && (
+            <AmountInput
+              label="Threshold"
+              error={fieldError("amountStroops")}
+              value={node.config.amountStroops}
+              onChange={(stroops) => {
+                const next =
+                  node.config.kind === "amount_gt"
+                    ? { kind: "amount_gt" as const, amountStroops: stroops }
+                    : { kind: "amount_lt" as const, amountStroops: stroops };
+                onChange({ ...node, config: next } as FlowNode);
+              }}
+              commit="draft"
+              echo={false}
+              asset={trigger?.type === "on_receive" ? trigger.config.asset : undefined}
+              hint={
+                <>
+                  {trigger?.type === "on_receive" && (
+                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                      = {stroopsToDisplay(node.config.amountStroops, trigger.config.asset)}
+                    </div>
+                  )}
+                </>
+              }
+            />
           )}
           {node.config.kind === "oracle_gte" && (
             <>
@@ -1625,70 +1172,96 @@ export default function ConfigPanel({
               const tz = cfg.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
               return (
                 <>
-                  <Field label="Date &amp; time" error={fieldError("at")}>
-                    <input
-                      className="input"
-                      type="datetime-local"
-                      value={formatIsoForTimezone(cfg.at, tz)}
-                      onChange={(e) => {
-                        const local = e.target.value;
-                        const at = isoFromLocalAndTimezone(local, tz);
-                        const next =
-                          cfg.kind === "time_after"
-                            ? { kind: "time_after" as const, at, timeZone: tz }
-                            : { kind: "time_before" as const, at, timeZone: tz };
-                        onChange({ ...node, config: next } as FlowNode);
-                      }}
-                    />
-                  </Field>
-                  <Field label="Timezone">
-                    <select
-                      className="input"
-                      value={tz}
-                      onChange={(e) => {
-                        const newTz = e.target.value;
-                        const local = formatIsoForTimezone(cfg.at, tz);
-                        const at = isoFromLocalAndTimezone(local, newTz);
-                        const next =
-                          cfg.kind === "time_after"
-                            ? { kind: "time_after" as const, at, timeZone: newTz }
-                            : { kind: "time_before" as const, at, timeZone: newTz };
-                        onChange({ ...node, config: next } as FlowNode);
-                      }}
-                    >
-                      {TIMEZONES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
+                  <SharedField label="Date &amp; time" error={fieldError("at")}>
+                    {(control) => (
+                      <input
+                        {...control}
+                        className={inputClass}
+                        type="datetime-local"
+                        value={formatIsoForTimezone(cfg.at, tz)}
+                        onChange={(e) => {
+                          const local = e.target.value;
+                          const at = isoFromLocalAndTimezone(local, tz);
+                          const next =
+                            cfg.kind === "time_after"
+                              ? { kind: "time_after" as const, at, timeZone: tz }
+                              : { kind: "time_before" as const, at, timeZone: tz };
+                          onChange({ ...node, config: next } as FlowNode);
+                        }}
+                      />
+                    )}
+                  </SharedField>
+                  <SharedField label="Timezone">
+                    {(control) => (
+                      <select
+                        {...control}
+                        className={inputClass}
+                        value={tz}
+                        onChange={(e) => {
+                          const newTz = e.target.value;
+                          const local = formatIsoForTimezone(cfg.at, tz);
+                          const at = isoFromLocalAndTimezone(local, newTz);
+                          const next =
+                            cfg.kind === "time_after"
+                              ? { kind: "time_after" as const, at, timeZone: newTz }
+                              : { kind: "time_before" as const, at, timeZone: newTz };
+                          onChange({ ...node, config: next } as FlowNode);
+                        }}
+                      >
+                        {TIMEZONES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </SharedField>
+                  <p className="text-on-surface-variant text-[11px] leading-snug">
+                    The funds are held until released.{" "}
+                    {cfg.kind === "time_before"
+                      ? "True is released before this time; False at or after it."
+                      : "True is released at or after this time; False before it."}{" "}
+                    Connect a step to both outputs. The before side can be released early by your
+                    wallet; the automatic release runs at or after this time.
+                  </p>
                 </>
               );
             })()}
           {node.config.kind === "multisig" &&
             (() => {
-              const cfg = node.config as Extract<typeof node.config, { kind: "multisig" }>;
+              const cfg = node.config as Extract<
+                typeof node.config,
+                {
+                  kind: "multisig";
+                }
+              >;
               return (
                 <>
                   <Field label="Signers" error={fieldError("signers")}>
                     {cfg.signers.map((s, i) => (
                       <div key={i} className="mb-1 flex gap-1">
-                        <AddressInput
-                          value={s}
-                          placeholder="G... or PENDING:label"
-                          onChange={(address) => {
-                            const next = [...cfg.signers];
-                            next[i] = address;
-                            onChange({ ...node, config: { ...cfg, signers: next } } as FlowNode);
-                          }}
-                          pending={isPendingAddress(s)}
-                          error={!!fieldError(`signers.${i}`)}
-                          addressBook={addressBook}
-                          onAddressBookChange={refreshAddressBook}
-                          addressBookLoading={addressBookLoading}
-                          addressBookError={addressBookError}
-                        />
+                        <div className="grid min-w-0 flex-1 gap-0.5">
+                          <AddressInput
+                            value={s}
+                            placeholder="G... or PENDING:label"
+                            onChange={(address) => {
+                              const next = [...cfg.signers];
+                              next[i] = address;
+                              onChange({ ...node, config: { ...cfg, signers: next } } as FlowNode);
+                            }}
+                            pending={isPendingAddress(s)}
+                            error={!!fieldError(`signers.${i}`)}
+                            addressBook={addressBook}
+                            onAddressBookChange={refreshAddressBook}
+                            addressBookLoading={addressBookLoading}
+                            addressBookError={addressBookError}
+                          />
+                          {fieldError(`signers.${i}`) && (
+                            <span className="text-error text-[10px] leading-snug">
+                              {fieldError(`signers.${i}`)}
+                            </span>
+                          )}
+                        </div>
                         <button
                           onClick={() => {
                             const next = cfg.signers.filter((_, j) => j !== i);
@@ -1738,7 +1311,7 @@ export default function ConfigPanel({
       )}
 
       <style jsx>{`
-        :global(.input) {
+        :global([data-testid="config-panel"] .input) {
           background-color: #0a0a0f;
           border: 1px solid #27272a;
           padding: 0.4rem 0.6rem;
@@ -1749,882 +1322,5 @@ export default function ConfigPanel({
         }
       `}</style>
     </aside>
-  );
-}
-
-function SplitRecipientsEditor({
-  node,
-  trigger,
-  sourceAmount,
-  devMode,
-  addressBook,
-  refreshAddressBook,
-  addressBookLoading,
-  addressBookError,
-  fieldErrors,
-  onChange,
-}: {
-  node: Extract<FlowNode, { type: "split" }>;
-  trigger: FlowNode | undefined;
-  sourceAmount: string | undefined;
-  devMode: boolean;
-  addressBook: AddressEntry[];
-  refreshAddressBook?: () => void;
-  addressBookLoading?: boolean;
-  addressBookError?: string | null;
-  /** Per-field validation messages for this node, keyed by config path. */
-  fieldErrors?: Map<string, string>;
-  onChange: (n: FlowNode) => void;
-}) {
-  const onAddressBookChange = refreshAddressBook ?? (() => {});
-  const listError = fieldErrors?.get("recipients") ?? null;
-  const recipientError = (i: number, field: string): string | null =>
-    fieldErrors?.get(`recipients.${i}.${field}`) ?? null;
-  // In dev mode an empty recipients list means "fill via API"; the banner in
-  // the parent ConfigPanel already covers it, so skip the editor entirely.
-  if (devMode && node.config.recipients.length === 0) return null;
-
-  const triggerType = trigger?.type ?? null;
-  const isPayroll = triggerType === "payroll";
-  const isStreamer = triggerType === "on_schedule";
-  const fiatPayoutAvailable =
-    triggerType === "payroll" ||
-    (!devMode && triggerType !== null && FIAT_PAYOUT_TRIGGERS.has(triggerType));
-  const mode = isPayroll ? "fixed" : (node.config.recipients[0]?.mode ?? "percentage");
-  const totalFixed = splitTotalFixedStroops(node.config.recipients);
-  const minAmount = trigger?.type === "on_receive" ? trigger.config.minAmountStroops : undefined;
-
-  // For scheduled splits the projection base lives on the split itself: the
-  // amount-per-interval field in percentage mode, or the sum of the fixed
-  // amounts in fixed mode (to-params derives the same base).
-  const projectionBase =
-    sourceAmount ??
-    (isStreamer
-      ? mode === "fixed"
-        ? (totalFixed ?? undefined)
-        : node.config.amountPerIntervalStroops
-      : undefined);
-
-  // Cache the shares from the mode the user is leaving so that toggling
-  // percentage → fixed → percentage restores the previously entered values
-  // instead of silently zeroing them out. Keyed by recipient index.
-  const modeCache = useRef<{
-    bps: Map<number, number>;
-    amountStroops: Map<number, string>;
-  }>({ bps: new Map(), amountStroops: new Map() });
-
-  // Each recipient card can be collapsed to a summary row. Default to all
-  // expanded when there are only a few recipients; collapse all but the first
-  // when the list gets long.
-  const [expandedRecipients, setExpandedRecipients] = useState<Set<number>>(() => {
-    if (node.config.recipients.length <= 3) {
-      return new Set(node.config.recipients.map((_, i) => i));
-    }
-    return new Set([0]);
-  });
-
-  useEffect(() => {
-    setExpandedRecipients(() => {
-      const next = new Set<number>();
-      if (node.config.recipients.length <= 3) {
-        for (let i = 0; i < node.config.recipients.length; i++) next.add(i);
-      }
-      return next;
-    });
-    // Switching to a different split node invalidates the cached shares.
-    modeCache.current = { bps: new Map(), amountStroops: new Map() };
-  }, [node.id]);
-
-  const toggleRecipient = (i: number) => {
-    setExpandedRecipients((prev) => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
-  };
-
-  const deleteRecipient = (i: number) => {
-    const nextRecipients = node.config.recipients.filter((_, j) => j !== i);
-    onChange({
-      ...node,
-      config: { ...node.config, recipients: nextRecipients },
-    } as FlowNode);
-    setExpandedRecipients((prev) => {
-      const next = new Set<number>();
-      for (const idx of prev) {
-        if (idx < i) next.add(idx);
-        else if (idx > i) next.add(idx - 1);
-      }
-      return next;
-    });
-  };
-
-  const setMode = (newMode: "percentage" | "fixed") => {
-    // Snapshot the current mode's values before the union switch discards them.
-    node.config.recipients.forEach((r, i) => {
-      if (r.mode === "percentage") modeCache.current.bps.set(i, r.bps);
-      else modeCache.current.amountStroops.set(i, r.amountStroops);
-    });
-    const next = node.config.recipients.map((r, i) => {
-      // Preserve mode-independent fields (payout/bank details) across the switch.
-      const base = {
-        address: r.address,
-        label: r.label,
-        payoutMode: r.payoutMode,
-        accountName: r.accountName,
-        accountNumber: r.accountNumber,
-        bankCode: r.bankCode,
-      };
-      if (newMode === "percentage") {
-        return { ...base, mode: "percentage" as const, bps: modeCache.current.bps.get(i) ?? 0 };
-      }
-      return {
-        ...base,
-        mode: "fixed" as const,
-        amountStroops: modeCache.current.amountStroops.get(i) ?? "0",
-      };
-    });
-    onChange({
-      ...node,
-      config: { ...node.config, recipients: next },
-    } as FlowNode);
-  };
-
-  const updateRecipient = (i: number, r: SplitRecipient) => {
-    const next = [...node.config.recipients];
-    next[i] = r;
-    onChange({
-      ...node,
-      config: { ...node.config, recipients: next },
-    } as FlowNode);
-  };
-
-  return (
-    <div className="space-y-3">
-      {isPayroll ? (
-        <div className="text-xs text-amber-400">
-          Payroll distributions use fixed salary amounts only.
-        </div>
-      ) : (
-        <Field label="Distribution mode">
-          <select
-            className="input"
-            value={mode}
-            onChange={(e) => setMode(e.target.value as "percentage" | "fixed")}
-          >
-            <option value="percentage">Percentage</option>
-            <option value="fixed">Fixed amount</option>
-          </select>
-        </Field>
-      )}
-
-      {isStreamer && (
-        <div className="text-xs text-zinc-400">
-          {mode === "percentage"
-            ? "The amount per interval is divided among the recipients by their shares."
-            : "Each recipient receives their fixed amount every interval."}
-        </div>
-      )}
-
-      <div className={cn("text-xs", listError ? "text-error" : "text-zinc-400")}>
-        {mode === "percentage"
-          ? "Recipients (shares must sum to 100%)"
-          : isStreamer
-            ? "Recipients (each receives their amount every interval)"
-            : "Recipients (fixed amounts accumulate until the total is reached)"}
-      </div>
-
-      {listError && (
-        <p role="alert" className="text-error -mt-2 text-[11px] leading-snug">
-          {listError}
-        </p>
-      )}
-
-      {mode === "percentage" && <AllocationBar recipients={node.config.recipients} />}
-
-      {node.config.recipients.map((r, i) => {
-        const isPending = isPendingAddress(r.address);
-        const isPercentage = r.mode === "percentage";
-        // Fiat recipients (any trigger) sink through an auto-generated cash-out
-        // contract, so the wallet address and label are irrelevant — the bank
-        // details below are the destination.
-        const isFiatRecipient = r.payoutMode === "fiat";
-        const isExpanded = expandedRecipients.has(i);
-        const cardHasError = fieldErrors
-          ? [...fieldErrors.keys()].some((k) => k.startsWith(`recipients.${i}.`))
-          : false;
-        const projected =
-          isPercentage && projectionBase
-            ? stroopsToDisplay(
-                ((BigInt(projectionBase) * BigInt(r.bps)) / 10000n).toString(),
-                node.config.asset,
-              )
-            : null;
-
-        const summaryLabel = r.label
-          ? r.label
-          : isFiatRecipient
-            ? r.accountName?.trim() || "Fiat off-ramp"
-            : shortAddr(r.address);
-
-        const summaryAmount = isPercentage
-          ? `${bpsToPct(r.bps)}%`
-          : r.amountStroops && r.amountStroops !== "0"
-            ? stroopsToDisplay(r.amountStroops, node.config.asset)
-            : "0";
-
-        return (
-          <div
-            key={i}
-            className={cn(
-              "overflow-hidden rounded border bg-zinc-900/50",
-              cardHasError ? "border-error/60" : "border-zinc-800",
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => toggleRecipient(i)}
-              className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-zinc-800/50"
-            >
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="material-symbols-outlined text-[14px] text-zinc-500">
-                  {r.payoutMode === "fiat" ? "account_balance" : "account_circle"}
-                </span>
-                <span className="truncate text-xs text-zinc-300">{summaryLabel}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className="text-xs text-zinc-400">{summaryAmount}</span>
-                <span className="material-symbols-outlined text-[16px] text-zinc-500">
-                  {isExpanded ? "expand_less" : "expand_more"}
-                </span>
-              </div>
-            </button>
-
-            {isExpanded && (
-              <div className="space-y-2 border-t border-zinc-800 p-2 pt-1">
-                {isFiatRecipient ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-zinc-400">Fiat off-ramp</span>
-                      <button
-                        onClick={() => deleteRecipient(i)}
-                        className="flex h-7 w-7 items-center justify-center rounded border border-zinc-800 text-xs text-zinc-400 hover:text-red-300"
-                      >
-                        ×
-                      </button>
-                    </div>
-                    {isPercentage ? (
-                      <Field label="Share" error={recipientError(i, "bps")}>
-                        <div className="relative">
-                          <input
-                            className="input pr-5 text-right"
-                            value={
-                              r.bps === 0
-                                ? ""
-                                : (() => {
-                                    const pct = bpsToPct(r.bps);
-                                    return pct === Math.floor(pct) ? `${pct}` : `${pct.toFixed(1)}`;
-                                  })()
-                            }
-                            placeholder="0"
-                            onChange={(e) => {
-                              const v = Number(e.target.value);
-                              updateRecipient(i, {
-                                ...r,
-                                bps: isNaN(v) ? 0 : Math.min(10000, Math.max(0, pctToBps(v))),
-                              } as SplitRecipient);
-                            }}
-                          />
-                          <span className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-[11px] text-zinc-500">
-                            %
-                          </span>
-                        </div>
-                      </Field>
-                    ) : (
-                      <Field label="Amount" error={recipientError(i, "amountStroops")}>
-                        <input
-                          className="input text-right"
-                          value={
-                            (r as Extract<SplitRecipient, { mode: "fixed" }>).amountStroops
-                              ? formatStroops(
-                                  (r as Extract<SplitRecipient, { mode: "fixed" }>).amountStroops,
-                                )
-                              : ""
-                          }
-                          placeholder="0"
-                          onChange={(e) => {
-                            const stroops = tokenAmountToStroops(e.target.value);
-                            updateRecipient(i, {
-                              ...r,
-                              amountStroops: stroops || "0",
-                            } as SplitRecipient);
-                          }}
-                        />
-                      </Field>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    {/* Row 1: wallet address + delete */}
-                    <div className="grid grid-cols-[1fr_28px] items-start gap-1">
-                      <div className="grid gap-0.5">
-                        <AddressInput
-                          value={r.address}
-                          placeholder="G... or PENDING:label"
-                          onChange={(address) =>
-                            updateRecipient(i, {
-                              ...r,
-                              address,
-                            } as SplitRecipient)
-                          }
-                          onSelectEntry={(entry) =>
-                            updateRecipient(i, {
-                              ...r,
-                              address: entry.address,
-                              label: entry.label || r.label,
-                            } as SplitRecipient)
-                          }
-                          pending={isPendingAddress(r.address)}
-                          error={!!recipientError(i, "address")}
-                          addressBook={addressBook}
-                          onAddressBookChange={onAddressBookChange}
-                          addressBookLoading={addressBookLoading}
-                          addressBookError={addressBookError}
-                        />
-                        {recipientError(i, "address") && (
-                          <span className="text-error text-[10px] leading-snug">
-                            {recipientError(i, "address")}
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => deleteRecipient(i)}
-                        className="flex h-7 w-7 items-center justify-center rounded border border-zinc-800 text-xs text-zinc-400 hover:text-red-300"
-                      >
-                        ×
-                      </button>
-                    </div>
-
-                    {/* Row 2: share / amount */}
-                    <div className="mt-1 grid gap-0.5">
-                      <span className="text-[10px] text-zinc-500">
-                        {isPercentage ? "Share" : `Amount (${assetLabel(node.config.asset)})`}
-                      </span>
-                      {isPercentage ? (
-                        <div className="relative">
-                          <input
-                            className={cn(
-                              "input pr-5 text-right",
-                              recipientError(i, "bps") && "!border-error/70",
-                            )}
-                            value={
-                              r.bps === 0
-                                ? ""
-                                : (() => {
-                                    const pct = bpsToPct(r.bps);
-                                    return pct === Math.floor(pct) ? `${pct}` : `${pct.toFixed(1)}`;
-                                  })()
-                            }
-                            placeholder="0"
-                            onChange={(e) => {
-                              const v = Number(e.target.value);
-                              updateRecipient(i, {
-                                ...r,
-                                bps: isNaN(v) ? 0 : Math.min(10000, Math.max(0, pctToBps(v))),
-                              } as SplitRecipient);
-                            }}
-                          />
-                          <span className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-[11px] text-zinc-500">
-                            %
-                          </span>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="relative">
-                            <input
-                              className={cn(
-                                "input pr-5 text-right",
-                                recipientError(i, "amountStroops") && "!border-error/70",
-                              )}
-                              value={r.amountStroops ? formatStroops(r.amountStroops) : ""}
-                              placeholder="0"
-                              onChange={(e) => {
-                                const stroops = tokenAmountToStroops(e.target.value);
-                                updateRecipient(i, {
-                                  ...r,
-                                  amountStroops: stroops || "0",
-                                } as SplitRecipient);
-                              }}
-                            />
-                          </div>
-                          {recipientError(i, "amountStroops") && (
-                            <span className="text-error text-[10px] leading-snug">
-                              {recipientError(i, "amountStroops")}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-[1fr_auto] gap-1">
-                      <input
-                        className="input text-xs"
-                        value={r.label ?? ""}
-                        placeholder="Label (e.g. Alice)"
-                        onChange={(e) =>
-                          updateRecipient(i, {
-                            ...r,
-                            label: e.target.value || undefined,
-                          } as SplitRecipient)
-                        }
-                      />
-                      <div className="flex items-center gap-1 text-[10px]">
-                        {isPending && (
-                          <span className="rounded bg-amber-950 px-1.5 py-0.5 text-amber-400">
-                            needs address
-                          </span>
-                        )}
-                        {projected && (
-                          <span className="rounded bg-emerald-950 px-1.5 py-0.5 text-[10px] text-emerald-400">
-                            {projected}
-                          </span>
-                        )}
-                        {!isPercentage && r.amountStroops && r.amountStroops !== "0" && (
-                          <span className="rounded bg-emerald-950 px-1.5 py-0.5 text-[10px] text-emerald-400">
-                            {stroopsToDisplay(r.amountStroops, node.config.asset)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {fiatPayoutAvailable && (
-                  <div className="space-y-2 pt-1">
-                    <Field label="Payout mode">
-                      <select
-                        className="input text-xs"
-                        value={r.payoutMode ?? "crypto"}
-                        onChange={(e) => {
-                          const mode = e.target.value as "crypto" | "fiat";
-                          const isFiatNext = mode === "fiat";
-                          const base = {
-                            ...r,
-                            payoutMode: mode,
-                            // Fiat recipients get an auto-generated cash-out
-                            // contract at deploy time, so the wallet address
-                            // and label are hidden and replaced with a
-                            // sentinel. Switching back to crypto restores a
-                            // resolvable pending placeholder.
-                            address: isFiatNext
-                              ? "PENDING:fiat"
-                              : r.address === "PENDING:fiat"
-                                ? "PENDING:unnamed"
-                                : r.address,
-                            label: isFiatNext ? undefined : r.label,
-                          };
-                          updateRecipient(
-                            i,
-                            mode === "fiat" && !devMode
-                              ? {
-                                  ...base,
-                                  accountName: r.accountName ?? "",
-                                  accountNumber: r.accountNumber ?? "",
-                                  bankCode: r.bankCode ?? "",
-                                }
-                              : base,
-                          );
-                        }}
-                      >
-                        <option value="crypto">Crypto (wallet)</option>
-                        <option value="fiat">Fiat (bank transfer)</option>
-                      </select>
-                    </Field>
-
-                    {r.payoutMode === "fiat" && !devMode && (
-                      <>
-                        <Field label="Account name" error={recipientError(i, "accountName")}>
-                          <input
-                            className="input text-xs"
-                            value={r.accountName ?? ""}
-                            placeholder="Juan Dela Cruz"
-                            onChange={(e) =>
-                              updateRecipient(i, {
-                                ...r,
-                                accountName: e.target.value,
-                              } as SplitRecipient)
-                            }
-                          />
-                        </Field>
-                        <Field label="Account number" error={recipientError(i, "accountNumber")}>
-                          <input
-                            className="input text-xs"
-                            value={r.accountNumber ?? ""}
-                            placeholder="1234567890"
-                            onChange={(e) =>
-                              updateRecipient(i, {
-                                ...r,
-                                accountNumber: e.target.value,
-                              } as SplitRecipient)
-                            }
-                          />
-                        </Field>
-                        <Field label="Bank" error={recipientError(i, "bankCode")}>
-                          <select
-                            className="input text-xs"
-                            value={r.bankCode ?? ""}
-                            onChange={(e) =>
-                              updateRecipient(i, {
-                                ...r,
-                                bankCode: e.target.value,
-                              } as SplitRecipient)
-                            }
-                          >
-                            <option value="">— select bank —</option>
-                            <option value="BASECPH">BASECPH — BDO</option>
-                            <option value="BACTBPH">BACTBPH — BPI</option>
-                          </select>
-                        </Field>
-                      </>
-                    )}
-
-                    {r.payoutMode === "fiat" && devMode && (
-                      <div className="rounded border border-amber-800/40 bg-amber-950/20 px-2 py-1 text-[10px] text-amber-300">
-                        Bank details configured via API after deploy.
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      {mode === "percentage" && remainingPct(node.config.recipients) > 0 && (
-        <div className="text-xs text-amber-400">
-          Remaining: {remainingPct(node.config.recipients).toFixed(1)}% unallocated
-        </div>
-      )}
-
-      {mode === "percentage" &&
-        node.config.recipients.reduce((s, r2) => s + (r2.mode === "percentage" ? r2.bps : 0), 0) >
-          TOTAL_BPS && (
-          <div className="text-xs text-red-400">
-            Total exceeds 100% by{" "}
-            {(
-              (node.config.recipients.reduce(
-                (s, r2) => s + (r2.mode === "percentage" ? r2.bps : 0),
-                0,
-              ) -
-                TOTAL_BPS) /
-              100
-            ).toFixed(1)}
-            %
-          </div>
-        )}
-
-      {mode === "fixed" && totalFixed && (
-        <div className="text-xs text-zinc-400">
-          Total fixed amount:{" "}
-          <span className="font-mono text-zinc-300">
-            {stroopsToDisplay(totalFixed, node.config.asset)}
-          </span>
-        </div>
-      )}
-
-      {mode === "fixed" && minAmount && totalFixed && BigInt(totalFixed) > BigInt(minAmount) && (
-        <div className="text-xs text-amber-400">
-          Total fixed amount is greater than the trigger minimum. Deposits will accumulate until the
-          total is reached.
-        </div>
-      )}
-
-      <button
-        className="rounded border border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-900"
-        onClick={() => {
-          const nextRecipients = [
-            ...node.config.recipients,
-            isPayroll || mode === "fixed"
-              ? {
-                  address: "PENDING:unnamed",
-                  mode: "fixed" as const,
-                  amountStroops: "0",
-                }
-              : {
-                  address: "PENDING:unnamed",
-                  mode: "percentage" as const,
-                  bps: 100,
-                },
-          ];
-          onChange({
-            ...node,
-            config: { ...node.config, recipients: nextRecipients },
-          } as FlowNode);
-          setExpandedRecipients((prev) => {
-            const next = new Set(prev);
-            next.add(nextRecipients.length - 1);
-            return next;
-          });
-        }}
-      >
-        + Add recipient
-      </button>
-    </div>
-  );
-}
-
-/**
- * A field with an explicit "Fill via API" affordance, shown only in dev mode.
- * When the toggle is on, the input is replaced by a banner and the underlying
- * value is the blank sentinel; the developer fills it through the API after
- * deploy. Outside dev mode it renders as a plain `Field`.
- */
-function ApiFillField({
-  label,
-  devMode,
-  active,
-  onActivate,
-  onDeactivate,
-  hint = "Set via the API after deploy",
-  error,
-  children,
-}: {
-  label: string;
-  devMode: boolean;
-  active: boolean;
-  onActivate: () => void;
-  onDeactivate: () => void;
-  hint?: string;
-  error?: string | null;
-  children: React.ReactNode;
-}) {
-  if (!devMode) {
-    return (
-      <Field label={label} error={error}>
-        {children}
-      </Field>
-    );
-  }
-  return (
-    <div className="grid gap-1">
-      <div className="flex items-center justify-between">
-        <span className={cn("text-xs", error && !active ? "text-error" : "text-zinc-400")}>
-          {label}
-        </span>
-        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-amber-400">
-          <input
-            type="checkbox"
-            checked={active}
-            onChange={(e) => (e.target.checked ? onActivate() : onDeactivate())}
-          />
-          Fill via API
-        </label>
-      </div>
-      {active ? (
-        <div className="flex items-center gap-1.5 rounded border border-amber-800/40 bg-amber-950/20 px-3 py-2 font-mono text-[12px] text-amber-300">
-          <span className="material-symbols-outlined text-[14px]">tune</span>
-          {hint}
-        </div>
-      ) : (
-        children
-      )}
-      {error && !active && <span className="text-error text-[11px] leading-snug">{error}</span>}
-    </div>
-  );
-}
-
-/** Inline amber hint shown under an already-emptyable field in dev mode. */
-function ApiFillHint({ show, children }: { show: boolean; children: React.ReactNode }) {
-  if (!show) return null;
-  return <div className="mt-0.5 text-[11px] text-amber-400/80">{children}</div>;
-}
-
-function EmailVariablesHint({ graph, nodeId }: { graph: FlowGraph; nodeId: string }) {
-  const parentEdge = graph.edges.find((e) => e.target === nodeId);
-  const parent = parentEdge ? graph.nodes.find((n) => n.id === parentEdge.source) : undefined;
-
-  const variables = ["kind", "ledger", "txHash", "eventId", "walletAddress"];
-  if (parent?.type === "condition") {
-    if (parent.config.kind === "amount_gt" || parent.config.kind === "amount_lt") {
-      variables.push("amount", "threshold", "condition");
-    } else if (parent.config.kind === "oracle_gte") {
-      variables.push("price", "amount", "threshold", "condition");
-    } else if (parent.config.kind === "multisig") {
-      variables.push("signer", "condition");
-    } else {
-      variables.push("condition");
-    }
-  } else {
-    variables.push("amount", "asset", "from", "recipient");
-    if (parent?.type === "split" && parent.config.recipients[0]?.mode === "fixed") {
-      variables.push("balance", "needed", "remaining", "shortfall");
-    }
-  }
-
-  return (
-    <div className="rounded border border-zinc-800 bg-zinc-900/50 p-2 text-xs text-zinc-400">
-      <div className="mb-1 font-medium text-zinc-300">Available variables</div>
-      <div className="flex flex-wrap gap-1">
-        {variables.map((v) => (
-          <code key={v} className="rounded bg-zinc-800 px-1 py-0.5 text-[10px]">
-            {"{{"}
-            {v}
-            {"}}"}
-          </code>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function EmailRecipientsField({
-  node,
-  graph,
-  onChange,
-  error,
-}: {
-  node: Extract<FlowNode, { type: "email_notify" }>;
-  graph: FlowGraph;
-  onChange: (n: FlowNode) => void;
-  error?: string | null;
-}) {
-  const parentEdge = graph.edges.find((e) => e.target === node.id);
-  const parent = parentEdge ? graph.nodes.find((n) => n.id === parentEdge.source) : undefined;
-  const isSplit = parent?.type === "split";
-  // A pay parent's recipient is "" while its address field is cleared, and a row
-  // written then would fail `EmailRecipient.address` on every later save, long
-  // after the pay node itself was fixed.
-  const placeholderAddress = (parent?.type === "pay" && parent.config.recipient) || "_";
-
-  let rows: { address: string; email: string }[];
-  if (isSplit) {
-    rows = parent.config.recipients.map((r) => ({
-      address: r.address,
-      email: node.config.recipients.find((e) => e.address === r.address)?.email ?? "",
-    }));
-  } else {
-    rows = node.config.recipients.length
-      ? node.config.recipients.map((r) => ({
-          address: r.address || placeholderAddress,
-          email: r.email,
-        }))
-      : [{ address: placeholderAddress, email: "" }];
-  }
-
-  const updateEmail = (idx: number, email: string) => {
-    const next = rows.map((r, i) => (i === idx ? { ...r, email: email.trim() } : r));
-    onChange({ ...node, config: { ...node.config, recipients: next } } as FlowNode);
-  };
-
-  const addRow = () => {
-    onChange({
-      ...node,
-      config: { ...node.config, recipients: [...rows, { address: placeholderAddress, email: "" }] },
-    } as FlowNode);
-  };
-
-  const removeRow = (idx: number) => {
-    onChange({
-      ...node,
-      config: { ...node.config, recipients: rows.filter((_, i) => i !== idx) },
-    } as FlowNode);
-  };
-
-  return (
-    <Field label="Recipients" error={error}>
-      <div className="space-y-2">
-        {rows.map((r, idx) => (
-          <div key={idx} className="flex items-center gap-2">
-            {isSplit && (
-              <input
-                className="input flex-1 font-mono text-xs"
-                value={r.address}
-                placeholder="G..."
-                readOnly
-              />
-            )}
-            <input
-              type="email"
-              className="input flex-1 text-xs"
-              value={r.email}
-              placeholder="alice@example.com"
-              onChange={(e) => updateEmail(idx, e.target.value)}
-            />
-            {!isSplit && rows.length > 1 && (
-              <button
-                type="button"
-                className="px-1 text-zinc-500 hover:text-red-400"
-                onClick={() => removeRow(idx)}
-              >
-                ×
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      {!isSplit && (
-        <button
-          type="button"
-          className="mt-2 rounded border border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-900"
-          onClick={addRow}
-        >
-          + Add recipient
-        </button>
-      )}
-      {isSplit && (
-        <div className="mt-1 text-xs text-zinc-500">
-          One email is required for each split recipient.
-        </div>
-      )}
-    </Field>
-  );
-}
-
-function remainingPct(recipients: SplitRecipient[]): number {
-  const used = recipients.reduce((s, r) => (r.mode === "percentage" ? s + r.bps : s), 0);
-  return Math.max(0, (TOTAL_BPS - used) / 100);
-}
-
-function AllocationBar({ recipients }: { recipients: SplitRecipient[] }) {
-  const percentageRecipients = recipients.filter(
-    (r): r is Extract<SplitRecipient, { mode: "percentage" }> => r.mode === "percentage",
-  );
-  const total = percentageRecipients.reduce((s, r) => s + r.bps, 0);
-  const colors = [
-    "#a78bfa",
-    "#34d399",
-    "#60a5fa",
-    "#fbbf24",
-    "#f472b6",
-    "#fb923c",
-    "#22d3ee",
-    "#e879f9",
-  ];
-
-  return (
-    <div className="flex h-2 overflow-hidden rounded-full bg-zinc-800">
-      {percentageRecipients.map((r, i) => {
-        const w = total > 0 ? (r.bps / total) * 100 : 0;
-        if (w <= 0) return null;
-        return (
-          <div
-            key={i}
-            className="allocation-bar-segment h-full transition-all duration-200"
-            style={{
-              width: `${w}%`,
-              backgroundColor: colors[i % colors.length]!,
-            }}
-            title={`${r.label ?? `Recipient ${i + 1}`}: ${bpsToPct(r.bps)}%`}
-          />
-        );
-      })}
-      {total < TOTAL_BPS && (
-        <div
-          className="allocation-bar-segment h-full bg-zinc-700 transition-all duration-200"
-          style={{ width: `${((TOTAL_BPS - total) / TOTAL_BPS) * 100}%` }}
-        />
-      )}
-    </div>
   );
 }

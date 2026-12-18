@@ -1,0 +1,175 @@
+import { StrKey } from "@stellar/stellar-sdk";
+import type { ValidationIssue } from "./issue";
+import { looksLikeSecretSeed, SECRET_SEED_MESSAGE } from "./secret-seed";
+import { isPendingAddress, type FlowGraph, type FlowNode } from "./schema";
+
+// Pure and client-safe, like swap-rules.ts. The shape schema lets any string
+// but a possible secret seed (secret-seed.ts) sit in an address field, because the builder autosaves the whole graph on
+// every keystroke and a half-typed or cleared address used to 422 every save,
+// losing unrelated edits with it (#588). This is where an address is actually
+// checked: validateFlow runs it, so /api/deployments/prepare refuses the flow
+// before anything is built or signed.
+//
+// Nothing here repairs a value. An address is where money goes, so a string
+// that is not already a complete strkey is reported as typed, never trimmed,
+// upper-cased or otherwise turned into a different, valid address.
+
+/** Which strkeys a field takes. Unchanged from what the schema used to enforce. */
+export type AddressAccepts = "account" | "account_or_contract";
+
+export function isAcceptedFlowAddress(value: string, accepts: AddressAccepts): boolean {
+  if (isPendingAddress(value)) return true;
+  if (StrKey.isValidEd25519PublicKey(value)) return true;
+  return accepts === "account_or_contract" && StrKey.isValidContract(value);
+}
+
+type AddressField = {
+  /** Under `nodes.<id>.config`, as the panel's `fieldError` keys it. */
+  field: string;
+  value: string;
+  accepts: AddressAccepts;
+  /** How the message names the field, e.g. "the Pay step's recipient". */
+  what: string;
+  /** Payment recipients require wallet addresses; contract destinations are refused. */
+  cryptoRecipient?: boolean;
+};
+
+/** Every address a node's config holds, with what each accepts. */
+export function addressFields(node: FlowNode): AddressField[] {
+  switch (node.type) {
+    case "pay":
+      return [
+        {
+          field: "recipient",
+          value: node.config.recipient,
+          accepts: "account",
+          what: "the Pay step's recipient",
+        },
+      ];
+    case "split":
+      return node.config.recipients.map((r, i) => ({
+        field: `recipients.${i}.address`,
+        value: r.address,
+        accepts: "account_or_contract" as const,
+        what: `split recipient ${r.label?.trim() ? `"${r.label.trim()}"` : `#${i + 1}`}`,
+        cryptoRecipient: true,
+      }));
+    case "webhook":
+      return [
+        {
+          field: "relayer",
+          value: node.config.relayer,
+          accepts: "account",
+          what: "the Webhook trigger's relayer",
+        },
+      ];
+    case "subscription":
+      return [
+        {
+          field: "subscriber",
+          value: node.config.subscriber,
+          accepts: "account",
+          what: "the Subscription trigger's subscriber",
+        },
+      ];
+    case "yield":
+      return [
+        {
+          field: "vault",
+          value: node.config.vault,
+          accepts: "account",
+          what: "the Yield step's vault",
+        },
+      ];
+    case "condition":
+      if (node.config.kind === "oracle_gte") {
+        return [
+          {
+            field: "oracle",
+            value: node.config.oracle,
+            accepts: "account",
+            what: "the condition's oracle",
+          },
+        ];
+      }
+      if (node.config.kind === "multisig") {
+        return node.config.signers.map((s, i) => ({
+          field: `signers.${i}`,
+          value: s,
+          accepts: "account" as const,
+          what: `signer #${i + 1}`,
+        }));
+      }
+      return [];
+    case "on_receive":
+    case "on_schedule":
+    case "web2_webhook":
+    case "oracle":
+    case "swap":
+    case "hold":
+    case "return_to_owner":
+    case "email_notify":
+      return [];
+    default: {
+      const never: never = node;
+      return never;
+    }
+  }
+}
+
+function expected(accepts: AddressAccepts): string {
+  return accepts === "account"
+    ? "a complete wallet address (G…, 56 characters)"
+    : "a complete wallet (G…) or contract (C…) address, 56 characters";
+}
+
+export function addressFriendlyMessage(
+  value: string,
+  accepts: AddressAccepts,
+  what: string,
+): string {
+  if (looksLikeSecretSeed(value)) return SECRET_SEED_MESSAGE;
+  const field = `${what[0]!.toUpperCase()}${what.slice(1)}`;
+  if (accepts === "account" && StrKey.isValidContract(value)) {
+    return `${field} needs a wallet address (G…). This is a contract address (C…).`;
+  }
+  if (value !== value.trim() && isAcceptedFlowAddress(value.trim(), accepts)) {
+    return `Remove the spaces around the address for ${what}.`;
+  }
+  // Explain the correction without changing the destination on the user's behalf.
+  if (value !== value.toUpperCase() && isAcceptedFlowAddress(value.toUpperCase(), accepts)) {
+    return `The address for ${what} is in lower case. Paste the uppercase address from your wallet.`;
+  }
+  return `Enter ${expected(accepts)} for ${what}.`;
+}
+
+/** One issue per address field that is neither a complete strkey it accepts nor a PENDING: placeholder. */
+export function addressIssues(graph: FlowGraph): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  for (const node of graph.nodes) {
+    for (const f of addressFields(node)) {
+      if (isAcceptedFlowAddress(f.value, f.accepts)) {
+        // Moved here from a schema refine, so pasting one no longer 422s an
+        // autosave (#588); the message is the one the refine carried.
+        if (f.cryptoRecipient && StrKey.isValidContract(f.value)) {
+          issues.push({
+            path: `nodes.${node.id}.config.${f.field}`,
+            message: "Recipients require a wallet address (G...).",
+            friendlyMessage: `Enter a wallet address (G…) for ${f.what}.`,
+            nodeId: node.id,
+            field: f.field,
+          });
+        }
+        continue;
+      }
+      issues.push({
+        path: `nodes.${node.id}.config.${f.field}`,
+        message: f.value === "" ? "Missing Stellar address" : "Invalid Stellar address",
+        friendlyMessage: addressFriendlyMessage(f.value, f.accepts, f.what),
+        nodeId: node.id,
+        field: f.field,
+      });
+    }
+  }
+  return issues;
+}

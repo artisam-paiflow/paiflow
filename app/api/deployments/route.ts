@@ -7,7 +7,7 @@ import { withErrorHandler } from "@/lib/errors";
 const QuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  flowId: z.string().uuid().optional(),
+  flowId: z.string().guid({ error: "Invalid uuid" }).optional(),
   status: z.string().optional(),
 });
 
@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
     const items = await db.deployment.findMany({
       where: {
         ownerId: user.id,
+        serviceState: { not: "RETIRED" },
         ...(q.flowId ? { flowId: q.flowId } : {}),
         ...(q.status ? { status: q.status as never } : {}),
       },
@@ -28,6 +29,7 @@ export async function GET(req: NextRequest) {
         id: true,
         contractAddress: true,
         status: true,
+        serviceState: true,
         network: true,
         createdAt: true,
         confirmedAt: true,

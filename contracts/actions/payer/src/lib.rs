@@ -1,8 +1,19 @@
 #![no_std]
 #![allow(clippy::too_many_arguments)]
+#[path = "../../../conditional-v2.rs"]
+pub mod conditional_v2;
+#[path = "../../../execution-v1.rs"]
+pub mod execution_v1;
+#[path = "../../../payment-math.rs"]
+mod payment_math;
+use execution_v1::{
+    Capabilities, ExecutionContext, ExecutionError, FieldMode, MutationContext, MutationStatus,
+    NodeInput, NodeMutation, PayConfig, PayState, PayoutRule, PolicyKey, Target,
+};
+
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, token,
-    vec, Address, Env, IntoVal, String, Vec,
+    vec, Address, Env, IntoVal, String, TryFromVal, Val, Vec,
 };
 
 #[contracttype]
@@ -22,7 +33,6 @@ pub enum Key {
     NextSteps,
     ParentNode,
     Version,
-    IsCashOut,
 }
 
 #[contracterror]
@@ -32,9 +42,11 @@ pub enum Error {
     AlreadyInitialized = 1,
     Unauthorized = 2,
     InvalidAmount = 3,
+    ArithmeticOverflow = 4,
+    InvalidPercentage = 5,
 }
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 5;
 const TTL_THRESHOLD: u32 = 50_000;
 const TTL_EXTEND_TO: u32 = 500_000;
 
@@ -48,22 +60,71 @@ impl Payer {
         env: Env,
         admin: Address,
         asset: Address,
-        recipient: Address,
+        recipient: Val,
         amount: i128,
         percentage_bps: u32,
         next_steps: Vec<WorkflowTarget>,
         parent: Address,
-        is_cash_out: bool,
     ) {
-        if env.storage().instance().has(&Key::Admin) {
+        if env.storage().instance().has(&Key::Admin) || conditional_v2::has_v2(&env) {
             panic_with_error!(&env, Error::AlreadyInitialized);
         }
-        if amount <= 0 && percentage_bps == 0 {
+        if let Some(init) = conditional_v2::tagged_init(&env, &recipient) {
+            let state = conditional_v2::install(&env, &init, &admin, &asset, 1);
+            let (expected_amount, expected_bps) = conditional_v2::amount_and_bps(&env, &state);
+            execution_v1::require(
+                &env,
+                amount == expected_amount
+                    && percentage_bps == expected_bps
+                    && state.parent == Some(parent)
+                    && next_steps.len() == state.next_steps.len()
+                    && next_steps
+                        .iter()
+                        .zip(state.next_steps.iter())
+                        .all(|(target, address)| {
+                            target.address == address && target.data.is_empty()
+                        }),
+                ExecutionError::InvalidPolicy,
+            );
+            return;
+        }
+
+        let recipient = if let Ok(legacy) = Address::try_from_val(&env, &recipient) {
+            Some(legacy)
+        } else {
+            let config = PayConfig::try_from_val(&env, &recipient)
+                .unwrap_or_else(|_| execution_v1::fail(&env, ExecutionError::InvalidPolicy));
+            execution_v1::validate_pay(&env, &config);
+            execution_v1::require_contract(&env, &asset);
+            execution_v1::require(&env, next_steps.len() <= 1, ExecutionError::InvalidPolicy);
+            execution_v1::require_contract(&env, &parent);
+            for step in next_steps.iter() {
+                execution_v1::require_contract(&env, &step.address);
+                execution_v1::require(&env, step.data.is_empty(), ExecutionError::InvalidPolicy);
+            }
+            execution_v1::require(
+                &env,
+                match config.payout_rule {
+                    PayoutRule::Full => amount == 0 && percentage_bps == 10_000,
+                    PayoutRule::Percentage(bps) => amount == 0 && bps == percentage_bps,
+                    PayoutRule::Fixed(value) => amount == value && percentage_bps == 0,
+                },
+                ExecutionError::InvalidPolicy,
+            );
+            env.storage().instance().set(&PolicyKey::Pay, &config);
+            config.recipient
+        };
+        if amount < 0 || (amount == 0 && percentage_bps == 0) {
             panic_with_error!(&env, Error::InvalidAmount);
+        }
+        if percentage_bps > 10_000 {
+            panic_with_error!(&env, Error::InvalidPercentage);
         }
         env.storage().instance().set(&Key::Admin, &admin);
         env.storage().instance().set(&Key::Asset, &asset);
-        env.storage().instance().set(&Key::Recipient, &recipient);
+        if let Some(recipient) = recipient {
+            env.storage().instance().set(&Key::Recipient, &recipient);
+        }
         env.storage().instance().set(&Key::Amount, &amount);
         env.storage()
             .instance()
@@ -71,62 +132,18 @@ impl Payer {
         env.storage().instance().set(&Key::NextSteps, &next_steps);
         env.storage().instance().set(&Key::ParentNode, &parent);
         env.storage().instance().set(&Key::Version, &VERSION);
-        env.storage().instance().set(&Key::IsCashOut, &is_cash_out);
     }
 
     pub fn execute_step(env: Env, asset: Address, amount: i128) {
-        bump_ttl(&env);
-        let parent: Address = env.storage().instance().get(&Key::ParentNode).unwrap();
-        parent.require_auth();
-
-        let stored_asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
-        if asset != stored_asset {
-            panic_with_error!(&env, Error::Unauthorized);
-        }
-        if amount <= 0 {
-            panic_with_error!(&env, Error::InvalidAmount);
-        }
-
-        let percentage_bps: u32 = env
-            .storage()
-            .instance()
-            .get(&Key::PercentageBps)
-            .unwrap_or(0);
-        let recipient: Address = env.storage().instance().get(&Key::Recipient).unwrap();
-        let payment = if percentage_bps > 0 {
-            (amount * i128::from(percentage_bps)) / 10_000
-        } else {
-            let configured_amount: i128 = env.storage().instance().get(&Key::Amount).unwrap();
-            if amount > configured_amount {
-                configured_amount
-            } else {
-                amount
-            }
-        };
-
-        token::Client::new(&env, &asset).transfer(
-            &env.current_contract_address(),
-            &recipient,
-            &payment,
-        );
-
-        let is_cash_out: bool = env
-            .storage()
-            .instance()
-            .get(&Key::IsCashOut)
-            .unwrap_or(false);
-        if is_cash_out {
-            invoke_receive_and_forward(&env, &recipient, &asset, &payment);
-        }
-
-        forward_remaining(&env, &asset);
-
-        #[allow(deprecated)]
-        env.events()
-            .publish((symbol_short!("pay"), recipient), (asset, payment));
+        conditional_v2::require_not_v2(&env);
+        execution_v1::require_legacy(&env);
+        require_parent(&env, None);
+        execute_payment(&env, &asset, amount);
     }
 
     pub fn cancel(env: Env) {
+        conditional_v2::require_not_v2(&env);
+        execution_v1::require_legacy(&env);
         let admin: Address = env.storage().instance().get(&Key::Admin).unwrap();
         admin.require_auth();
         let asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
@@ -140,15 +157,18 @@ impl Payer {
     }
 
     pub fn balance(env: Env) -> i128 {
+        conditional_v2::require_not_v2(&env);
         let asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
         token::Client::new(&env, &asset).balance(&env.current_contract_address())
     }
 
     pub fn configured_amount(env: Env) -> i128 {
+        conditional_v2::require_not_v2(&env);
         env.storage().instance().get(&Key::Amount).unwrap()
     }
 
     pub fn percentage_bps(env: Env) -> u32 {
+        conditional_v2::require_not_v2(&env);
         env.storage()
             .instance()
             .get(&Key::PercentageBps)
@@ -156,17 +176,13 @@ impl Payer {
     }
 
     pub fn recipient(env: Env) -> Address {
+        conditional_v2::require_not_v2(&env);
         env.storage().instance().get(&Key::Recipient).unwrap()
     }
 
-    pub fn is_cash_out(env: Env) -> bool {
-        env.storage()
-            .instance()
-            .get(&Key::IsCashOut)
-            .unwrap_or(false)
-    }
-
     pub fn set_next_steps(env: Env, next_steps: Vec<WorkflowTarget>) {
+        conditional_v2::require_not_v2(&env);
+        execution_v1::require_legacy(&env);
         Self::require_admin(&env);
         env.storage().instance().set(&Key::NextSteps, &next_steps);
     }
@@ -185,53 +201,255 @@ impl Payer {
         amount: i128,
         _next_steps: Vec<WorkflowTarget>,
     ) {
-        bump_ttl(&env);
+        conditional_v2::require_not_v2(&env);
+        execution_v1::require_legacy(&env);
+        require_parent(&env, Some(&_from));
+        execute_payment(&env, &asset, amount);
+    }
+
+    pub fn execute_step_v1(env: Env, context: ExecutionContext, asset: Address, amount: i128) {
+        conditional_v2::require_not_v2(&env);
+        let config = execution_v1::current_pay(&env);
+        let parent: Address = env.storage().instance().get(&Key::ParentNode).unwrap();
         let stored_asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
-        if asset != stored_asset {
-            panic_with_error!(&env, Error::Unauthorized);
-        }
-        if amount <= 0 {
-            panic_with_error!(&env, Error::InvalidAmount);
-        }
-
-        let percentage_bps: u32 = env
-            .storage()
-            .instance()
-            .get(&Key::PercentageBps)
-            .unwrap_or(0);
-        let recipient: Address = env.storage().instance().get(&Key::Recipient).unwrap();
-        let payment = if percentage_bps > 0 {
-            (amount * i128::from(percentage_bps)) / 10_000
-        } else {
-            let configured_amount: i128 = env.storage().instance().get(&Key::Amount).unwrap();
-            if amount > configured_amount {
-                configured_amount
-            } else {
-                amount
+        execution_v1::require(&env, stored_asset == asset, ExecutionError::Unauthorized);
+        execution_v1::check_node(&env, &context, &config.node_id, &parent, &asset, amount);
+        let input = execution_v1::find_input(&env, &context, &config.node_id);
+        let recipient = match config.recipient_mode {
+            FieldMode::Constant | FieldMode::Mutable => {
+                execution_v1::require(&env, input.is_none(), ExecutionError::InvalidInput);
+                config.recipient.unwrap()
             }
+            FieldMode::Execution => match input {
+                Some(NodeInput::Pay(value)) => value.recipient,
+                _ => execution_v1::fail(&env, ExecutionError::InvalidInput),
+            },
         };
-
-        token::Client::new(&env, &asset).transfer(
-            &env.current_contract_address(),
-            &recipient,
-            &payment,
-        );
-
-        let is_cash_out: bool = env
-            .storage()
-            .instance()
-            .get(&Key::IsCashOut)
-            .unwrap_or(false);
-        if is_cash_out {
-            invoke_receive_and_forward(&env, &recipient, &asset, &payment);
+        execution_v1::require_wallet(&env, &recipient);
+        let payment = match config.payout_rule {
+            PayoutRule::Full => amount,
+            PayoutRule::Fixed(value) => {
+                execution_v1::require(&env, amount >= value, ExecutionError::InvalidAmount);
+                value
+            }
+            PayoutRule::Percentage(bps) => payment_math::percentage_share(amount, bps)
+                .unwrap_or_else(|| execution_v1::fail(&env, ExecutionError::ArithmeticOverflow)),
+        };
+        let remaining = amount
+            .checked_sub(payment)
+            .unwrap_or_else(|| execution_v1::fail(&env, ExecutionError::ArithmeticOverflow));
+        let next: Vec<WorkflowTarget> = env.storage().instance().get(&Key::NextSteps).unwrap();
+        if let Some(step) = next.first() {
+            // A configured payout that exhausts this invocation cannot execute a downstream input.
+            execution_v1::require(&env, remaining > 0, ExecutionError::InvalidAmount);
+            execution_v1::require(
+                &env,
+                context.index + 1 < context.bindings.len(),
+                ExecutionError::InvalidInput,
+            );
+            if payment > 0 {
+                execution_v1::transfer_exact(
+                    &env,
+                    &asset,
+                    &env.current_contract_address(),
+                    &recipient,
+                    payment,
+                );
+            }
+            execution_v1::forward(&env, context, &step.address, remaining);
+        } else {
+            execution_v1::require(
+                &env,
+                context.index + 1 == context.bindings.len(),
+                ExecutionError::InvalidInput,
+            );
+            if payment > 0 {
+                execution_v1::transfer_exact(
+                    &env,
+                    &asset,
+                    &env.current_contract_address(),
+                    &recipient,
+                    payment,
+                );
+            }
+            // Only this invocation's unused budget returns to its payer; never sweep old holdings.
+            if remaining > 0 {
+                execution_v1::transfer_exact(
+                    &env,
+                    &asset,
+                    &env.current_contract_address(),
+                    &context.payer,
+                    remaining,
+                );
+            }
         }
-
-        forward_remaining(&env, &asset);
-
+        bump_ttl(&env);
         #[allow(deprecated)]
         env.events()
             .publish((symbol_short!("pay"), recipient), (asset, payment));
     }
+    pub fn capabilities(env: Env) -> Capabilities {
+        conditional_v2::require_not_v2(&env);
+        execution_v1::capabilities(&env)
+    }
+    pub fn mutation_status(env: Env) -> MutationStatus {
+        conditional_v2::require_not_v2(&env);
+        let config = execution_v1::current_pay(&env);
+        let next: Vec<WorkflowTarget> = env.storage().instance().get(&Key::NextSteps).unwrap();
+        let next_val: Val = next.into_val(&env);
+        MutationStatus {
+            node_id: config.node_id,
+            admin: env.storage().instance().get(&Key::Admin).unwrap(),
+            asset: env.storage().instance().get(&Key::Asset).unwrap(),
+            parent: env.storage().instance().get(&Key::ParentNode).unwrap(),
+            next_steps: Vec::<Target>::try_from_val(&env, &next_val).unwrap(),
+            revision: execution_v1::revision(&env),
+            obligations: 0, // Policy Pay never retains an accepted per-call budget.
+        }
+    }
+    pub fn mutate_step_v1(env: Env, context: MutationContext) {
+        conditional_v2::require_not_v2(&env);
+        let status = Self::mutation_status(env.clone());
+        execution_v1::check_mutation_node(&env, &context, &status);
+        if let Some(change) = execution_v1::find_mutation(&env, &context, &status.node_id) {
+            status.admin.require_auth();
+            let change = match change {
+                NodeMutation::Pay(change) => change,
+                _ => execution_v1::fail(&env, ExecutionError::InvalidInput),
+            };
+            let config =
+                execution_v1::apply_pay_mutation(&env, execution_v1::current_pay(&env), &change);
+            execution_v1::require(
+                &env,
+                status.next_steps.is_empty()
+                    || config.payout_rule != PayoutRule::Percentage(10_000),
+                ExecutionError::InvalidInput,
+            );
+            let (amount, bps) = match config.payout_rule {
+                PayoutRule::Full => (0, 10_000),
+                PayoutRule::Percentage(value) => (0, value),
+                PayoutRule::Fixed(value) => (value, 0),
+            };
+            if let Some(recipient) = &config.recipient {
+                env.storage().instance().set(&Key::Recipient, recipient);
+            }
+            env.storage().instance().set(&Key::Amount, &amount);
+            env.storage().instance().set(&Key::PercentageBps, &bps);
+            env.storage()
+                .instance()
+                .set(&PolicyKey::CurrentPay, &config);
+            execution_v1::increment_revision(&env);
+            #[allow(deprecated)]
+            env.events().publish(
+                (symbol_short!("config_v1"), status.node_id),
+                Self::current_config(env.clone()),
+            );
+        }
+        bump_ttl(&env);
+        execution_v1::forward_mutation(&env, context, &status.next_steps);
+    }
+    pub fn config_revision(env: Env) -> u64 {
+        conditional_v2::require_not_v2(&env);
+        execution_v1::revision(&env)
+    }
+    pub fn field_policy(env: Env) -> PayConfig {
+        conditional_v2::require_not_v2(&env);
+        env.storage()
+            .instance()
+            .get(&PolicyKey::Pay)
+            .unwrap_or_else(|| execution_v1::fail(&env, ExecutionError::Unsupported))
+    }
+    pub fn current_config(env: Env) -> PayState {
+        conditional_v2::require_not_v2(&env);
+        let next: Vec<WorkflowTarget> = env.storage().instance().get(&Key::NextSteps).unwrap();
+        let next_val: Val = next.into_val(&env);
+        PayState {
+            policy: execution_v1::current_pay(&env),
+            revision: execution_v1::revision(&env),
+            asset: env.storage().instance().get(&Key::Asset).unwrap(),
+            parent: env.storage().instance().get(&Key::ParentNode).unwrap(),
+            next_steps: Vec::<Target>::try_from_val(&env, &next_val).unwrap(),
+            amount: env.storage().instance().get(&Key::Amount).unwrap(),
+            percentage_bps: env.storage().instance().get(&Key::PercentageBps).unwrap(),
+        }
+    }
+    pub fn mutate_step_v2(env: Env, context: conditional_v2::MutationContextV2) {
+        conditional_v2::mutate_child(&env, context);
+    }
+    pub fn capabilities_v2(env: Env) -> conditional_v2::CapabilitiesV2 {
+        conditional_v2::capabilities(&env)
+    }
+    pub fn graph_manifest_v2(env: Env) -> conditional_v2::GraphManifestV2 {
+        conditional_v2::manifest(&env)
+    }
+    pub fn field_policy_v2(env: Env) -> conditional_v2::NodeStateV2 {
+        conditional_v2::initial(&env)
+    }
+    pub fn initial_config_v2(env: Env) -> conditional_v2::NodeStateV2 {
+        conditional_v2::initial(&env)
+    }
+    pub fn current_config_v2(env: Env) -> conditional_v2::NodeStateV2 {
+        conditional_v2::current(&env)
+    }
+    pub fn config_revision_v2(env: Env) -> u64 {
+        conditional_v2::current(&env).revision
+    }
+    pub fn mutation_status_v2(env: Env) -> conditional_v2::MutationStatusV2 {
+        conditional_v2::status(&env)
+    }
+
+    pub fn execute_step_v2(env: Env, context: conditional_v2::ExecutionContextV2, amount: i128) {
+        conditional_v2::execute_child(&env, context, amount);
+    }
+}
+
+fn require_parent(env: &Env, from: Option<&Address>) -> Address {
+    let parent: Address = env.storage().instance().get(&Key::ParentNode).unwrap();
+    if let Some(from) = from {
+        if from != &parent {
+            panic_with_error!(env, Error::Unauthorized);
+        }
+    }
+    parent.require_auth();
+    parent
+}
+
+fn execute_payment(env: &Env, asset: &Address, amount: i128) {
+    bump_ttl(env);
+
+    let stored_asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
+    if asset != &stored_asset {
+        panic_with_error!(env, Error::Unauthorized);
+    }
+    if amount <= 0 {
+        panic_with_error!(env, Error::InvalidAmount);
+    }
+
+    let percentage_bps: u32 = env
+        .storage()
+        .instance()
+        .get(&Key::PercentageBps)
+        .unwrap_or(0);
+    let recipient: Address = env.storage().instance().get(&Key::Recipient).unwrap();
+    let payment = if percentage_bps > 0 {
+        payment_math::percentage_share(amount, percentage_bps)
+            .unwrap_or_else(|| panic_with_error!(env, Error::ArithmeticOverflow))
+    } else {
+        let configured_amount: i128 = env.storage().instance().get(&Key::Amount).unwrap();
+        if amount > configured_amount {
+            configured_amount
+        } else {
+            amount
+        }
+    };
+
+    token::Client::new(env, asset).transfer(&env.current_contract_address(), &recipient, &payment);
+
+    forward_remaining(env, asset);
+
+    #[allow(deprecated)]
+    env.events()
+        .publish((symbol_short!("pay"), recipient), (asset.clone(), payment));
 }
 
 fn bump_ttl(env: &Env) {
@@ -246,11 +464,12 @@ fn forward_remaining(env: &Env, asset: &Address) {
         .instance()
         .get(&Key::NextSteps)
         .unwrap_or_else(|| Vec::new(env));
-    let client = token::Client::new(env, asset);
-    let balance = client.balance(&env.current_contract_address());
+    if next_steps.is_empty() {
+        return;
+    }
 
-    let has_steps = !next_steps.is_empty();
-    let forward_amount = if has_steps && balance > 0 { balance } else { 0 };
+    let client = token::Client::new(env, asset);
+    let forward_amount = client.balance(&env.current_contract_address());
 
     if forward_amount > 0 {
         if let Some(step) = next_steps.first() {
@@ -284,23 +503,6 @@ fn invoke_execute_step(env: &Env, target: &Address, asset: &Address, amount: &i1
     );
 }
 
-fn invoke_receive_and_forward(env: &Env, target: &Address, asset: &Address, amount: &i128) {
-    let func = soroban_sdk::Symbol::new(env, "receive_and_forward");
-    let empty_steps = Vec::<WorkflowTarget>::new(env);
-    let source = env.current_contract_address();
-    env.invoke_contract::<()>(
-        target,
-        &func,
-        vec![
-            env,
-            source.into_val(env),
-            asset.into_val(env),
-            amount.into_val(env),
-            empty_steps.into_val(env),
-        ],
-    );
-}
-
 #[cfg(test)]
 mod test {
     use super::*;
@@ -315,23 +517,6 @@ mod test {
     impl Dummy {
         pub fn __constructor(_env: Env) {}
         pub fn execute_step(_env: Env, _asset: Address, _amount: i128) {}
-    }
-
-    #[contract]
-    pub struct MockCashOut;
-
-    #[contractimpl]
-    impl MockCashOut {
-        pub fn __constructor(_env: Env) {}
-
-        pub fn receive_and_forward(
-            _env: Env,
-            _from: Address,
-            _asset: Address,
-            _amount: i128,
-            _next_steps: Vec<WorkflowTarget>,
-        ) {
-        }
     }
 
     #[test]
@@ -360,7 +545,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
@@ -399,7 +583,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
@@ -437,7 +620,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
@@ -477,7 +659,6 @@ mod test {
                 5_000_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
@@ -516,7 +697,6 @@ mod test {
                 10_000_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
@@ -554,7 +734,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
@@ -592,14 +771,13 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
 
         tok.transfer(&predecessor, &contract_id, &1_000);
         client.receive_and_forward(
-            &predecessor,
+            &parent,
             &asset.address(),
             &1_000,
             &Vec::<WorkflowTarget>::new(&env),
@@ -635,14 +813,13 @@ mod test {
                 5_000_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
 
         tok.transfer(&predecessor, &contract_id, &1_000);
         client.receive_and_forward(
-            &predecessor,
+            &parent,
             &asset.address(),
             &1_000,
             &Vec::<WorkflowTarget>::new(&env),
@@ -687,14 +864,13 @@ mod test {
                 0_u32,
                 next_steps,
                 parent.clone(),
-                false,
             ),
         );
         let client = PayerClient::new(&env, &contract_id);
 
         tok.transfer(&predecessor, &contract_id, &1_000);
         client.receive_and_forward(
-            &predecessor,
+            &parent,
             &asset.address(),
             &1_000,
             &Vec::<WorkflowTarget>::new(&env),
@@ -732,7 +908,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let payer1_client = PayerClient::new(&env, &payer1_id);
@@ -747,7 +922,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 payer1_id.clone(),
-                false,
             ),
         );
         let payer2_client = PayerClient::new(&env, &payer2_id);
@@ -799,7 +973,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let payer_client = PayerClient::new(&env, &payer_id);
@@ -815,13 +988,11 @@ mod test {
                         address: a.clone(),
                         bps: 0,
                         amount: 3_000_000,
-                        is_cash_out: false,
                     },
                     SplitterRecipient {
                         address: b.clone(),
                         bps: 0,
                         amount: 2_000_000,
-                        is_cash_out: false,
                     },
                 ],
                 0_i128,
@@ -877,7 +1048,6 @@ mod test {
                 5_000_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 parent.clone(),
-                false,
             ),
         );
         let payer1_client = PayerClient::new(&env, &payer1_id);
@@ -892,7 +1062,6 @@ mod test {
                 0_u32,
                 Vec::<WorkflowTarget>::new(&env),
                 payer1_id.clone(),
-                false,
             ),
         );
         let payer2_client = PayerClient::new(&env, &payer2_id);
@@ -915,45 +1084,8 @@ mod test {
         assert_eq!(payer1_client.percentage_bps(), 5_000);
         assert_eq!(payer2_client.configured_amount(), 50);
     }
-
-    #[test]
-    fn cash_out_recipient_receives_payment_via_receive_and_forward() {
-        let env = Env::default();
-        env.mock_all_auths();
-
-        let admin = Address::generate(&env);
-        let asset = env.register_stellar_asset_contract_v2(admin.clone());
-        let sac = token::StellarAssetClient::new(&env, &asset.address());
-        let tok = token::TokenClient::new(&env, &asset.address());
-
-        let predecessor = Address::generate(&env);
-        let cash_out_contract = env.register(MockCashOut, ());
-        sac.mint(&predecessor, &1_000);
-
-        let parent = Address::generate(&env);
-
-        let contract_id = env.register(
-            Payer,
-            (
-                admin.clone(),
-                asset.address(),
-                cash_out_contract.clone(),
-                100_i128,
-                0_u32,
-                Vec::<WorkflowTarget>::new(&env),
-                parent.clone(),
-                true,
-            ),
-        );
-        let client = PayerClient::new(&env, &contract_id);
-        assert!(client.is_cash_out());
-
-        tok.transfer(&predecessor, &contract_id, &1_000);
-        client.execute_step(&asset.address(), &1_000);
-
-        // The cash-out contract holds the payment (its mock receive_and_forward
-        // keeps the funds rather than sinking them to a treasury).
-        assert_eq!(tok.balance(&cash_out_contract), 100);
-        assert_eq!(tok.balance(&contract_id), 900);
-    }
 }
+
+#[cfg(test)]
+#[path = "arithmetic-tests.rs"]
+mod arithmetic_tests;

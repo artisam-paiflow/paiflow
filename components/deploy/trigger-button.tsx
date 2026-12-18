@@ -1,26 +1,53 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
-import { WalletConnectModal } from "@walletconnect/modal";
-import { SignClient } from "@walletconnect/sign-client";
 import { usePollTxStatus } from "@/lib/hooks/use-poll-tx-status";
 import { apiError } from "@/lib/friendly-error";
 import { trackWalletConnection } from "@/lib/wallet-tracking";
 import { track } from "@/lib/analytics/client";
 import { classifyError } from "@/lib/analytics/classify-error";
 import {
-  isExpiredSession,
-  isLiveSession,
+  allowancePendingKey,
+  readAllowancePendingHash,
+} from "@/lib/subscription/allowance-pending";
+import {
+  assertNoPendingDeploymentRequest,
+  readPendingDeploymentRequest,
+  deploymentRequestPendingKey,
+} from "@/lib/deployment-request-pending";
+import {
+  CONTRACT_CALL_PENDING_EVENT,
+  clearPendingContractCall,
+  contractCallPendingKey,
+  readPendingContractCall,
+  savePendingContractCall,
+  markPendingContractCallSubmitted,
+  rejectPendingContractCallSigning,
+  withContractCallLock,
+} from "@/lib/contract-call-pending";
+import {
+  signWithRecovery,
+  readSigningRecovery,
+  isSigningAttempt,
+  type SigningRecovery,
+  type SigningAttempt,
+} from "@/lib/wallet-signing-recovery";
+import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
+import { mobileWalletLink } from "./mobile-wallet-links";
+import { mobilePickerWallets } from "./mobile-wallet-registry";
+import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet-session";
+import { connectSelectedWallet } from "./selected-wallet-connection";
+import { walletConnectConnection, walletConnectIdentity } from "./wallet-connect-connection";
+import { PENDING_WALLET_RETURN_KEY, pendingWalletReturn } from "./trigger-wallet-return";
+import { getCachedWalletKit, getWalletKit, type WalletConnectClient } from "./wallet-kit";
+import {
   isPairingFresh,
   PAIRING_STALE_MARGIN_MS,
   pairingExpiresAt,
-  sessionHasChain,
-  sessionMatchesWallet,
   stellarChainId,
   WALLET_CONNECT_UNCONFIGURED,
-  walletConnectProjectId,
 } from "./wallet-connect-config";
 
 type TriggerButtonProps = {
@@ -29,67 +56,38 @@ type TriggerButtonProps = {
   amount: string;
   isDeposit?: boolean;
   mode?: "trigger" | "allowance";
-  templateKind?: "SUBSCRIPTION" | "PAYROLL";
+  templateKind?: "SUBSCRIPTION";
+  disabled?: boolean;
 };
-
+type Attempt = {
+  controller: AbortController;
+  stage: "wallet" | "prepare" | "sign" | "submit" | "onchain" | "status_poll";
+  startedAt: number;
+  txHash?: string;
+  dispatched: boolean;
+  handoffStarted: boolean;
+};
+type AllowancePending = SigningRecovery & { txHash: string; intent: string };
+type Pairing = {
+  uri: string;
+  approval: () => Promise<{ topic: string }>;
+  expiresAt: number;
+  network: "testnet" | "mainnet";
+};
+type Signer = {
+  signTransaction: (
+    xdr: string,
+    options: { address: string; networkPassphrase: string; signal?: AbortSignal },
+  ) => Promise<{ signedTxXdr: string }>;
+};
 function isMobile() {
-  if (typeof window === "undefined") return false;
-  return Boolean(
-    window.matchMedia("(pointer:coarse)").matches ||
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|Opera Mini/u.test(navigator.userAgent),
+  return (
+    typeof window !== "undefined" &&
+    Boolean(
+      window.matchMedia("(pointer:coarse)").matches ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|Opera Mini/u.test(navigator.userAgent),
+    )
   );
-}
-
-const WALLET_DEEP_LINKS: Record<string, (uri: string) => string> = {
-  freighter: (uri) => `freighterwallet://wc?uri=${encodeURIComponent(uri)}`,
-  lobstr: (uri) => `lobstr://wc?uri=${encodeURIComponent(uri)}`,
-  xbull: (uri) => `xbull://wc?uri=${encodeURIComponent(uri)}`,
-};
-
-/**
- * Topics of stored sessions usable *for this call*, best first.
- *
- * Two hard filters: the session must still be live, and it must authorize the
- * chain we are about to use. `preferWalletId` only *ranks* — it never excludes.
- * Peer metadata is self-reported by the wallet, so it cannot carry a trust
- * decision (see `sessionMatchesWallet`), and using it to exclude would break
- * the return-from-wallet path whenever a wallet reports a name we do not
- * recognize (#598 review).
- *
- * Provably expired rows are dropped from the local store as a side effect: the
- * kit picks a session by scanning that store, so leaving one there lets it
- * shadow a fresh pairing. `session.delete` is local only and never touches the
- * relay — a `disconnect` would publish, and publishing to a session the relay
- * has forgotten is exactly the 60-second stall this exists to avoid (#594).
- *
- * The liveness and expiry predicates are asymmetric on purpose: a session that
- * is not usable is not necessarily safe to destroy. Only the expiry margin and
- * a chain mismatch cause a skip; only a passed expiry causes a delete.
- */
-type StoredSession = InstanceType<typeof SignClient>["session"]["values"][number];
-
-function usableSessionTopics(
-  client: InstanceType<typeof SignClient> | null,
-  { chain, preferWalletId }: { chain: string; preferWalletId?: string | null },
-): string[] {
-  if (!client) return [];
-  const usable: StoredSession[] = [];
-  for (const session of client.session.values) {
-    if (isExpiredSession(session)) {
-      void client.session
-        .delete(session.topic, { code: 6000, message: "Session expired" })
-        .catch(() => {});
-      continue;
-    }
-    if (!isLiveSession(session)) continue;
-    if (!sessionHasChain(session, chain)) continue;
-    usable.push(session);
-  }
-  const rank = (session: StoredSession) =>
-    preferWalletId && sessionMatchesWallet(session.peer?.metadata?.name, preferWalletId) ? 0 : 1;
-  return usable
-    .sort((a, b) => rank(a) - rank(b) || b.expiry - a.expiry)
-    .map((session) => session.topic);
 }
 
 export function TriggerButton({
@@ -99,590 +97,928 @@ export function TriggerButton({
   isDeposit,
   mode = "trigger",
   templateKind,
+  disabled = false,
 }: TriggerButtonProps) {
   const [busy, setBusy] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [pendingWallet, setPendingWallet] = useState<string | null>(null);
   const [showOpenWallet, setShowOpenWallet] = useState(false);
-  // Pairing happens on page load, not on the wallet tap. Android Chrome
-  // launches a custom-scheme app only while the tap's user activation is still
-  // live — measured dead by 11s, and awaiting connect() on the tap took ~11s
-  // against the live relay — so nothing may be awaited between tap and
-  // navigation (#594). A pairing is good for five minutes, so its freshness is
-  // rechecked when the picker opens.
-  const readyRef = useRef<{
-    uri: string;
-    approval: () => Promise<{ topic: string }>;
-    expiresAt: number;
-  } | null>(null);
-  // One in-flight pairing attempt, shared by the page-load effect and the
-  // picker. Without it a late failure from the older attempt can overwrite a
-  // newer "ready" with "failed", disabling the picker while a perfectly good
-  // pairing sits in readyRef (#598 review).
-  const pairingInFlightRef = useRef<Promise<void> | null>(null);
-  // Silent re-pair scheduled for just before the current pairing goes stale, so
-  // a picker left open still navigates with a live URI.
-  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [connectedWallet, setConnectedWallet] = useState<MobileWalletSession | null>(null);
   const [pairingState, setPairingState] = useState<"idle" | "preparing" | "ready" | "failed">(
     "idle",
   );
-  const abortRef = useRef<AbortController | null>(null);
-  // Wallet-kit 1.9.5 can still fire onClosed after a wallet was picked: the
-  // modal waits 280ms before dispatching wallet-selected, its backdrop stays
-  // clickable meanwhile, and openModal never detaches the modal-closed
-  // listener on selection. Once this is set, a close is not a cancellation.
-  const signingStartedRef = useRef(false);
+  const [pendingAllowance, setPendingAllowance] = useState<AllowancePending | null>(null);
+  const pendingAllowanceHash = pendingAllowance?.txHash ?? null;
+  const [allowanceMessage, setAllowanceMessage] = useState<string | null>(null);
+  const [pendingHash, setPendingHash] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageBlocked, setStorageBlocked] = useState(false);
+  const activeAttemptRef = useRef<Attempt | null>(null);
   const selectedWalletRef = useRef<string | null>(null);
-  // Where the current attempt got to, so a failure is reported with its stage.
-  const attemptRef = useRef<{
-    stage: "wallet" | "prepare" | "sign" | "submit" | "onchain" | "status_poll";
-    startedAt: number;
-    txHash?: string;
-  }>({ stage: "wallet", startedAt: 0 });
-
-  function trackTriggerFailure(err: unknown) {
-    const { stage, txHash } = attemptRef.current;
-    const c = classifyError(err);
-    track("trigger_failed", {
-      deployment_id: deploymentId,
-      stage,
-      error_class: c.errorClass,
-      error_code: c.errorCode,
-      ...(txHash ? { tx_hash: txHash } : {}),
-    });
-  }
-  const pollTxStatus = usePollTxStatus();
-  // Pre-warm WalletConnect init on page load so the user doesn't wait
-  // when tapping a wallet in the mobile picker.
-  useEffect(() => {
-    if (isMobile()) {
-      void beginPairing({ silent: true });
-    }
+  const readyRef = useRef<Pairing | null>(null);
+  const pairingInFlightRef = useRef<Promise<void> | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prewarmEpochRef = useRef(0);
+  const lanternRef = useRef<LanternWallet | null>(null);
+  const lanternFrameRef = useRef(false);
+  useLayoutEffect(() => {
+    lanternFrameRef.current = Boolean(trustedLanternOrigin());
+    const wallet = network === "testnet" ? selectLanternWallet(network) : null;
+    lanternRef.current = wallet;
     return () => {
-      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      wallet?.disconnect();
+      if (lanternRef.current === wallet) lanternRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [network, mode, templateKind]);
+  const pollTxStatus = usePollTxStatus();
+  const isPublicAllowance = mode === "allowance";
+  const allowanceStorageKey = allowancePendingKey(deploymentId, network);
+  const pendingKey = contractCallPendingKey(deploymentId, network);
+  const mobileSessionKey = `paiflow_mobile_wallet:${network}`;
+  const boundAction = JSON.stringify([
+    deploymentId,
+    network,
+    amount,
+    mode,
+    templateKind ?? null,
+    !!isDeposit,
+  ]);
 
-  const initLockRef = useRef<Promise<any> | null>(null);
-  const wcRef = useRef<{
-    client: InstanceType<typeof SignClient> | null;
-    modal: WalletConnectModal | null;
-    module: any;
-    kit: any;
-    method: string;
-  } | null>(null);
-
-  async function ensureWalletConnect() {
-    if (wcRef.current) {
-      return wcRef.current;
-    }
-
-    if (!initLockRef.current) {
-      initLockRef.current = (async () => {
-        const [
-          { StellarWalletsKit, WalletNetwork, FreighterModule },
-          { WalletConnectModule, WalletConnectAllowedMethods },
-        ] = await Promise.all([
-          import("@creit.tech/stellar-wallets-kit"),
-          import("@creit.tech/stellar-wallets-kit/modules/walletconnect.module"),
-        ]);
-
-        const walletNetwork = network === "mainnet" ? WalletNetwork.PUBLIC : WalletNetwork.TESTNET;
-        const projectId = walletConnectProjectId();
-
-        if (!projectId) {
-          // Same guard as wallet-kit.ts: the SDK accepts an undefined project id
-          // and fails later on the relay. Mobile has no other wallet path.
-          if (isMobile()) throw new Error(WALLET_CONNECT_UNCONFIGURED);
-          const kit = new StellarWalletsKit({
-            network: walletNetwork,
-            modules: [new FreighterModule()],
-          });
-          wcRef.current = {
-            client: null,
-            modal: null,
-            module: null,
-            kit,
-            method: WalletConnectAllowedMethods.SIGN,
-          };
-          return wcRef.current;
-        }
-
-        const chain = network === "mainnet" ? "stellar:pubnet" : "stellar:testnet";
-
-        // WalletConnect v2 emits harmless "No matching key. expirer" noise when
-        // restoring from localStorage with orphaned topics. Patch it out for init.
-        const originalConsoleError = console.error;
-        console.error = (...args: any[]) => {
-          const msg = args.map(String).join(" ");
-          if (msg.includes("No matching key. expirer")) return;
-          originalConsoleError.apply(console, args);
-        };
-
-        let walletConnectClient;
-        try {
-          walletConnectClient = await SignClient.init({
-            projectId,
-            metadata: {
-              name: "Paiflow",
-              description: "Trigger contract deployments",
-              url: typeof window !== "undefined" ? window.location.origin : "",
-              icons: ["/logo.png"],
-            },
-          });
-        } finally {
-          console.error = originalConsoleError;
-        }
-
-        // Remove stale modal elements so we don't accumulate DOM nodes
-        document.querySelectorAll("wcm-modal").forEach((el) => el.remove());
-
-        const walletConnectModal = new WalletConnectModal({
-          projectId,
-          chains: [chain],
-          mobileWallets: [
-            {
-              id: "lobstr",
-              name: "LOBSTR",
-              links: {
-                native: "lobstr",
-                universal: "https://lobstr.co/uni/wc",
-              },
-            },
-            {
-              id: "xbull",
-              name: "xBull",
-              links: {
-                native: "xbull",
-                universal: "https://xbull.app",
-              },
-            },
-            {
-              id: "freighter",
-              name: "Freighter",
-              links: {
-                native: "freighterwallet://wc-redirect",
-                universal: "",
-              },
-            },
-          ],
-          walletImages: {
-            lobstr: "https://stellar.creit.tech/wallet-icons/lobstr.png",
-            xbull: "https://stellar.creit.tech/wallet-icons/xbull.png",
-            freighter: "https://stellar.creit.tech/wallet-icons/freighter.png",
-          },
-          enableExplorer: true,
-        });
-
-        const walletConnectModule = new WalletConnectModule({
-          projectId,
-          name: "Paiflow",
-          description: "Trigger contract deployments",
-          url: typeof window !== "undefined" ? window.location.origin : "",
-          icons: ["/logo.png"],
-          method: WalletConnectAllowedMethods.SIGN,
-          network: walletNetwork,
-          client:
-            walletConnectClient as unknown as typeof import("@walletconnect/sign-client").SignClient,
-          modal: walletConnectModal,
-        });
-
-        const modules = isMobile()
-          ? [walletConnectModule]
-          : [new FreighterModule(), walletConnectModule];
-
-        const kit = new StellarWalletsKit({
-          network: walletNetwork,
-          modules,
-        });
-
-        wcRef.current = {
-          client: walletConnectClient,
-          modal: walletConnectModal,
-          module: walletConnectModule,
-          kit,
-          method: WalletConnectAllowedMethods.SIGN,
-        };
-
-        return wcRef.current;
-      })();
-
-      initLockRef.current.catch(() => {
-        initLockRef.current = null;
-      });
-    }
-
-    return initLockRef.current;
-  }
-
-  async function prepareWalletConnectSession(
-    walletConnectModule: any,
-    client: InstanceType<typeof SignClient> | null,
-  ) {
-    const [liveTopic] = usableSessionTopics(client, { chain: stellarChainId(network) });
-    if (!liveTopic) {
-      toast.info("Initiating WalletConnect session...");
-      await walletConnectModule.connectWalletConnect();
-      toast.info("Session established, getting address...");
-      return;
-    }
-    walletConnectModule.setSession(liveTopic);
-    toast.info("Reusing existing session...");
-  }
-
-  async function runDesktopFlow() {
-    const { kit, module: walletConnectModule, client } = await ensureWalletConnect();
-
-    signingStartedRef.current = false;
-    await kit.openModal({
-      onWalletSelected: async (wallet: { id: string; name: string }) => {
-        signingStartedRef.current = true;
-        setBusy(true);
-        try {
-          toast.info(`Selected wallet: ${wallet.name}`);
-          kit.setWallet(wallet.id);
-          const isWalletConnect = wallet.id === "wallet_connect";
-
-          if (isWalletConnect) {
-            await prepareWalletConnectSession(walletConnectModule, client);
-          } else {
-            toast.info("Connecting to Freighter extension...");
-          }
-
-          const { address } = await kit.getAddress();
-          toast.success(`Connected: ${address.slice(0, 6)}...${address.slice(-4)}`);
-          void trackWalletConnection({ address, network, walletId: wallet.id, surface: "trigger" });
-
-          await submitTrigger(address, kit);
-        } catch (err) {
-          trackTriggerFailure(err);
-          toastError(err, "Connection failed");
-        } finally {
-          setBusy(false);
-        }
-      },
-      onClosed: () => {
-        if (signingStartedRef.current) return;
-        toast.warning("Connection cancelled");
-        abortRef.current?.abort();
-        setBusy(false);
-      },
-    });
-  }
-
-  async function submitTrigger(
-    address: string,
-    kit: {
-      getAddress: () => Promise<{ address: string }>;
-      signTransaction: (
-        xdr: string,
-        opts: { address?: string; networkPassphrase: string },
-      ) => Promise<{ signedTxXdr: string }>;
-    },
-    onAwaitingSignature?: () => void,
-  ) {
-    // Created here, not in onTrigger: the WalletConnect resume effect runs on a
-    // fresh mount and calls this directly, so it used to reach the poll with no
-    // controller and throw after the transaction was already broadcast (#451).
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    attemptRef.current.stage = "prepare";
-    toast.info("Preparing transaction...");
-    const preparePath =
-      mode === "allowance"
-        ? templateKind === "PAYROLL"
-          ? `/api/deployments/${deploymentId}/payroll-allowance`
-          : `/api/deployments/${deploymentId}/subscription-allowance`
-        : `/api/deployments/${deploymentId}/trigger`;
-    const submitPath =
-      mode === "allowance"
-        ? `/api/deployments/${deploymentId}/submit-invoke`
-        : `/api/deployments/${deploymentId}/submit-trigger`;
-    const res = await fetch(preparePath, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ amount, userAddress: address }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw apiError(data, "Failed to prepare transaction");
-
-    const xdr = data.data.xdr ?? data.data.unsignedXdr;
-    if (!xdr) throw new Error("No transaction XDR returned");
-
-    // Prevent WalletConnect from auto-redirecting to a stale wallet choice
-    // (e.g. MetaMask) during signing, which causes an Android intent chooser.
-    try {
-      localStorage.removeItem("WALLETCONNECT_DEEPLINK_CHOICE");
-    } catch {
-      /* ignore */
-    }
-
-    onAwaitingSignature?.();
-    attemptRef.current.stage = "sign";
-    toast.info("Awaiting signature...");
-    const signed = await kit.signTransaction(xdr, {
-      address,
-      networkPassphrase: data.data.networkPassphrase,
-    });
-
-    attemptRef.current.stage = "submit";
-    toast.info("Submitting transaction...");
-    const submit = await fetch(submitPath, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ signedXdr: signed.signedTxXdr }),
-    });
-    const subData = await submit.json();
-    if (!submit.ok) throw apiError(subData, "Submit failed");
-
-    const txHash = subData.data.txHash as string;
-    attemptRef.current.txHash = txHash;
-    attemptRef.current.stage = "status_poll";
-    toast.info("Transaction submitted. Waiting for confirmation...");
-
-    const outcome = await pollTxStatus(deploymentId, txHash, controller.signal);
-    if (outcome.status === "SUCCESS") {
-      track("trigger_succeeded", {
-        deployment_id: deploymentId,
-        tx_hash: txHash,
-        signer_address: address,
-        elapsed_ms: Date.now() - attemptRef.current.startedAt,
-      });
-      if (mode === "allowance") {
-        toast.success("Allowance approved!");
-      } else {
-        toast.success(isDeposit ? "Deposited!" : "Distribution triggered!");
-      }
-    } else {
-      attemptRef.current.stage = "onchain";
-      throw new Error(outcome.errorMessage ?? "Transaction failed on the network");
-    }
-  }
-
-  useEffect(() => {
-    const raw = sessionStorage.getItem("paiflow_pending_wc");
-    if (!raw) return;
-    try {
-      const data = JSON.parse(raw) as { network: string; timestamp: number; walletId?: string };
-      if (Date.now() - data.timestamp > 120_000) {
-        sessionStorage.removeItem("paiflow_pending_wc");
-        return;
-      }
-      if (data.network !== network) return;
-      if (data.walletId) selectedWalletRef.current = data.walletId;
-
-      attemptRef.current = { stage: "wallet", startedAt: data.timestamp };
-      setBusy(true);
-      ensureWalletConnect()
-        .then(async ({ kit, module: walletConnectModule, client }) => {
-          if (!walletConnectModule) throw new Error(WALLET_CONNECT_UNCONFIGURED);
-          kit.setWallet("wallet_connect");
-          const [topic] = usableSessionTopics(client, {
-            chain: stellarChainId(network),
-            preferWalletId: data.walletId,
-          });
-          if (!topic) {
-            throw new Error("No session found after returning from wallet");
-          }
-          walletConnectModule.setSession(topic);
-          sessionStorage.removeItem("paiflow_pending_wc");
-          const { address } = await kit.getAddress();
-          toast.success(`Connected: ${address.slice(0, 6)}...${address.slice(-4)}`);
-          await submitTrigger(address, kit, () => setShowOpenWallet(true));
-        })
-        .catch((err) => {
-          sessionStorage.removeItem("paiflow_pending_wc");
-          trackTriggerFailure(err);
-          toastError(err, "Connection failed");
-        })
-        .finally(() => {
-          setBusy(false);
-          setShowPicker(false);
-          setShowOpenWallet(false);
-        });
-    } catch {
-      sessionStorage.removeItem("paiflow_pending_wc");
-    }
-  }, [network]);
-
-  /** Whether a wallet tap can navigate right now with no await in the way. */
-  function isReadyToTap(): boolean {
-    return isPairingFresh(readyRef.current?.expiresAt);
-  }
-
-  function schedulePairingRefresh(expiresAt: number) {
-    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-    const delay = expiresAt - PAIRING_STALE_MARGIN_MS - Date.now();
-    refreshTimerRef.current = setTimeout(
-      () => void beginPairing({ silent: true }),
-      Math.max(delay, 1_000),
-    );
-  }
-
-  function beginPairing({ silent = false }: { silent?: boolean } = {}): Promise<void> {
-    // Join the attempt already running rather than racing a second one.
-    if (pairingInFlightRef.current) return pairingInFlightRef.current;
-
-    const attempt = (async () => {
-      readyRef.current = null;
-      setPairingState("preparing");
-      try {
-        const { client, module: walletConnectModule, method } = await ensureWalletConnect();
-        if (!client || !walletConnectModule) throw new Error(WALLET_CONNECT_UNCONFIGURED);
-
-        // A pairing is always prepared, even when a reusable session exists:
-        // the wallet is not chosen until the tap, and only then can a session
-        // be matched to it. An unused pairing simply expires.
-        const { uri, approval } = await client.connect({
-          requiredNamespaces: {
-            stellar: {
-              methods: [method],
-              chains: [stellarChainId(network)],
-              events: [],
-            },
-          },
-        });
-        if (!uri) throw new Error("WalletConnect returned no pairing URI");
-        const expiresAt = pairingExpiresAt(uri);
-        readyRef.current = { uri, approval, expiresAt };
-        setPairingState("ready");
-        schedulePairingRefresh(expiresAt);
-      } catch (err) {
-        setPairingState("failed");
-        // On page load nobody has asked for a wallet yet, so a toast and a
-        // trigger_failed event would both be noise. The retry when the picker
-        // opens is the one that reports.
-        if (!silent) {
-          trackTriggerFailure(err);
-          toastError(err, "Connection failed");
-        }
-      } finally {
-        pairingInFlightRef.current = null;
-      }
-    })();
-
-    pairingInFlightRef.current = attempt;
+  const isCurrent = (attempt: Attempt) =>
+    activeAttemptRef.current === attempt && !attempt.controller.signal.aborted;
+  const check = (attempt: Attempt) => {
+    attempt.controller.signal.throwIfAborted();
+    if (activeAttemptRef.current !== attempt) throw new Error("Wallet action ended.");
+  };
+  function createAttempt(startedAt = Date.now()): Attempt {
+    const attempt: Attempt = {
+      controller: new AbortController(),
+      stage: "wallet",
+      startedAt,
+      dispatched: false,
+      handoffStarted: false,
+    };
+    activeAttemptRef.current = attempt;
     return attempt;
   }
-
-  // Synchronous by design: the scheme navigation has to happen inside the tap's
-  // user activation, so nothing may be awaited before window.open. Everything
-  // that awaits lives in completeMobileConnect.
-  function openMobileWallet(walletId: string) {
-    const deepLink = WALLET_DEEP_LINKS[walletId];
-    if (!deepLink) {
-      toast.error("Unknown wallet");
-      return;
-    }
-    selectedWalletRef.current = walletId;
-
-    // A stored session is deliberately NOT reused here. Nothing in WalletConnect
-    // v2 attests a session's wallet to the dApp -- peer metadata is self-reported
-    // and Verify attests our origin to the wallet, not the reverse -- so reusing
-    // one could silently connect a wallet the user did not tap. Always pairing
-    // costs a returning user one approval; they must open the wallet to sign
-    // either way (#598 review).
-    //
-    // Freshness is rechecked here, not just when the picker opened: a picker
-    // left open outlives a five-minute pairing, and handing the wallet a dead
-    // URI reproduces the original #594 silence. The refresh timer normally
-    // prevents this; this is the backstop.
-    const pairing = readyRef.current;
-    if (!pairing || !isPairingFresh(pairing.expiresAt)) {
-      void beginPairing();
-      return;
-    }
-
-    setPendingWallet(walletId);
-    setBusy(true);
-    sessionStorage.setItem(
-      "paiflow_pending_wc",
-      JSON.stringify({ network, timestamp: Date.now(), walletId }),
-    );
-    window.open(deepLink(pairing.uri), "_self", "noreferrer noopener");
-    void completeMobileConnect({ pairing });
-  }
-
-  async function completeMobileConnect({
-    pairing,
-  }: {
-    pairing: { approval: () => Promise<{ topic: string }> };
-  }) {
-    try {
-      const { kit, module: walletConnectModule, client } = await ensureWalletConnect();
-      if (!client || !walletConnectModule) throw new Error(WALLET_CONNECT_UNCONFIGURED);
-      kit.setWallet("wallet_connect");
-
-      const session = await Promise.race([
-        pairing.approval(),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Wallet connection timed out")), 60_000),
-        ),
-      ]);
-      readyRef.current = null;
-      setPairingState("idle");
-      walletConnectModule.setSession(session.topic);
-      sessionStorage.removeItem("paiflow_pending_wc");
-      // The pairing is spent; line up a fresh one for the next attempt.
-      void beginPairing({ silent: true });
-
-      setShowPicker(false);
-      const { address } = await kit.getAddress();
-      toast.success(`Connected: ${address.slice(0, 6)}...${address.slice(-4)}`);
-      void trackWalletConnection({
-        address,
-        network,
-        walletId: selectedWalletRef.current ?? "wallet_connect",
-        surface: "trigger",
-      });
-      await submitTrigger(address, kit, () => setShowOpenWallet(true));
-    } catch (err) {
-      trackTriggerFailure(err);
-      toastError(err, "Connection failed");
-      sessionStorage.removeItem("paiflow_pending_wc");
-    } finally {
+  function finish(attempt: Attempt) {
+    if (activeAttemptRef.current !== attempt) return;
+    activeAttemptRef.current = null;
+    if (!attempt.controller.signal.aborted) {
       setBusy(false);
-      setPendingWallet(null);
       setShowPicker(false);
+      setPendingWallet(null);
       setShowOpenWallet(false);
     }
   }
+  function fail(error: unknown, attempt: Attempt, fallback: string) {
+    if (!isCurrent(attempt)) return;
+    const classified = classifyError(error);
+    track("trigger_failed", {
+      deployment_id: deploymentId,
+      stage: attempt.stage,
+      error_class: classified.errorClass,
+      error_code: classified.errorCode,
+      ...(attempt.txHash ? { tx_hash: attempt.txHash } : {}),
+    });
+    toastError(error, fallback);
+  }
+  // This signal owns UI/preparation only. Dispatched hashes reconcile without it.
+  useLayoutEffect(() => {
+    setBusy(false);
+    setShowPicker(false);
+    setPendingWallet(null);
+    setShowOpenWallet(false);
+    return () => {
+      activeAttemptRef.current?.controller.abort();
+      activeAttemptRef.current = null;
+    };
+  }, [boundAction, disabled]);
 
+  function readAllowance(): AllowancePending | null {
+    const raw = localStorage.getItem(allowanceStorageKey);
+    if (raw === null) return null;
+    const value: unknown = JSON.parse(raw);
+    if (
+      !value ||
+      typeof value !== "object" ||
+      !("txHash" in value) ||
+      typeof value.txHash !== "string" ||
+      !/^[a-f0-9]{64}$/.test(value.txHash) ||
+      !("intent" in value) ||
+      typeof value.intent !== "string" ||
+      !value.intent
+    )
+      throw new Error("Stored approval status is invalid. Resolve it before approving again.");
+    return { txHash: value.txHash, intent: value.intent, ...readSigningRecovery(value) };
+  }
+  function saveAllowance(saved: AllowancePending) {
+    if (readAllowance()) throw new Error("Resolve the pending approval before approving again.");
+    localStorage.setItem(
+      allowanceStorageKey,
+      JSON.stringify({ txHash: saved.txHash, intent: saved.intent, ...readSigningRecovery(saved) }),
+    );
+    const actual = readAllowance();
+    if (actual?.txHash !== saved.txHash || actual.intent !== saved.intent)
+      throw new Error("Approval status could not be saved; no transaction was submitted.");
+    window.dispatchEvent(new Event(CONTRACT_CALL_PENDING_EVENT));
+  }
+  function rejectAllowanceSigning(attempt: SigningAttempt) {
+    if (isSigningAttempt(readAllowance(), attempt)) localStorage.removeItem(allowanceStorageKey);
+    window.dispatchEvent(new Event(CONTRACT_CALL_PENDING_EVENT));
+  }
+  function markAllowanceSubmitted(attempt: SigningAttempt) {
+    const actual = readAllowance();
+    if (!isSigningAttempt(actual, attempt)) throw new Error("Signing attempt ended or changed.");
+    localStorage.setItem(allowanceStorageKey, JSON.stringify({ ...actual, phase: "submitted" }));
+    const saved = readAllowance();
+    if (
+      saved?.txHash !== attempt.txHash ||
+      saved.phase !== "submitted" ||
+      saved.attemptId !== attempt.attemptId
+    )
+      throw new Error("Approval status could not be saved. No transaction was submitted.");
+    window.dispatchEvent(new Event(CONTRACT_CALL_PENDING_EVENT));
+  }
+  function clearAllowance(hash: string) {
+    if (readAllowance()?.txHash === hash) localStorage.removeItem(allowanceStorageKey);
+    window.dispatchEvent(new Event(CONTRACT_CALL_PENDING_EVENT));
+  }
+  function loadPending() {
+    try {
+      const generic = readPendingContractCall(pendingKey);
+      const allowance = isPublicAllowance ? readAllowance() : null;
+      setPendingHash(generic?.txHash ?? null);
+      setPendingAllowance(allowance);
+      const otherAllowance = !isPublicAllowance && readAllowancePendingHash(deploymentId, network);
+      const request = readPendingDeploymentRequest(
+        deploymentRequestPendingKey(deploymentId, network),
+      );
+      setStorageBlocked(Boolean(otherAllowance) || Boolean(request));
+      if (request)
+        setStatusMessage(
+          "A deployment request is unresolved. Check the original recipient-update status before another action.",
+        );
+      if (otherAllowance && !request)
+        setStatusMessage(
+          `Approval ${otherAllowance} is unresolved. Check its status on the allowance page before starting another action.`,
+        );
+      if (generic?.phase === "signing")
+        setStatusMessage(
+          `Signing outcome is unknown for ${generic.txHash}. No submission is recorded. Check its status before another action.`,
+        );
+      else if (!otherAllowance && !request) setStatusMessage(null);
+      if (allowance?.phase === "signing")
+        setAllowanceMessage(
+          `Signing outcome is unknown for ${allowance.txHash}. No submission is recorded. Check approval status before another action.`,
+        );
+      else setAllowanceMessage(null);
+      return { generic, allowance };
+    } catch {
+      setStorageBlocked(true);
+      setStatusMessage(
+        "Transaction status storage is unavailable or invalid. Resolve it before starting another action.",
+      );
+      throw new Error("Transaction status storage is unavailable or invalid.");
+    } finally {
+      setStorageReady(true);
+    }
+  }
+  function trackSuccess(attempt: Attempt, address: string) {
+    if (!isCurrent(attempt) || !attempt.txHash) return;
+    track("trigger_succeeded", {
+      deployment_id: deploymentId,
+      tx_hash: attempt.txHash,
+      signer_address: address,
+      elapsed_ms: Date.now() - attempt.startedAt,
+    });
+  }
+  async function reconcileHash(
+    hash: string,
+    current: () => boolean,
+    onConfirmed?: () => void,
+    onFailed?: (error: Error) => void,
+    phase?: SigningRecovery["phase"],
+  ) {
+    try {
+      const outcome = await pollTxStatus(deploymentId, hash);
+      if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
+        throw new Error("Transaction finality is unknown.");
+      clearPendingContractCall(pendingKey, hash);
+      if (current()) {
+        setStatusMessage(null);
+        if (outcome.status === "SUCCESS") {
+          toast.success(
+            mode === "allowance"
+              ? "Allowance approved!"
+              : isDeposit
+                ? "Deposited!"
+                : "Distribution triggered!",
+          );
+          onConfirmed?.();
+        } else {
+          const error = new Error(outcome.errorMessage ?? "Transaction failed on the network");
+          if (onFailed) onFailed(error);
+          else toastError(error, "Transaction failed");
+        }
+      }
+    } catch {
+      if (current())
+        setStatusMessage(
+          phase === "signing"
+            ? `Signing outcome is still unknown for ${hash}. No submission is recorded. Check its status before another action.`
+            : `Confirmation is still unknown for ${hash}. Check its status before starting another action.`,
+        );
+    }
+  }
+  async function reconcileAllowance(
+    saved: AllowancePending,
+    current: () => boolean,
+    onConfirmed?: () => void,
+  ) {
+    if (current()) setAllowanceMessage(`Checking approval ${saved.txHash}`);
+    try {
+      const outcome = await pollTxStatus(
+        deploymentId,
+        saved.txHash,
+        undefined,
+        `/api/deployments/${deploymentId}/subscription-allowance/status?intent=${encodeURIComponent(saved.intent)}`,
+      );
+      if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
+        throw new Error("Approval finality is unknown.");
+      clearAllowance(saved.txHash);
+      if (current()) {
+        if (outcome.status === "SUCCESS") {
+          setAllowanceMessage(`Allowance confirmed: ${saved.txHash}`);
+          toast.success("Allowance approved!");
+          onConfirmed?.();
+        } else
+          setAllowanceMessage(
+            `${outcome.errorMessage ?? "Approval failed on the network"}: ${saved.txHash}. You can try again.`,
+          );
+      }
+    } catch {
+      if (current())
+        setAllowanceMessage(
+          saved.phase === "signing"
+            ? `Signing outcome is still unknown for ${saved.txHash}. No submission is recorded. Check approval status before another action.`
+            : `Confirmation is still unknown for ${saved.txHash}. Check its status before approving again.`,
+        );
+    }
+  }
+  async function checkPendingStatus() {
+    if (activeAttemptRef.current && !activeAttemptRef.current.controller.signal.aborted) return;
+    const attempt = createAttempt();
+    setBusy(true);
+    try {
+      await withContractCallLock(pendingKey, async () => {
+        const generic = readPendingContractCall(pendingKey);
+        const allowance = isPublicAllowance ? readAllowance() : null;
+        if (allowance) await reconcileAllowance(allowance, () => isCurrent(attempt));
+        if (generic)
+          await reconcileHash(
+            generic.txHash,
+            () => isCurrent(attempt),
+            undefined,
+            undefined,
+            generic.phase,
+          );
+      });
+    } catch {
+      if (isCurrent(attempt))
+        setStatusMessage(
+          "Another tab may be checking this transaction. Its status remains unresolved.",
+        );
+    } finally {
+      finish(attempt);
+    }
+  }
+  useEffect(() => {
+    setStorageReady(false);
+    setStatusMessage(null);
+    setAllowanceMessage(null);
+    const refresh = () => {
+      try {
+        loadPending();
+      } catch {
+        /* Fail closed. */
+      }
+    };
+    window.addEventListener("storage", refresh);
+    window.addEventListener(CONTRACT_CALL_PENDING_EVENT, refresh);
+    try {
+      const saved = loadPending();
+      if (saved.generic || saved.allowance) void checkPendingStatus();
+    } catch {
+      /* No signing without reliable recovery state. */
+    }
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener(CONTRACT_CALL_PENDING_EVENT, refresh);
+    };
+    // A remount only reconciles recorded hashes; never prepares or resubmits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey, isPublicAllowance]);
+
+  async function withAttempt(attempt: Attempt, action: () => Promise<void>) {
+    await withContractCallLock(pendingKey, async () => {
+      let onAbort!: () => void;
+      const cancelled = new Promise<never>((_resolve, reject) => {
+        onAbort = () => {
+          if (!attempt.dispatched) reject(new Error("Action cancelled before submission."));
+        };
+        attempt.controller.signal.addEventListener("abort", onAbort, { once: true });
+        if (attempt.controller.signal.aborted) onAbort();
+      });
+      const execute = async () => {
+        check(attempt);
+        assertNoPendingDeploymentRequest(deploymentId, network);
+        if (readPendingContractCall(pendingKey) || readAllowancePendingHash(deploymentId, network))
+          throw new Error("Resolve the pending transaction before starting another action.");
+        await action();
+      };
+      try {
+        await Promise.race([execute(), cancelled]);
+      } finally {
+        attempt.controller.signal.removeEventListener("abort", onAbort);
+      }
+    });
+  }
+  async function submitTrigger(
+    address: string,
+    signer: Signer,
+    attempt: Attempt,
+    onAwaitingSignature?: () => void,
+  ) {
+    check(attempt);
+    attempt.stage = "prepare";
+    toast.info("Preparing transaction...");
+    const preparePath =
+      mode === "allowance"
+        ? `/api/deployments/${deploymentId}/subscription-allowance`
+        : `/api/deployments/${deploymentId}/trigger`;
+    const submitPath =
+      mode === "allowance"
+        ? `/api/deployments/${deploymentId}/subscription-allowance/submit`
+        : `/api/deployments/${deploymentId}/submit-trigger`;
+    const prepared = await fetch(preparePath, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ amount, userAddress: address }),
+      signal: attempt.controller.signal,
+    });
+    const body: unknown = await prepared.json();
+    check(attempt);
+    if (!prepared.ok) throw apiError(body, "Failed to prepare transaction");
+    const data = body && typeof body === "object" && "data" in body ? body.data : null;
+    if (!data || typeof data !== "object")
+      throw new Error("Invalid prepared transaction response.");
+    const xdr = "xdr" in data ? data.xdr : "unsignedXdr" in data ? data.unsignedXdr : null;
+    const passphrase = "networkPassphrase" in data ? data.networkPassphrase : null;
+    if (typeof xdr !== "string" || !xdr || typeof passphrase !== "string")
+      throw new Error("Invalid prepared transaction response.");
+    try {
+      if (!lanternFrameRef.current) localStorage.removeItem("WALLETCONNECT_DEEPLINK_CHOICE");
+    } catch {
+      /* No redirect hints are needed. */
+    }
+    // Verify the server's opaque allowance protocol before recording its signing attempt.
+    const intent = isPublicAllowance && "intent" in data ? data.intent : undefined;
+    const quotedHash = isPublicAllowance && "txHash" in data ? data.txHash : undefined;
+    if (
+      isPublicAllowance &&
+      (typeof intent !== "string" || !intent || typeof quotedHash !== "string")
+    )
+      throw new Error("Missing allowance approval intent.");
+    onAwaitingSignature?.();
+    attempt.stage = "sign";
+    toast.info("Awaiting signature...");
+    const signed = await signWithRecovery({
+      network,
+      xdr,
+      address,
+      networkPassphrase: passphrase,
+      check: () => check(attempt),
+      save: (signing) => {
+        assertNoPendingDeploymentRequest(deploymentId, network);
+        if (
+          isPublicAllowance
+            ? readPendingContractCall(pendingKey)
+            : readAllowancePendingHash(deploymentId, network)
+        )
+          throw new Error("Resolve the pending transaction before starting another action.");
+        try {
+          if (isPublicAllowance) {
+            if (quotedHash !== signing.txHash)
+              throw new Error("Mismatched allowance approval intent.");
+            saveAllowance({ ...signing, intent: intent as string });
+          } else savePendingContractCall(pendingKey, signing);
+        } catch (error) {
+          setStorageBlocked(true);
+          setStatusMessage("Transaction status could not be saved. No signature was requested.");
+          throw error;
+        }
+      },
+      read: () => (isPublicAllowance ? readAllowance() : readPendingContractCall(pendingKey)),
+      clearRejected: (signing) =>
+        isPublicAllowance
+          ? rejectAllowanceSigning(signing)
+          : rejectPendingContractCallSigning(pendingKey, signing),
+      sign: () =>
+        signer.signTransaction(xdr, {
+          address,
+          networkPassphrase: passphrase,
+          ...(lanternRef.current ? { signal: attempt.controller.signal } : {}),
+        }),
+    });
+    check(attempt);
+    const { txHash } = signed.attempt;
+    attempt.txHash = txHash;
+    attempt.stage = "submit";
+    assertNoPendingDeploymentRequest(deploymentId, network);
+    // The record written above is our own reservation; only the other protocol blocks it.
+    if (
+      isPublicAllowance
+        ? readPendingContractCall(pendingKey)
+        : readAllowancePendingHash(deploymentId, network)
+    )
+      throw new Error("Resolve the pending transaction before starting another action.");
+    if (isPublicAllowance) {
+      const saved = { ...signed.attempt, intent: intent as string, phase: "submitted" as const };
+      markAllowanceSubmitted(signed.attempt);
+      check(attempt);
+      attempt.dispatched = true;
+      toast.info("Submitting transaction...");
+      // This established protocol retains its scoped intent separately. A 4xx
+      // response is a definite pre-send refusal; transport/5xx remains unknown.
+      const sending = (async (): Promise<Error | null> => {
+        try {
+          const response = await fetch(submitPath, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ signedXdr: signed.signedTxXdr, intent: saved.intent }),
+          });
+          const result = await response.json();
+          if (!response.ok && response.status >= 400 && response.status < 500) {
+            clearAllowance(txHash);
+            if (isCurrent(attempt)) setAllowanceMessage(null);
+            return apiError(result, "Approval refused");
+          }
+        } catch {
+          /* Transport/5xx never proves the bytes were not sent. */
+        }
+        return null;
+      })();
+      // Preserve immediate definite refusals without letting a lost POST hold
+      // reconciliation forever. This timer starts reads; it never clears state.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const first = await Promise.race([
+        sending.then((refusal) => ({ settled: true, refusal })),
+        new Promise<{ settled: boolean; refusal: Error | null }>((resolve) => {
+          timer = setTimeout(() => resolve({ settled: false, refusal: null }), 2000);
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+      if (first.refusal) throw first.refusal;
+      attempt.stage = "status_poll";
+      const reconciling = reconcileAllowance(
+        saved,
+        () => isCurrent(attempt),
+        () => trackSuccess(attempt, address),
+      );
+      if (!first.settled) {
+        const lateRefusal = await Promise.race([sending, reconciling.then(() => null)]);
+        if (lateRefusal) throw lateRefusal;
+      }
+      await reconciling;
+      return;
+    }
+    markPendingContractCallSubmitted(pendingKey, signed.attempt);
+    check(attempt);
+    attempt.dispatched = true;
+    toast.info("Submitting transaction...");
+    // Only public hash state survives this boundary. Neither UI cancellation,
+    // response loss nor a different response hash can discard/replace it.
+    try {
+      void fetch(submitPath, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ signedXdr: signed.signedTxXdr }),
+      }).catch(() => {});
+    } catch {
+      // Even a synchronous transport error cannot prove non-dispatch.
+    }
+    attempt.stage = "status_poll";
+    await reconcileHash(
+      txHash,
+      () => isCurrent(attempt),
+      () => trackSuccess(attempt, address),
+      (error) => {
+        attempt.stage = "onchain";
+        fail(error, attempt, "Transaction failed");
+      },
+    );
+  }
+  function rememberMobileSession(session: MobileWalletSession, attempt: Attempt) {
+    check(attempt);
+    setConnectedWallet(session);
+    try {
+      localStorage.setItem(mobileSessionKey, JSON.stringify(session));
+    } catch {
+      /* Session reuse is optional. */
+    }
+  }
+  function removeWalletReturn(raw: string) {
+    try {
+      if (sessionStorage.getItem(PENDING_WALLET_RETURN_KEY) === raw)
+        sessionStorage.removeItem(PENDING_WALLET_RETURN_KEY);
+    } catch {
+      /* Financial recovery never depends on this pairing hint. */
+    }
+  }
+  async function runDesktopFlow(attempt: Attempt) {
+    await withAttempt(attempt, async () => {
+      const shared = await getWalletKit(network);
+      check(attempt);
+      const connection = await connectSelectedWallet(shared, network, attempt.controller.signal);
+      check(attempt);
+      if (!connection) {
+        toast.warning("Connection cancelled");
+        return;
+      }
+      toast.success(
+        `Connected: ${connection.address.slice(0, 6)}...${connection.address.slice(-4)}`,
+      );
+      void trackWalletConnection({
+        address: connection.address,
+        network,
+        walletId: connection.walletId,
+        surface: "trigger",
+      });
+      await submitTrigger(connection.address, connection, attempt);
+    });
+  }
+
+  function schedulePairingRefresh(expiresAt: number, epoch: number) {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(
+      () => {
+        if (prewarmEpochRef.current === epoch) void beginPairing({ silent: true });
+      },
+      Math.max(expiresAt - PAIRING_STALE_MARGIN_MS - Date.now(), 1000),
+    );
+  }
+  function beginPairing({ silent = false }: { silent?: boolean } = {}): Promise<void> {
+    if (pairingInFlightRef.current) return pairingInFlightRef.current;
+    const epoch = prewarmEpochRef.current;
+    const current = () => prewarmEpochRef.current === epoch;
+    let work!: Promise<void>;
+    work = (async () => {
+      if (!current()) return;
+      readyRef.current = null;
+      setPairingState("preparing");
+      try {
+        const { client, module, method } = await getWalletKit(network);
+        if (!current()) return;
+        if (!client || !module) throw new Error(WALLET_CONNECT_UNCONFIGURED);
+        const { uri, approval } = await client.connect({
+          requiredNamespaces: {
+            stellar: { methods: [method], chains: [stellarChainId(network)], events: [] },
+          },
+        });
+        if (!current()) return;
+        if (!uri) throw new Error("WalletConnect returned no pairing URI");
+        const expiresAt = pairingExpiresAt(uri);
+        readyRef.current = { uri, approval, expiresAt, network };
+        setPairingState("ready");
+        schedulePairingRefresh(expiresAt, epoch);
+      } catch (error) {
+        if (current()) {
+          setPairingState("failed");
+          if (!silent) toastError(error, "Connection failed");
+        }
+      } finally {
+        if (pairingInFlightRef.current === work) pairingInFlightRef.current = null;
+      }
+    })();
+    pairingInFlightRef.current = work;
+    return work;
+  }
+  useEffect(() => {
+    const epoch = ++prewarmEpochRef.current;
+    readyRef.current = null;
+    pairingInFlightRef.current = null;
+    setConnectedWallet(null);
+    if (!lanternFrameRef.current && isMobile())
+      void getWalletKit(network)
+        .then(({ client }) => {
+          if (prewarmEpochRef.current !== epoch) return;
+          let remembered: MobileWalletSession | null = null;
+          try {
+            remembered =
+              client &&
+              approvedMobileSession(
+                JSON.parse(localStorage.getItem(mobileSessionKey) ?? "null"),
+                client.session.values,
+                network,
+              );
+          } catch {
+            /* Optional session storage. */
+          }
+          if (remembered) setConnectedWallet(remembered);
+          else void beginPairing({ silent: true });
+        })
+        .catch(() => {
+          if (prewarmEpochRef.current === epoch) void beginPairing({ silent: true });
+        });
+    return () => {
+      prewarmEpochRef.current++;
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+    // Pairings belong to the network, not changing amount/render callbacks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [network]);
+
+  function openMobileWallet(walletId: string) {
+    const attempt = activeAttemptRef.current;
+    if (
+      !attempt ||
+      !isCurrent(attempt) ||
+      busy ||
+      attempt.handoffStarted ||
+      !mobileWalletLink(walletId)
+    )
+      return;
+    const pairing = readyRef.current;
+    if (!pairing || pairing.network !== network || !isPairingFresh(pairing.expiresAt)) {
+      void beginPairing();
+      return;
+    }
+    try {
+      assertNoPendingDeploymentRequest(deploymentId, network);
+      if (readPendingContractCall(pendingKey) || readAllowancePendingHash(deploymentId, network))
+        return;
+    } catch {
+      setStorageBlocked(true);
+      return;
+    }
+    const pairingTopic = /^wc:([^@]+)@2\?/u.exec(pairing.uri)?.[1];
+    if (!pairingTopic) {
+      toast.error("Invalid wallet pairing URI");
+      return;
+    }
+    const raw = JSON.stringify({
+      boundAction,
+      network,
+      timestamp: attempt.startedAt,
+      walletId,
+      pairingTopic,
+    });
+    try {
+      sessionStorage.setItem(PENDING_WALLET_RETURN_KEY, raw);
+    } catch {
+      /* Current-page pairing still works without reload recovery. */
+    }
+    // A native handoff consumes this approval. Even if it resolves after
+    // cancellation, a later wallet choice must create its own fresh pairing.
+    readyRef.current = null;
+    setPairingState("idle");
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    attempt.handoffStarted = true;
+    selectedWalletRef.current = walletId;
+    setPendingWallet(walletId);
+    setBusy(true);
+    // Nothing awaited before native navigation: Android requires this tap.
+    window.open(mobileWalletLink(walletId, pairing.uri)!, "_self", "noreferrer noopener");
+    void completeMobileConnect(pairing, attempt, walletId, raw);
+  }
+  async function completeMobileConnect(
+    pairing: Pairing,
+    attempt: Attempt,
+    walletId: string,
+    raw: string,
+  ) {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await withAttempt(attempt, async () => {
+        const { client } = await getWalletKit(network);
+        check(attempt);
+        if (!client) throw new Error(WALLET_CONNECT_UNCONFIGURED);
+        const session = await Promise.race([
+          pairing.approval(),
+          new Promise<never>((_resolve, reject) => {
+            timeout = setTimeout(() => reject(new Error("Wallet connection timed out")), 60000);
+          }),
+        ]);
+        check(attempt);
+        const approved = walletConnectIdentity(client, network, session.topic);
+        const connection = walletConnectConnection(
+          client,
+          network,
+          approved,
+          attempt.controller.signal,
+        );
+        readyRef.current = null;
+        setPairingState("idle");
+        if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+        removeWalletReturn(raw);
+        rememberMobileSession({ ...approved, walletId }, attempt);
+        setShowPicker(false);
+        void trackWalletConnection({
+          address: approved.address,
+          network,
+          walletId,
+          surface: "trigger",
+        });
+        await submitTrigger(approved.address, connection, attempt, () => setShowOpenWallet(true));
+      });
+    } catch (error) {
+      fail(error, attempt, "Connection failed");
+      removeWalletReturn(raw);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+      finish(attempt);
+    }
+  }
+  async function continueMobileSession() {
+    const attempt = activeAttemptRef.current;
+    if (!attempt || !isCurrent(attempt) || !connectedWallet || busy || attempt.handoffStarted)
+      return;
+    attempt.handoffStarted = true;
+    setBusy(true);
+    setShowPicker(false);
+    selectedWalletRef.current = connectedWallet.walletId;
+    let reconnect = false;
+    try {
+      assertNoPendingDeploymentRequest(deploymentId, network);
+      if (readPendingContractCall(pendingKey) || readAllowancePendingHash(deploymentId, network))
+        throw new Error("Resolve the pending transaction before starting another action.");
+      const cached = getCachedWalletKit(network)?.client;
+      const approved =
+        cached && approvedMobileSession(connectedWallet, cached.session.values, network);
+      const link = approved && mobileWalletLink(approved.walletId);
+      if (link) window.open(link, "_self");
+      await withAttempt(attempt, async () => {
+        const { client } = await getWalletKit(network);
+        check(attempt);
+        const session =
+          client && approvedMobileSession(connectedWallet, client.session.values, network);
+        if (!client || !session) {
+          setConnectedWallet(null);
+          setShowPicker(true);
+          void beginPairing();
+          reconnect = true;
+          toast.info("Your wallet connection ended. Connect again to continue.");
+          return;
+        }
+        const connection = walletConnectConnection(
+          client,
+          network,
+          session,
+          attempt.controller.signal,
+        );
+        await submitTrigger(session.address, connection, attempt, () => setShowOpenWallet(true));
+      });
+    } catch (error) {
+      fail(error, attempt, "Payment failed");
+    } finally {
+      if (reconnect && isCurrent(attempt)) {
+        attempt.handoffStarted = false;
+        setBusy(false);
+        setShowOpenWallet(false);
+      } else finish(attempt);
+    }
+  }
+  useEffect(() => {
+    if (disabled || lanternFrameRef.current) return;
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem(PENDING_WALLET_RETURN_KEY);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      removeWalletReturn(raw);
+      return;
+    }
+    const saved = pendingWalletReturn(data, boundAction, network);
+    if (!saved) {
+      removeWalletReturn(raw);
+      toast.info("Reconnect your wallet to confirm this action.");
+      return;
+    }
+    try {
+      assertNoPendingDeploymentRequest(deploymentId, network);
+      if (readPendingContractCall(pendingKey) || readAllowancePendingHash(deploymentId, network))
+        return;
+    } catch {
+      return;
+    }
+    if (activeAttemptRef.current) return;
+    const attempt = createAttempt(saved.timestamp);
+    selectedWalletRef.current = saved.walletId;
+    setBusy(true);
+    const capturedRaw = raw;
+    void (async () => {
+      try {
+        await withAttempt(attempt, async () => {
+          const { client } = await getWalletKit(network);
+          check(attempt);
+          if (!client) throw new Error(WALLET_CONNECT_UNCONFIGURED);
+          const sessions = client.session.values.filter(
+            (session) => session.pairingTopic === saved.pairingTopic,
+          );
+          if (sessions.length !== 1)
+            throw new Error(
+              "No unique approved session found after returning from wallet. Reconnect to continue.",
+            );
+          const approved = walletConnectIdentity(client, network, sessions[0]!.topic);
+          const connection = walletConnectConnection(
+            client,
+            network,
+            approved,
+            attempt.controller.signal,
+          );
+          rememberMobileSession({ ...approved, walletId: saved.walletId }, attempt);
+          removeWalletReturn(capturedRaw);
+          await submitTrigger(approved.address, connection, attempt, () => setShowOpenWallet(true));
+        });
+      } catch (error) {
+        removeWalletReturn(capturedRaw);
+        fail(error, attempt, "Connection failed");
+      } finally {
+        finish(attempt);
+      }
+    })();
+    // Resume only a fresh pairing bound to this exact visible action.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundAction, disabled]);
   async function onTrigger() {
-    if (showPicker) return;
-    if (!amount || !/^\d+$/.test(amount) || amount === "0") {
+    if (
+      disabled ||
+      showPicker ||
+      !storageReady ||
+      storageBlocked ||
+      pendingHash ||
+      pendingAllowanceHash ||
+      activeAttemptRef.current
+    )
+      return;
+    if (!amount || !/^\d+$/.test(amount) || BigInt(amount) <= 0n) {
       toast.error("Enter a valid amount");
       return;
     }
-    abortRef.current?.abort();
+    if (lanternFrameRef.current && network !== "testnet") {
+      toast.error(
+        "Lantern public payments currently support Testnet only. Open a Testnet deployment in Lantern.",
+      );
+      return;
+    }
+    if (lanternFrameRef.current && !lanternRef.current) {
+      toast.error("Lantern is unavailable in this frame. Reload Paiflow in Lantern's Apps tab.");
+      return;
+    }
+    const attempt = createAttempt();
     setShowOpenWallet(false);
-    attemptRef.current = { stage: "wallet", startedAt: Date.now() };
     track("trigger_started", { deployment_id: deploymentId, mode, amount_stroops: amount });
-
-    if (isMobile()) {
-      setShowPicker(true);
-      // Pairing normally happened on load; re-pair only if it has gone stale,
-      // expired, or never succeeded.
-      if (isReadyToTap()) {
-        setPairingState("ready");
-      } else {
-        void beginPairing();
+    if (lanternRef.current) {
+      const wallet = lanternRef.current;
+      selectedWalletRef.current = "lantern";
+      setBusy(true);
+      try {
+        await withAttempt(attempt, async () => {
+          const { address } = await wallet.getAddress({ signal: attempt.controller.signal });
+          check(attempt);
+          void trackWalletConnection({ address, network, walletId: "lantern", surface: "trigger" });
+          await submitTrigger(address, wallet, attempt);
+        });
+      } catch (error) {
+        fail(error, attempt, isDeposit ? "Deposit failed" : "Trigger failed");
+      } finally {
+        finish(attempt);
       }
+    } else if (isMobile()) {
+      setShowPicker(true);
+      if (connectedWallet) return;
+      if (readyRef.current?.network === network && isPairingFresh(readyRef.current.expiresAt))
+        setPairingState("ready");
+      else void beginPairing();
     } else {
       setBusy(true);
       try {
-        await runDesktopFlow();
-      } catch (err) {
-        trackTriggerFailure(err);
-        toastError(err, isDeposit ? "Deposit failed" : "Trigger failed");
+        await runDesktopFlow(attempt);
+      } catch (error) {
+        fail(error, attempt, isDeposit ? "Deposit failed" : "Trigger failed");
       } finally {
-        setBusy(false);
+        finish(attempt);
       }
     }
   }
-
   return (
     <>
       {showPicker && (
@@ -696,53 +1032,61 @@ export function TriggerButton({
                 <p className="text-label-sm text-on-background mt-2 font-medium">
                   {pendingWallet ? `Waiting for ${pendingWallet}…` : "Connecting…"}
                 </p>
+                <p className="text-body-sm text-on-background/60 mt-2 px-4 text-center">
+                  Approve the connection in your wallet, then return here to continue.
+                </p>
               </div>
             )}
             <h3 className="text-label-lg text-on-background mb-1 text-center font-bold">
-              Select Wallet
+              {connectedWallet
+                ? mode === "allowance"
+                  ? "Confirm Approval"
+                  : "Confirm Payment"
+                : "Select Wallet"}
             </h3>
             <p className="text-body-sm text-on-background/60 mb-5 text-center">
-              Choose a wallet to connect
+              {connectedWallet ? "Review and sign in your wallet" : "Choose a wallet to connect"}
             </p>
-            <div className="space-y-3">
-              <button
-                onClick={() => openMobileWallet("freighter")}
-                disabled={busy || pairingState !== "ready"}
-                className="bg-background-2 hover:bg-background-3 disabled:hover:bg-background-2 flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
-              >
-                <img
-                  src="https://stellar.creit.tech/wallet-icons/freighter.png"
-                  alt=""
-                  className="h-10 w-10 rounded-lg"
-                />
-                <span className="text-label-sm text-on-background font-medium">Freighter</span>
-              </button>
-              <button
-                onClick={() => openMobileWallet("lobstr")}
-                disabled={busy || pairingState !== "ready"}
-                className="bg-background-2 hover:bg-background-3 disabled:hover:bg-background-2 flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
-              >
-                <img
-                  src="https://stellar.creit.tech/wallet-icons/lobstr.png"
-                  alt=""
-                  className="h-10 w-10 rounded-lg"
-                />
-                <span className="text-label-sm text-on-background font-medium">LOBSTR</span>
-              </button>
-              <button
-                onClick={() => openMobileWallet("xbull")}
-                disabled={busy || pairingState !== "ready"}
-                className="bg-background-2 hover:bg-background-3 disabled:hover:bg-background-2 flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
-              >
-                <img
-                  src="https://stellar.creit.tech/wallet-icons/xbull.png"
-                  alt=""
-                  className="h-10 w-10 rounded-lg"
-                />
-                <span className="text-label-sm text-on-background font-medium">xBull</span>
-              </button>
-            </div>
-            {pairingState !== "ready" && !busy && (
+            {connectedWallet ? (
+              <div className="space-y-3">
+                <button
+                  onClick={() => void continueMobileSession()}
+                  disabled={busy}
+                  title={connectedWallet.address}
+                  className="bg-primary text-on-primary w-full rounded-xl p-3 font-medium disabled:opacity-50"
+                >
+                  {mode === "allowance" ? "Approve" : "Send"} with{" "}
+                  {connectedWallet.address.slice(0, 6)}…{connectedWallet.address.slice(-4)}
+                </button>
+                <button
+                  onClick={() => {
+                    setConnectedWallet(null);
+                    void beginPairing();
+                  }}
+                  disabled={busy}
+                  className="text-on-background w-full rounded-xl p-3 font-medium disabled:opacity-50"
+                >
+                  Reconnect wallet
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {mobilePickerWallets().map((wallet) => (
+                  <button
+                    key={wallet.id}
+                    onClick={() => openMobileWallet(wallet.id)}
+                    disabled={busy || pairingState !== "ready"}
+                    className="bg-background-2 hover:bg-background-3 disabled:hover:bg-background-2 flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
+                  >
+                    <img src={wallet.icon} alt="" className="h-10 w-10 rounded-lg" />
+                    <span className="text-label-sm text-on-background font-medium">
+                      {wallet.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {!connectedWallet && pairingState !== "ready" && !busy && (
               <p className="text-body-sm text-on-background/60 mt-4 text-center">
                 {pairingState === "failed"
                   ? "Could not reach the wallet network. Close this and try again."
@@ -757,7 +1101,8 @@ export function TriggerButton({
                 // good for five minutes, and a cancel here is usually a change
                 // of mind rather than a failure. An in-flight connect() cannot
                 // be cancelled either way.
-                abortRef.current?.abort();
+                activeAttemptRef.current?.controller.abort();
+                activeAttemptRef.current = null;
               }}
               disabled={busy}
               className="hover:bg-background-2 text-label-sm text-on-background/80 mt-4 w-full rounded-xl py-3 font-medium transition-colors disabled:opacity-50"
@@ -769,7 +1114,15 @@ export function TriggerButton({
       )}
       <button
         onClick={onTrigger}
-        disabled={busy || showPicker}
+        disabled={
+          disabled ||
+          busy ||
+          showPicker ||
+          !storageReady ||
+          storageBlocked ||
+          Boolean(pendingHash) ||
+          Boolean(pendingAllowanceHash)
+        }
         className="bg-primary px-md text-label-md text-on-primary inline-flex w-full items-center justify-center gap-2 rounded-lg py-3 font-mono font-bold transition-all duration-200 hover:-translate-y-px hover:shadow-[0_0_24px_rgba(255,177,196,0.55)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
       >
         {busy ? (
@@ -791,22 +1144,52 @@ export function TriggerButton({
         )}
       </button>
 
-      {isMobile() && showOpenWallet && selectedWalletRef.current && (
+      {statusMessage && (
+        <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
+          {statusMessage}
+        </p>
+      )}
+      {pendingHash && (
         <button
-          onClick={() => {
-            const schemes: Record<string, string> = {
-              freighter: "freighterwallet://",
-              lobstr: "lobstr://",
-              xbull: "xbull://",
-            };
-            const scheme = schemes[selectedWalletRef.current!];
-            if (scheme) window.open(scheme, "_self");
-          }}
-          className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 font-mono text-xs font-bold transition-colors"
+          disabled={busy}
+          className="text-primary mt-3 w-full rounded border p-3 disabled:opacity-50"
+          onClick={() => void checkPendingStatus()}
         >
-          <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-          OPEN {selectedWalletRef.current.toUpperCase()}
+          CHECK TRANSACTION STATUS
         </button>
+      )}
+
+      {isPublicAllowance && allowanceMessage && (
+        <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
+          {allowanceMessage}
+        </p>
+      )}
+      {isPublicAllowance && pendingAllowanceHash && (
+        <button
+          disabled={busy}
+          className="text-primary mt-3 w-full rounded border p-3 disabled:opacity-50"
+          onClick={() => void checkPendingStatus()}
+        >
+          CHECK APPROVAL STATUS
+        </button>
+      )}
+
+      {!lanternFrameRef.current && isMobile() && showOpenWallet && selectedWalletRef.current && (
+        <div>
+          <button
+            onClick={() => {
+              const link = mobileWalletLink(selectedWalletRef.current!);
+              if (link) window.open(link, "_self");
+            }}
+            className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 font-mono text-xs font-bold transition-colors"
+          >
+            <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+            OPEN {selectedWalletRef.current.toUpperCase()} TO SIGN
+          </button>
+          <p role="status" className="text-body-sm text-on-background/60 mt-2 text-center">
+            Approve in your wallet, then switch back to Chrome or your browser to see the result.
+          </p>
+        </div>
       )}
     </>
   );

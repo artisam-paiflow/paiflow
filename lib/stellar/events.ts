@@ -1,44 +1,53 @@
 import "server-only";
+import { projectConfigurationEvent } from "./configuration-events";
+import { projectConditionalRouteEvent } from "./conditional-route-events";
 import { Prisma } from "@prisma/client";
-import { TransactionBuilder, Address, StrKey, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import {
+  FeeBumpTransaction,
+  Transaction,
+  TransactionBuilder,
+  Address,
+  StrKey,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { runDeploymentWork } from "@/lib/deployments/service-work";
+import { AppError } from "@/lib/errors";
 import { EventKind, TemplateKind } from "@prisma/client";
 import { sorobanRpc } from "./client";
 import { db } from "@/lib/db";
+import {
+  subscriptionBillingEmitter,
+  projectSubscriptionCharge,
+  reconcileStoredSubscriptionCharges,
+} from "@/lib/subscription/billing-history";
+import { changesDashboardBalance } from "@/lib/balance-events";
+import { invalidateDashboardBalances } from "@/lib/stellar/dashboard-balance-cache";
 import { redis, eventChannel } from "@/lib/redis";
 import { log } from "@/lib/log";
 import { assetContractId } from "@/lib/stellar/assets";
-import { assetLabel, type FlowGraph } from "@/lib/flows/schema";
+import { assetLabel, FlowGraphSchema, migrateFlowGraph, type FlowGraph } from "@/lib/flows/schema";
 import { stellarPassphrase } from "@/lib/env";
-import { sendEmailNotificationsForEvent } from "@/lib/flows/notifications";
+import { sendEmailNotificationsForTransactions } from "@/lib/flow-notifications";
 import { inboundAssetForContract, type PipelineNodeSnapshot } from "@/lib/flows/event-assets";
-import { createCashOutJob } from "@/lib/offramp/jobs";
-import { bankDetailsFromGraph, eventCreatesOffRampJob } from "@/lib/offramp/cash-out-bank";
-
 // Paranoia buffer: when polling events for the first time we start a few
 // ledgers before the deployment transaction to avoid missing events emitted
 // at the exact ledger of deployment finalization.
 const FIRST_POLL_LEDGER_BUFFER = 200;
-
 type ScValNative = ReturnType<typeof scValToNative>;
-
 type DecodedData = Record<string, ScValNative> | null;
-
 type DecodedEvent = {
   kind: EventKind;
   decodedData: DecodedData;
 };
-
 type EventTopics = (ScValNative | null)[];
-
 type DecodeFn = (topics: EventTopics, value: ScValNative | null) => DecodedData;
-
 type EventEntry = {
   kind: EventKind;
   decode: DecodeFn;
 };
-
 type EventRegistry = Record<string, EventEntry>;
-
 const SPLITTER_REGISTRY: EventRegistry = {
   payout: {
     kind: EventKind.PAYOUT,
@@ -58,7 +67,10 @@ const SPLITTER_REGISTRY: EventRegistry = {
       // 1. distribute(): ("distrib", from), (asset, amount) — value is an object.
       // 2. execute_step()/receive_and_forward(): ("distrib", asset), amount — value is a scalar.
       if (value && typeof value === "object" && !Array.isArray(value)) {
-        const v = value as { 0?: ScValNative; 1?: ScValNative };
+        const v = value as {
+          0?: ScValNative;
+          1?: ScValNative;
+        };
         const from = topic1;
         const asset = v[0] ?? null;
         const amount = v[1] ?? null;
@@ -73,7 +85,10 @@ const SPLITTER_REGISTRY: EventRegistry = {
     kind: EventKind.PAYOUT,
     decode: (topics, value) => {
       if (!value || typeof value !== "object") return null;
-      const v = value as { 0?: ScValNative; 1?: ScValNative };
+      const v = value as {
+        0?: ScValNative;
+        1?: ScValNative;
+      };
       const recipient = topics[1] ?? null;
       const asset = v[0] ?? null;
       const payment = v[1] ?? null;
@@ -106,7 +121,6 @@ const SPLITTER_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const STREAMER_REGISTRY: EventRegistry = {
   deposit: {
     kind: EventKind.RECEIVE,
@@ -155,7 +169,6 @@ const STREAMER_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const CONDITIONAL_REGISTRY: EventRegistry = {
   release: {
     kind: EventKind.PAYOUT,
@@ -173,13 +186,15 @@ const CONDITIONAL_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const PAYER_REGISTRY: EventRegistry = {
   pay: {
     kind: EventKind.PAYOUT,
     decode: (topics, value) => {
       if (!value || typeof value !== "object") return null;
-      const v = value as { 0?: ScValNative; 1?: ScValNative };
+      const v = value as {
+        0?: ScValNative;
+        1?: ScValNative;
+      };
       const recipient = topics[1] ?? null;
       const asset = v[0] ?? null;
       const payment = v[1] ?? null;
@@ -232,7 +247,6 @@ const PAYER_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const SWAPPER_REGISTRY: EventRegistry = {
   swap: {
     kind: EventKind.PAYOUT,
@@ -249,7 +263,6 @@ const SWAPPER_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const YIELD_REGISTRY: EventRegistry = {
   deposit: {
     kind: EventKind.RECEIVE,
@@ -260,7 +273,6 @@ const YIELD_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const DEPOSIT_TRIGGER_REGISTRY: EventRegistry = {
   deposit: {
     kind: EventKind.RECEIVE,
@@ -271,7 +283,6 @@ const DEPOSIT_TRIGGER_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const WEBHOOK_REGISTRY: EventRegistry = {
   deposit: {
     kind: EventKind.RECEIVE,
@@ -298,7 +309,6 @@ const WEBHOOK_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const SUBSCRIPTION_REGISTRY: EventRegistry = {
   charge: {
     kind: EventKind.RECEIVE,
@@ -323,112 +333,6 @@ const SUBSCRIPTION_REGISTRY: EventRegistry = {
     },
   },
 };
-
-const PAYROLL_REGISTRY: EventRegistry = {
-  charge: {
-    kind: EventKind.RECEIVE,
-    decode: (topics, value) => {
-      const employer = topics[1] ?? null;
-      const amount = value ?? null;
-      return employer && amount !== null ? { employer, amount } : null;
-    },
-  },
-  payout: {
-    kind: EventKind.PAYOUT,
-    decode: (topics, value) => {
-      const employer = topics[1] ?? null;
-      const recipients = value ?? null;
-      return employer && recipients !== null ? { employer, recipients } : null;
-    },
-  },
-  recipient_updated: {
-    kind: EventKind.RECIPIENT_UPDATED,
-    decode: (topics, value) => {
-      const admin = topics[1] ?? null;
-      const recipients = value ?? null;
-      return admin && recipients !== null ? { admin, recipients } : null;
-    },
-  },
-  cancel: {
-    kind: EventKind.STATUS_CHANGE,
-    decode: (topics) => {
-      const employer = topics[1] ?? null;
-      return employer ? { employer } : null;
-    },
-  },
-  subscribe: {
-    kind: EventKind.STATUS_CHANGE,
-    decode: (topics) => {
-      const employer = topics[1] ?? null;
-      return employer ? { employer } : null;
-    },
-  },
-  set_relayer: {
-    kind: EventKind.STATUS_CHANGE,
-    decode: (topics, value) => {
-      const admin = topics[1] ?? null;
-      const relayer = value ?? null;
-      return admin && relayer !== null ? { admin, relayer } : null;
-    },
-  },
-  subscriber_updated: {
-    kind: EventKind.STATUS_CHANGE,
-    decode: (topics, value) => {
-      const admin = topics[1] ?? null;
-      const subscriber = value ?? null;
-      return admin ? { admin, subscriber } : null;
-    },
-  },
-  amount_updated: {
-    kind: EventKind.STATUS_CHANGE,
-    decode: (topics, value) => {
-      const admin = topics[1] ?? null;
-      const amount = value ?? null;
-      return admin ? { admin, amount } : null;
-    },
-  },
-  schedule_updated: {
-    kind: EventKind.STATUS_CHANGE,
-    decode: (topics, value) => {
-      const admin = topics[1] ?? null;
-      if (!admin || value === null) return null;
-      let startTime: ScValNative | undefined;
-      let intervalSeconds: ScValNative | undefined;
-      let endTime: ScValNative | undefined;
-      if (Array.isArray(value)) {
-        const v = value as ScValNative[];
-        [startTime, intervalSeconds, endTime] = v;
-      } else if (typeof value === "object") {
-        const v = value as Record<string, ScValNative>;
-        startTime = v[0];
-        intervalSeconds = v[1];
-        endTime = v[2];
-      }
-      return startTime !== undefined && intervalSeconds !== undefined && endTime !== undefined
-        ? { admin, startTime, intervalSeconds, endTime }
-        : { admin };
-    },
-  },
-};
-
-const CASH_OUT_DEV_REGISTRY: EventRegistry = {
-  cash_out: {
-    kind: EventKind.CASH_OUT,
-    decode: (topics, value) => {
-      const source = topics[1] ?? null;
-      const amount = value ?? null;
-      return source && amount !== null ? { source, amount } : null;
-    },
-  },
-  bank_updated: {
-    kind: EventKind.RECIPIENT_UPDATED,
-    decode: (topics) => {
-      const admin = topics[1] ?? null;
-      return admin ? { admin } : null;
-    },
-  },
-};
-
 const ORACLE_REGISTRY: EventRegistry = {
   execute: {
     kind: EventKind.RECEIVE,
@@ -442,7 +346,6 @@ const ORACLE_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const ROUTER_REGISTRY: EventRegistry = {
   route: {
     kind: EventKind.PAYOUT,
@@ -453,7 +356,6 @@ const ROUTER_REGISTRY: EventRegistry = {
     },
   },
 };
-
 const TIMELOCK_REGISTRY: EventRegistry = {
   receive: {
     kind: EventKind.RECEIVE,
@@ -472,7 +374,19 @@ const TIMELOCK_REGISTRY: EventRegistry = {
     },
   },
 };
-
+const TIMELOCK_BRANCH_REGISTRY: EventRegistry = {
+  receive: TIMELOCK_REGISTRY.receive!,
+  release: {
+    kind: EventKind.PAYOUT,
+    // The third topic names the list the release paid: "before" or "after".
+    decode: (topics, value) => {
+      const admin = topics[1] ?? null;
+      const branch = topics[2] ?? null;
+      const balance = value ?? null;
+      return admin && branch && balance !== null ? { admin, branch, balance } : null;
+    },
+  },
+};
 const MULTISIG_REGISTRY: EventRegistry = {
   receive: {
     kind: EventKind.RECEIVE,
@@ -497,7 +411,6 @@ const MULTISIG_REGISTRY: EventRegistry = {
     },
   },
 };
-
 function getRegistry(templateKind: TemplateKind): EventRegistry {
   switch (templateKind) {
     case TemplateKind.SPLITTER:
@@ -518,24 +431,20 @@ function getRegistry(templateKind: TemplateKind): EventRegistry {
       return WEBHOOK_REGISTRY;
     case TemplateKind.SUBSCRIPTION:
       return SUBSCRIPTION_REGISTRY;
-    case TemplateKind.PAYROLL:
-      return PAYROLL_REGISTRY;
     case TemplateKind.ORACLE:
       return ORACLE_REGISTRY;
     case TemplateKind.ROUTER:
       return ROUTER_REGISTRY;
     case TemplateKind.TIMELOCK:
       return TIMELOCK_REGISTRY;
+    case TemplateKind.TIMELOCK_BRANCH:
+      return TIMELOCK_BRANCH_REGISTRY;
     case TemplateKind.MULTISIG:
       return MULTISIG_REGISTRY;
-    case TemplateKind.CASH_OUT_DEV:
-    case TemplateKind.CASH_OUT:
-      return CASH_OUT_DEV_REGISTRY;
     default:
       return {};
   }
 }
-
 function decodeEventByKind(
   topics: EventTopics,
   value: ScValNative | null,
@@ -544,38 +453,31 @@ function decodeEventByKind(
   const first = typeof topics[0] === "string" ? (topics[0] as string).toLowerCase() : "";
   const registry = getRegistry(templateKind);
   const entry = registry[first];
-
   if (entry) {
     const decodedData = entry.decode(topics, value);
     if (decodedData) {
       return { kind: entry.kind, decodedData };
     }
   }
-
   const fallback = classifyEvent(topics);
   const generic = genericDecode(topics, value);
   return { kind: fallback, decodedData: generic };
 }
-
 function isStellarAddress(value: unknown): value is string {
   if (typeof value !== "string") return false;
   return (value.startsWith("G") || value.startsWith("C")) && value.length === 56;
 }
-
 function isAmountLike(value: unknown): boolean {
   if (typeof value === "bigint") return true;
   if (typeof value !== "string") return false;
   return /^\d+$/.test(value) && value.length > 0;
 }
-
 function isAssetLike(value: unknown): boolean {
   if (typeof value !== "string") return false;
   return value.length > 0 && value.length <= 12 && !isStellarAddress(value) && !/^\d+$/.test(value);
 }
-
 function genericDecode(topics: EventTopics, value: ScValNative | null): DecodedData {
   const result: Record<string, ScValNative> = {};
-
   const topic1 = topics[1];
   if (topic1 !== undefined && topic1 !== null) {
     if (isStellarAddress(topic1)) {
@@ -586,11 +488,9 @@ function genericDecode(topics: EventTopics, value: ScValNative | null): DecodedD
       result.topic1 = topic1;
     }
   }
-
   if (value === null || value === undefined) {
     return Object.keys(result).length > 0 ? result : null;
   }
-
   if (isAmountLike(value)) {
     result.amount = value;
   } else if (Array.isArray(value)) {
@@ -633,10 +533,8 @@ function genericDecode(topics: EventTopics, value: ScValNative | null): DecodedD
       }
     }
   }
-
   return Object.keys(result).length > 0 ? result : null;
 }
-
 function classifyEvent(topics: EventTopics): EventKind {
   const first = typeof topics[0] === "string" ? (topics[0] as string).toLowerCase() : "";
   const payoutTopics = new Set([
@@ -656,7 +554,6 @@ function classifyEvent(topics: EventTopics): EventKind {
   if (first === "claim") return EventKind.CLAIM;
   return EventKind.STATUS_CHANGE;
 }
-
 async function getDeploymentLedger(txHash: string): Promise<number> {
   const server = sorobanRpc();
   const tx = await server.getTransaction(txHash);
@@ -665,7 +562,6 @@ async function getDeploymentLedger(txHash: string): Promise<number> {
   }
   return tx.ledger;
 }
-
 /** Recursively convert bigint values to strings so they survive JSON.stringify. */
 function convertBigInts<T>(value: T): T {
   if (typeof value === "bigint") return value.toString() as unknown as T;
@@ -677,23 +573,15 @@ function convertBigInts<T>(value: T): T {
   }
   return value;
 }
-
-function transactionFromEnvelope(envelopeXdr: string): { operations: unknown[] } | null {
-  let tx;
+function transactionFromEnvelope(envelopeXdr: string): Transaction | null {
+  let tx: Transaction | FeeBumpTransaction;
   try {
     tx = TransactionBuilder.fromXDR(envelopeXdr, stellarPassphrase());
   } catch {
     return null;
   }
-  if ((tx as any).innerTransaction) {
-    tx = (tx as any).innerTransaction;
-  }
-  if ("operations" in tx) {
-    return tx as { operations: unknown[] };
-  }
-  return null;
+  return tx instanceof FeeBumpTransaction ? tx.innerTransaction : tx;
 }
-
 export function detectAllowanceFromEnvelope(envelopeXdr: string): {
   tokenContractAddress: string;
   from: string;
@@ -702,22 +590,16 @@ export function detectAllowanceFromEnvelope(envelopeXdr: string): {
 } | null {
   const tx = transactionFromEnvelope(envelopeXdr);
   if (!tx) return null;
-
   for (const op of tx.operations) {
-    const anyOp = op as any;
-    if (anyOp.type !== "invokeHostFunction" || !anyOp.func) continue;
-
-    const hostFn = anyOp.func as xdr.HostFunction;
+    if (op.type !== "invokeHostFunction") continue;
+    const hostFn = op.func;
     if (hostFn.switch().value !== xdr.HostFunctionType.hostFunctionTypeInvokeContract().value)
       continue;
-
     const invoke = hostFn.invokeContract();
     const functionName = Buffer.from(invoke.functionName() as Uint8Array).toString();
     if (functionName !== "approve") continue;
-
     const args = invoke.args();
     if (args.length < 4) continue;
-
     try {
       const fromArg = args[0];
       const spenderArg = args[1];
@@ -739,10 +621,8 @@ export function detectAllowanceFromEnvelope(envelopeXdr: string): {
       continue;
     }
   }
-
   return null;
 }
-
 export async function recordAllowanceEvent(opts: {
   deploymentId: string;
   envelopeXdr: string;
@@ -753,14 +633,12 @@ export async function recordAllowanceEvent(opts: {
 }): Promise<void> {
   const allowance = detectAllowanceFromEnvelope(opts.envelopeXdr);
   if (!allowance) return;
-
   const symbolMap = buildAssetSymbolMap(opts.graph);
   let asset = symbolMap.get(allowance.tokenContractAddress);
   if (!asset) {
     // Fall back to a short display of the token contract address.
     asset = allowance.tokenContractAddress;
   }
-
   const decodedData = {
     from: allowance.from,
     spender: allowance.spender,
@@ -775,7 +653,6 @@ export async function recordAllowanceEvent(opts: {
     spender: allowance.spender,
     amount: allowance.amount,
   }) as Prisma.InputJsonValue;
-
   try {
     const created = await db.contractEvent.create({
       data: {
@@ -789,7 +666,6 @@ export async function recordAllowanceEvent(opts: {
         occurredAt: opts.occurredAt,
       },
     });
-
     const client = redis();
     if (client) {
       client
@@ -822,7 +698,11 @@ export async function recordAllowanceEvent(opts: {
         });
     }
   } catch (err) {
-    const code = (err as { code?: string })?.code;
+    const code = (
+      err as {
+        code?: string;
+      }
+    )?.code;
     if (code !== "P2002") {
       log.warn(
         { err, deploymentId: opts.deploymentId, txHash: opts.txHash },
@@ -831,25 +711,45 @@ export async function recordAllowanceEvent(opts: {
     }
   }
 }
-
-function extractAssetsFromGraph(
-  graph: FlowGraph,
-): Array<{ kind: string; symbol?: string; code?: string; issuer?: string }> {
-  const assets: Array<{ kind: string; symbol?: string; code?: string; issuer?: string }> = [];
+function extractAssetsFromGraph(graph: FlowGraph): Array<{
+  kind: string;
+  symbol?: string;
+  code?: string;
+  issuer?: string;
+}> {
+  const assets: Array<{
+    kind: string;
+    symbol?: string;
+    code?: string;
+    issuer?: string;
+  }> = [];
   for (const node of graph.nodes) {
     if (!("config" in node)) continue;
     const config = node.config as Record<string, unknown>;
-    if (config.asset) assets.push(config.asset as { kind: string });
-    if (config.assetIn) assets.push(config.assetIn as { kind: string });
-    if (config.assetOut) assets.push(config.assetOut as { kind: string });
+    if (config.asset)
+      assets.push(
+        config.asset as {
+          kind: string;
+        },
+      );
+    if (config.assetIn)
+      assets.push(
+        config.assetIn as {
+          kind: string;
+        },
+      );
+    if (config.assetOut)
+      assets.push(
+        config.assetOut as {
+          kind: string;
+        },
+      );
   }
   return assets;
 }
-
 function buildAssetSymbolMap(graph: FlowGraph | null): Map<string, string> {
   const map = new Map<string, string>();
   if (!graph) return map;
-
   for (const asset of extractAssetsFromGraph(graph)) {
     try {
       const id = assetContractId(asset as Parameters<typeof assetContractId>[0]);
@@ -861,7 +761,6 @@ function buildAssetSymbolMap(graph: FlowGraph | null): Map<string, string> {
   }
   return map;
 }
-
 function resolveAssetSymbols(
   decodedData: DecodedData,
   symbolMap: Map<string, string>,
@@ -877,10 +776,9 @@ function resolveAssetSymbols(
   }
   return next;
 }
-
 /**
  * Most inbound events carry no asset topic — deposit_trigger, webhook,
- * subscription, payroll, streamer deposit and yield all keep the asset in
+ * subscription, streamer deposit and yield all keep the asset in
  * instance storage and publish only the sender and the amount. Stamp the
  * emitting node's inbound asset so the row is self-describing: the live feed and
  * the partner API both read `decodedData` with no access to the graph.
@@ -897,15 +795,14 @@ function stampInboundAsset(params: {
   if (decodedData.amount === undefined || decodedData.amount === null) return decodedData;
   // Never override an asset a decoder read from a real topic.
   if (decodedData.asset || decodedData.assetIn || decodedData.assetOut) return decodedData;
-
   const asset = inboundAssetForContract(params);
   return asset ? { ...decodedData, asset: assetLabel(asset) } : decodedData;
 }
-
 export const EVENTS_PAGE_LIMIT = 100;
-/** Bounds one poll's RPC calls per contract; a deployment far behind catches up over several polls. */
+/** RPC permits at most five contract IDs across a getEvents request. */
+export const MAX_EVENT_CONTRACTS_PER_REQUEST = 5;
+/** Page allowance per requested contract; groups retain the pre-batching total request budget. */
 export const MAX_EVENT_PAGES_PER_POLL = 5;
-
 /**
  * The ledger a `getEvents` cursor points into. Its first part is a TOID, whose
  * high 32 bits are the ledger sequence.
@@ -915,37 +812,80 @@ function cursorLedger(cursor: string | undefined): number | null {
   if (!toid || !/^\d+$/.test(toid)) return null;
   return Number(BigInt(toid) >> 32n);
 }
-
+export type EventScanStatus = "complete" | "partial" | "failed" | "skipped";
+export type EventScanReason =
+  | "rpc-error"
+  | "insert-error"
+  | "unexpected-emitter"
+  | "page-limit"
+  | "missing-cursor"
+  | "retention-gap"
+  | "deployment-unavailable"
+  | "missing-template"
+  | "missing-start-ledger"
+  | "deployment-ledger-error"
+  | "no-contracts";
 type ScanResult = {
   written: number;
-  /** Every event for the contract up to and including this ledger has been read. */
+  /** Every retained event through this ledger has been persisted or deduplicated. */
   scannedThrough: number;
-  ok: boolean;
+  status: Exclude<EventScanStatus, "skipped">;
+  reasons: EventScanReason[];
 };
-
+export type EventPollResult = {
+  status: EventScanStatus;
+  written: number;
+  /** Safe shared coverage for this attempt; null when no start ledger was available. */
+  scannedThrough: number | null;
+  /** Group members share scan coverage/status; written counts are per emitting contract. */
+  contracts: Array<
+    ScanResult & {
+      contractAddress: string;
+    }
+  >;
+  reasons: EventScanReason[];
+};
 /**
- * Pages forward through a contract's events from `startLedger`. An RPC scans a
+ * Pages forward through a group's events from `startLedger`. An RPC scans a
  * bounded ledger window per call (10,000 on SDF testnet) and answers a window
  * with no events with an empty page and a cursor, so a single call from a stale
  * start ledger never reaches the tip: the cursor has to be followed.
  */
 async function pollEventsWithStartLedger(
   deploymentId: string,
-  contractAddress: string,
-  templateKind: TemplateKind,
+  contracts: PipelineNode[],
+  writtenByContract: Map<string, number>,
   startLedger: number,
   symbolMap: Map<string, string>,
   graph: FlowGraph | null,
   pipeline: PipelineNodeSnapshot[] | null,
   flowTemplateKind: TemplateKind,
+  cutoff?: number,
 ): Promise<ScanResult> {
   const server = sorobanRpc();
-  const filters = [{ type: "contract" as const, contractIds: [contractAddress] }];
-  const failed: ScanResult = { written: 0, scannedThrough: startLedger - 1, ok: false };
-
+  const contractIds = contracts.map((node) => node.contractAddress);
+  // Pool the former per-contract allowance: a mixed-emitter ledger must not
+  // become unreachable just because its events now share a page stream.
+  const maxPages = MAX_EVENT_PAGES_PER_POLL * contracts.length;
+  const emitters = new Map(contracts.map((node) => [node.contractAddress, node.templateKind]));
+  const filters = [{ type: "contract" as const, contractIds }];
+  const reasons: EventScanReason[] = [];
+  const failed: ScanResult = {
+    written: 0,
+    scannedThrough: startLedger - 1,
+    status: "failed",
+    reasons: ["rpc-error"],
+  };
+  if (cutoff !== undefined && startLedger > cutoff)
+    return { written: 0, scannedThrough: cutoff, status: "complete", reasons };
   let resp: rpc.Api.GetEventsResponse;
   try {
-    resp = await server.getEvents({ startLedger, filters, limit: EVENTS_PAGE_LIMIT });
+    resp = await server.getEvents({
+      startLedger,
+      ...(cutoff === undefined ? {} : { endLedger: cutoff + 1 }),
+      filters,
+      limit: EVENTS_PAGE_LIMIT,
+    });
   } catch (err) {
     // The RPC refuses a start ledger outside the range it holds, on either side.
     const health = await server.getHealth().then(
@@ -954,81 +894,134 @@ async function pollEventsWithStartLedger(
     );
     // Ahead of the tip: a scan already caught up and no ledger has closed since.
     if (health && startLedger > health.latestLedger) {
-      return { written: 0, scannedThrough: startLedger - 1, ok: true };
+      return { written: 0, scannedThrough: startLedger - 1, status: "complete", reasons };
     }
     // Behind retention: those ledgers are gone for good; resume from the oldest one held.
     const oldestLedger = health?.oldestLedger ?? null;
     if (oldestLedger === null || startLedger >= oldestLedger) {
-      log.warn({ err, deploymentId, contractAddress, startLedger }, "getEvents failed");
+      log.warn({ err, deploymentId, contractIds, startLedger }, "getEvents failed");
       return failed;
     }
     log.warn(
-      { err, deploymentId, contractAddress, startLedger, oldestLedger },
+      { err, deploymentId, contractIds, startLedger, oldestLedger },
       "getEvents start ledger is past RPC retention; events before oldestLedger are unrecoverable",
     );
+    reasons.push("retention-gap");
+    // Record the missing coverage as soon as it is known, even if the retained
+    // history retry fails. Advancing a cursor later must not erase the gap.
+    await db.deployment.updateMany({
+      where: { id: deploymentId, serviceState: { not: "RETIRED" }, retirementCoverageGap: null },
+      data: {
+        retirementCoverageGap: `Event coverage starting at ledger ${startLedger} has a retention gap; verified archival reconciliation is required`,
+        retirementReconciledAt: null,
+      },
+    });
     try {
       resp = await server.getEvents({
         startLedger: oldestLedger,
+        ...(cutoff === undefined ? {} : { endLedger: cutoff + 1 }),
         filters,
         limit: EVENTS_PAGE_LIMIT,
       });
     } catch (retryErr) {
       log.warn(
-        { err: retryErr, deploymentId, contractAddress, oldestLedger },
+        { err: retryErr, deploymentId, contractIds, oldestLedger },
         "getEvents failed from the oldest retained ledger",
       );
-      return failed;
+      return { ...failed, reasons: [...reasons, "rpc-error"] };
     }
   }
-
   let written = 0;
+  let safeThrough = startLedger - 1;
   for (let page = 1; ; page++) {
     const events = resp.events ?? [];
-    written += await ingestEventPage(
+    const ingested = await ingestEventPage(
       deploymentId,
-      contractAddress,
-      templateKind,
-      events,
+      emitters,
+      writtenByContract,
+      cutoff === undefined ? events : events.filter((event) => event.ledger <= cutoff),
       symbolMap,
       graph,
       pipeline,
       flowTemplateKind,
     );
-
+    written += ingested.written;
+    if (ingested.failure !== null) {
+      // A ledger is atomic for coverage even if earlier events in it were stored.
+      // Stop here: retrying this ledger deduplicates those rows and recovers the failed one.
+      const scannedThrough = Math.max(safeThrough, ingested.failure.ledger - 1);
+      return {
+        written,
+        scannedThrough,
+        status: scannedThrough >= startLedger || written > 0 ? "partial" : "failed",
+        reasons: [...reasons, ingested.failure.reason],
+      };
+    }
     const full = events.length >= EVENTS_PAGE_LIMIT;
+    if (
+      cutoff !== undefined &&
+      (events.some((event) => event.ledger > cutoff) ||
+        (!full && (cursorLedger(resp.cursor) ?? resp.latestLedger) >= cutoff))
+    ) {
+      return { written, scannedThrough: cutoff, status: "complete", reasons };
+    }
     const at = cursorLedger(resp.cursor);
     if (!full && (at === null || at >= resp.latestLedger)) {
-      return { written, scannedThrough: resp.latestLedger, ok: true };
+      return { written, scannedThrough: resp.latestLedger, status: "complete", reasons };
     }
     // A full page may stop mid-ledger, so only the ledger before it is complete.
     // Re-reading that ledger next poll is harmless: eventId is unique.
     const scannedThrough = full ? (at ?? events[events.length - 1]!.ledger) - 1 : at!;
-    if (page >= MAX_EVENT_PAGES_PER_POLL || !resp.cursor) {
-      return { written, scannedThrough, ok: true };
+    safeThrough = Math.max(safeThrough, scannedThrough);
+    if (page >= maxPages || !resp.cursor) {
+      return {
+        written,
+        scannedThrough: safeThrough,
+        status: "partial",
+        reasons: [...reasons, !resp.cursor ? "missing-cursor" : "page-limit"],
+      };
     }
     try {
       resp = await server.getEvents({ cursor: resp.cursor, filters, limit: EVENTS_PAGE_LIMIT });
     } catch (err) {
-      log.warn({ err, deploymentId, contractAddress, scannedThrough }, "getEvents page failed");
+      log.warn({ err, deploymentId, contractIds, scannedThrough }, "getEvents page failed");
       // The pages already read are complete; keeping that progress lets a far-behind
       // deployment still catch up (before retention drops its ledgers) on a flaky RPC.
-      return { written, scannedThrough, ok: true };
+      return {
+        written,
+        scannedThrough: safeThrough,
+        status: "partial",
+        reasons: [...reasons, "rpc-error"],
+      };
     }
   }
 }
-
 async function ingestEventPage(
   deploymentId: string,
-  contractAddress: string,
-  templateKind: TemplateKind,
+  emitters: Map<string, TemplateKind>,
+  writtenByContract: Map<string, number>,
   events: rpc.Api.EventResponse[],
   symbolMap: Map<string, string>,
   graph: FlowGraph | null,
   pipeline: PipelineNodeSnapshot[] | null,
   flowTemplateKind: TemplateKind,
-): Promise<number> {
+): Promise<{
+  written: number;
+  failure: {
+    ledger: number;
+    reason: "insert-error" | "unexpected-emitter";
+  } | null;
+}> {
   let written = 0;
   for (const ev of events) {
+    // The SDK parses the RPC's contractId into a Contract object. Never infer
+    // the emitter from the filter or the pipeline root: pages mix node kinds.
+    const contractAddress = ev.contractId?.contractId();
+    const templateKind = contractAddress ? emitters.get(contractAddress) : undefined;
+    if (!contractAddress || !templateKind) {
+      log.warn({ deploymentId, eventId: ev.id, contractAddress }, "unexpected event emitter");
+      return { written, failure: { ledger: ev.ledger, reason: "unexpected-emitter" } };
+    }
     const topics: EventTopics = (ev.topic ?? []).map((t) => {
       try {
         return scValToNative(t);
@@ -1043,35 +1036,71 @@ async function ingestEventPage(
         return null;
       }
     })();
-    const { kind, decodedData } = decodeEventByKind(topics, value, templateKind);
+    const decoded = decodeEventByKind(topics, value, templateKind);
+    const kind = ["config_v1", "config_v2", "route_v2"].includes(String(topics[0]))
+      ? EventKind.STATUS_CHANGE
+      : decoded.kind;
+    const decodedData = decoded.decodedData;
     // One value feeds both the DB write and the Redis publish below, so a live
     // row and the same row after a reload can never disagree on the asset.
-    const resolvedData = stampInboundAsset({
+    let resolvedData = stampInboundAsset({
       kind,
       decodedData: resolveAssetSymbols(decodedData, symbolMap),
       graph,
       pipeline,
       contractAddress,
     });
-    const safePayload = convertBigInts({ topics, value }) as object;
+    const safePayload = convertBigInts({
+      topics,
+      value,
+      contractAddress,
+      ...(ev.inSuccessfulContractCall === false ? { inSuccessfulContractCall: false } : {}),
+    }) as object;
     const safeDecodedData = convertBigInts(resolvedData) as Prisma.InputJsonValue | null;
-
+    let persisted = false;
     try {
-      const created = await db.contractEvent.create({
-        data: {
-          deploymentId,
-          eventId: ev.id,
-          kind,
-          ledger: ev.ledger,
-          txHash: ev.txHash,
-          payload: safePayload,
-          decodedData: (safeDecodedData ?? Prisma.JsonNull) as Prisma.InputJsonValue,
-          occurredAt: new Date(ev.ledgerClosedAt),
-        },
-      });
-      written += 1;
+      let fresh = true;
+      const created = await db.contractEvent
+        .create({
+          data: {
+            deploymentId,
+            eventId: ev.id,
+            kind,
+            ledger: ev.ledger,
+            txHash: ev.txHash,
+            payload: safePayload,
+            decodedData: (safeDecodedData ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+            occurredAt: new Date(ev.ledgerClosedAt),
+          },
+        })
+        .catch(async (error: unknown) => {
+          if (
+            (
+              error as {
+                code?: string;
+              }
+            )?.code !== "P2002"
+          )
+            throw error;
+          fresh = false;
+          return db.contractEvent.findUniqueOrThrow({ where: { eventId: ev.id } });
+        });
+      persisted = true;
+      if (topics[0] === "config_v1" || topics[0] === "config_v2") {
+        const configuration = await projectConfigurationEvent(created);
+        if (configuration) resolvedData = convertBigInts({ configuration }) as DecodedData;
+      }
+      if (topics[0] === "route_v2") {
+        const route = await projectConditionalRouteEvent(created);
+        if (route) resolvedData = convertBigInts({ route }) as DecodedData;
+      }
+      if (fresh && changesDashboardBalance(kind))
+        invalidateDashboardBalances(deploymentId, ev.txHash);
+      if (fresh) written += 1;
+      if (fresh)
+        writtenByContract.set(contractAddress, (writtenByContract.get(contractAddress) ?? 0) + 1);
       const client = redis();
-      if (client) {
+      if (client && fresh) {
         log.info(
           { deploymentId, eventId: ev.id, kind, redisStatus: client.status },
           "event publisher: attempting redis publish",
@@ -1086,7 +1115,7 @@ async function ingestEventPage(
                 kind,
                 ledger: ev.ledger,
                 txHash: ev.txHash,
-                payload: { topics, value },
+                payload: safePayload,
                 decodedData: resolvedData,
                 occurredAt: ev.ledgerClosedAt,
               }),
@@ -1101,153 +1130,74 @@ async function ingestEventPage(
           .catch((err) => {
             log.warn({ err, deploymentId, eventId: ev.id }, "redis publish failed");
           });
-      } else {
+      } else if (!client && fresh) {
         log.warn({ deploymentId, eventId: ev.id }, "event publisher: no redis client");
       }
-
-      // Fire-and-forget: cash_out events spawn off-ramp jobs so the PDAX leg
-      // can run asynchronously. Payroll deployments are excluded: their jobs
-      // are created by the payroll cron (with payrollRunId/employeeId) and
-      // would otherwise be duplicated by the splitter's cash_out events.
-      if (kind === EventKind.CASH_OUT && eventCreatesOffRampJob(flowTemplateKind)) {
-        const bank = await findCashOutBank(deploymentId, graph, contractAddress, pipeline ?? []);
-        const source = typeof resolvedData?.source === "string" ? resolvedData.source : null;
-        const amount =
-          typeof resolvedData?.amount === "bigint"
-            ? resolvedData.amount.toString()
-            : typeof resolvedData?.amount === "string"
-              ? resolvedData.amount
-              : null;
-        if (bank && source && amount) {
-          createCashOutJob(db, {
-            deploymentId,
-            sourceAddress: source,
-            amountStroops: amount,
-            bankAccountName: bank.accountName,
-            bankAccountNumber: bank.accountNumber,
-            bankCode: bank.bankCode,
-          })
-            .then((job) => {
-              log.info(
-                { deploymentId, eventId: created.id, jobId: job.id },
-                "cash_out off-ramp job created",
-              );
-            })
-            .catch(async (err) => {
-              const message = err instanceof Error ? err.message : String(err);
-              log.warn(
-                { err, deploymentId, eventId: created.id },
-                "cash_out event job creation failed; writing dead-letter record",
-              );
-              try {
-                await db.cashOutJobFailure.create({
-                  data: {
-                    deploymentId,
-                    contractEventId: created.id,
-                    sourceAddress: source,
-                    amountStroops: amount,
-                    bankAccountName: bank.accountName,
-                    bankAccountNumber: bank.accountNumber,
-                    bankCode: bank.bankCode,
-                    error: message,
-                  },
-                });
-              } catch (deadLetterErr) {
-                log.warn(
-                  { err: deadLetterErr, deploymentId, eventId: created.id },
-                  "cash_out dead-letter insert failed",
-                );
-              }
-            });
-        } else {
-          log.warn(
-            {
-              deploymentId,
-              eventId: created.id,
-              hasBank: !!bank,
-              hasSource: !!source,
-              hasAmount: !!amount,
-            },
-            "cash_out event missing bank/source/amount; skipping off-ramp job",
-          );
-        }
-      }
-
-      // Fire-and-forget: email notify decorators attached to this pipeline node.
-      sendEmailNotificationsForEvent({
-        deploymentId,
-        contractEventId: created.id,
-        event: {
-          kind,
-          ledger: ev.ledger,
-          txHash: ev.txHash,
-          eventId: ev.id,
-          decodedData: resolvedData as Record<string, unknown> | null,
-        },
-        graph,
-        pipeline,
-        contractAddress,
-      }).catch((err) => {
-        log.warn({ err, deploymentId, eventId: created.id }, "email notification dispatch failed");
-      });
+      // Replayed rows retry this checkpoint even when insertion already succeeded.
+      // Keep fresh balance invalidation/publish bookkeeping before this fallible projection.
+      const billingEmitter = subscriptionBillingEmitter(pipeline, flowTemplateKind);
+      if (billingEmitter) await projectSubscriptionCharge(created, billingEmitter);
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code !== "P2002") log.warn({ err, deploymentId }, "event upsert failed");
+      const code = (
+        err as {
+          code?: string;
+        }
+      )?.code;
+      if (!persisted && code === "P2002") continue;
+      log.warn({ err, deploymentId, eventId: ev.id }, "event ingestion failed");
+      return { written, failure: { ledger: ev.ledger, reason: "insert-error" } };
     }
   }
-  return written;
+  return { written, failure: null };
 }
-
 type PipelineNode = {
   nodeId: string;
   contractAddress: string;
   templateKind: TemplateKind;
 };
-
-type CashOutBank = {
-  accountName: string;
-  accountNumber: string;
-  bankCode: string;
-};
-
-/**
- * Locate the bank details configured for the cash_out node that owns
- * `contractAddress`. We match by address in the pipeline snapshot, then resolve
- * the destination from the saved graph snapshot (explicit cash_out nodes, or
- * the parent pay/split config for generated terminals). Payroll-generated
- * nodes fall back to the Employee table.
- */
-async function findCashOutBank(
-  deploymentId: string,
-  graph: FlowGraph | null,
-  contractAddress: string,
-  pipeline: PipelineNodeSnapshot[],
-): Promise<CashOutBank | null> {
-  const snapshot = pipeline.find((p) => p.contractAddress === contractAddress);
-  if (graph && snapshot) {
-    const bank = bankDetailsFromGraph(graph, snapshot.nodeId);
-    if (bank) return bank;
-  }
-
-  // Auto-generated CASH_OUT nodes for immutable payroll flows exist in the
-  // pipeline snapshot but not in the graph snapshot. Fall back to the Employee
-  // table, which is populated at deploy time for those employees.
-  const employee = await db.employee.findFirst({
-    where: { deploymentId, cashOutContractAddress: contractAddress },
-    include: { bankDetail: true },
-  });
-  if (employee?.bankDetail) {
-    return {
-      accountName: employee.bankDetail.accountName,
-      accountNumber: employee.bankDetail.accountNumber,
-      bankCode: employee.bankDetail.bankCode,
-    };
-  }
-
-  return null;
-}
-
+/** Compatible inserted-row count for SSE, transaction ingestion and manual/v1 callers. */
 export async function pollEventsFor(deploymentId: string): Promise<number> {
+  const result = await pollEventsForWithOutcome(deploymentId);
+  if (result.status !== "complete") {
+    log.warn({ deploymentId, ...result }, "event poll did not complete coverage");
+  }
+  return result.written;
+}
+export async function pollEventsForWithOutcome(
+  deploymentId: string,
+  options?: {
+    retirementCutoff: number;
+  },
+): Promise<EventPollResult> {
+  const result = await runDeploymentWork(
+    deploymentId,
+    "event-poll",
+    () => pollEventsForWithOutcomeInner(deploymentId, options),
+    !!options,
+  );
+  return (
+    result ?? {
+      status: "skipped",
+      written: 0,
+      scannedThrough: null,
+      contracts: [],
+      reasons: ["deployment-unavailable"],
+    }
+  );
+}
+async function pollEventsForWithOutcomeInner(
+  deploymentId: string,
+  options?: {
+    retirementCutoff: number;
+  },
+): Promise<EventPollResult> {
+  const skipped = (reason: EventScanReason): EventPollResult => ({
+    status: "skipped",
+    written: 0,
+    scannedThrough: null,
+    contracts: [],
+    reasons: [reason],
+  });
   const deployment = await db.deployment.findUnique({
     where: { id: deploymentId },
     include: {
@@ -1255,24 +1205,34 @@ export async function pollEventsFor(deploymentId: string): Promise<number> {
       flow: { select: { templateKind: true } },
     },
   });
-  if (!deployment?.contractAddress || deployment.status !== "CONFIRMED") return 0;
-
+  if (
+    !deployment?.contractAddress ||
+    deployment.status !== "CONFIRMED" ||
+    deployment.serviceState === "RETIRED" ||
+    (deployment.serviceState === "RETIRING" &&
+      options?.retirementCutoff !== deployment.retirementCutoffLedger)
+  )
+    return skipped("deployment-unavailable");
   const flowTemplateKind = deployment.flow?.templateKind;
   if (!flowTemplateKind) {
     log.warn({ deploymentId }, "pollEventsFor: flow templateKind not found, skipping");
-    return 0;
+    return skipped("missing-template");
   }
-
-  const symbolMap = buildAssetSymbolMap(deployment.graphSnapshot as FlowGraph | null);
-
+  const billingEmitter = subscriptionBillingEmitter(deployment.pipelineSnapshot, flowTemplateKind);
+  if (billingEmitter)
+    await reconcileStoredSubscriptionCharges({
+      deploymentId,
+      emitter: billingEmitter,
+      cutoff: options?.retirementCutoff,
+    });
+  const graph = FlowGraphSchema.safeParse(migrateFlowGraph(deployment.graphSnapshot)).data ?? null;
+  const symbolMap = buildAssetSymbolMap(graph);
   const contracts: PipelineNode[] = [];
   const seen = new Set<string>();
-
   const pipeline = deployment.pipelineSnapshot as PipelineNode[] | null;
   const rootNode = Array.isArray(pipeline)
     ? pipeline.find((n) => n?.contractAddress === deployment.contractAddress)
     : undefined;
-
   // The snapshot holds the root contract's own kind. `flowTemplateKind` names
   // the pipeline as a whole (a swap flow is SWAPPER), and that registry has no
   // `deposit` topic, so decoding the trigger with it drops the event through to
@@ -1284,7 +1244,6 @@ export async function pollEventsFor(deploymentId: string): Promise<number> {
     templateKind: rootNode?.templateKind ?? flowTemplateKind,
   });
   seen.add(deployment.contractAddress);
-
   if (Array.isArray(pipeline)) {
     for (const node of pipeline) {
       if (node?.contractAddress && node?.templateKind && !seen.has(node.contractAddress)) {
@@ -1293,15 +1252,12 @@ export async function pollEventsFor(deploymentId: string): Promise<number> {
       }
     }
   }
-
   if (contracts.length === 0) {
     log.warn({ deploymentId }, "pollEventsFor: no contracts to poll, skipping");
-    return 0;
+    return skipped("no-contracts");
   }
-
   let startLedger: number;
   let emptySetSentinel: number;
-
   if (deployment.cursor) {
     startLedger = deployment.cursor.lastLedger + 1;
     emptySetSentinel = startLedger - 1;
@@ -1312,40 +1268,85 @@ export async function pollEventsFor(deploymentId: string): Promise<number> {
       emptySetSentinel = 0;
     } catch (err) {
       log.warn({ err, deploymentId }, "getDeploymentLedger failed, skipping");
-      return 0;
+      return { ...skipped("deployment-ledger-error"), status: "failed" };
     }
   } else {
     log.warn({ deploymentId }, "pollEventsFor: no cursor and no deployTxHash, skipping");
-    return 0;
+    return skipped("missing-start-ledger");
   }
-
+  const scans: EventPollResult["contracts"] = [];
   let totalWritten = 0;
   // The cursor is shared by every contract, so it may only move as far as the
   // least-advanced one; a failed scan holds it where it is.
   let scannedThrough = Number.POSITIVE_INFINITY;
-
-  for (const node of contracts) {
+  // Keep groups sequential: the cron already bounds deployment concurrency.
+  // All members share coverage because pagination spans every emitter in the group.
+  for (let offset = 0; offset < contracts.length; offset += MAX_EVENT_CONTRACTS_PER_REQUEST) {
+    const group = contracts.slice(offset, offset + MAX_EVENT_CONTRACTS_PER_REQUEST);
+    const writtenByContract = new Map<string, number>();
     const result = await pollEventsWithStartLedger(
       deploymentId,
-      node.contractAddress,
-      node.templateKind,
+      group,
+      writtenByContract,
       startLedger,
       symbolMap,
-      deployment.graphSnapshot as FlowGraph | null,
+      graph,
       (deployment.pipelineSnapshot as PipelineNodeSnapshot[] | null) ?? [],
       flowTemplateKind,
+      options?.retirementCutoff,
     );
+    for (const node of group) {
+      scans.push({
+        ...result,
+        contractAddress: node.contractAddress,
+        written: writtenByContract.get(node.contractAddress) ?? 0,
+      });
+    }
     totalWritten += result.written;
-    scannedThrough = Math.min(scannedThrough, result.ok ? result.scannedThrough : emptySetSentinel);
+    scannedThrough = Math.min(
+      scannedThrough,
+      result.status === "failed"
+        ? emptySetSentinel
+        : Math.max(emptySetSentinel, result.scannedThrough),
+    );
   }
-
+  const reasons = [...new Set(scans.flatMap((scan) => scan.reasons))];
   if (scannedThrough > emptySetSentinel) {
-    await db.eventCursor.upsert({
-      where: { deploymentId },
-      update: { lastLedger: scannedThrough },
-      create: { deploymentId, lastLedger: scannedThrough },
+    await advanceEventCursor(deploymentId, scannedThrough);
+    void sendEmailNotificationsForTransactions({
+      deploymentId,
+      startLedger,
+      throughLedger: scannedThrough,
+    }).catch((err) => {
+      log.warn({ err, deploymentId }, "email notification dispatch failed");
     });
   }
-
-  return totalWritten;
+  const status: EventScanStatus =
+    scans.every((scan) => scan.status === "complete") && !reasons.includes("retention-gap")
+      ? "complete"
+      : scans.every((scan) => scan.status === "failed")
+        ? "failed"
+        : "partial";
+  return { status, written: totalWritten, scannedThrough, contracts: scans, reasons };
+}
+/**
+ * Move the cursor forward, never back. The cron, the v1 events read, tx-status and the SSE
+ * handler all poll the same deployment, and a slower poll that read an older cursor would
+ * otherwise overwrite a newer one on finishing. Moving back is only wasted RPC (a re-scan's rows
+ * hit the `eventId` unique constraint), but it also re-stamps `updatedAt`, which the v1 events
+ * read uses as a recent-progress throttle, not proof of complete freshness.
+ * An equal ledger still stamps `updatedAt`: the poll did run.
+ */
+export async function advanceEventCursor(deploymentId: string, lastLedger: number): Promise<void> {
+  const notAhead = { deploymentId, lastLedger: { lte: lastLedger } };
+  const moved = await db.eventCursor.updateMany({ where: notAhead, data: { lastLedger } });
+  if (moved.count > 0) return;
+  const created = await db.eventCursor.createMany({
+    data: [{ deploymentId, lastLedger }],
+    skipDuplicates: true,
+  });
+  if (created.count > 0) return;
+  // Either the row is already ahead of us, or a concurrent first poll created it between the two
+  // statements; this second update settles the latter and is a no-op for the former.
+  await db.eventCursor.updateMany({ where: notAhead, data: { lastLedger } });
 }

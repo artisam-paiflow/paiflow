@@ -1,46 +1,78 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { TemplateKind } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import Topbar from "@/components/app/topbar";
-import { FlowGraphSchema, type Asset, type FlowGraph, assetLabel } from "@/lib/flows/schema";
+import { type Asset, type FlowGraph, assetLabel } from "@/lib/flows/schema";
 import { validateFlow } from "@/lib/flows/validate";
+import { OrdinaryFlowGraphSchema, isConditionalCanvas } from "@/lib/flows/ordinary-schema";
+import { validateOrdinaryFlow } from "@/lib/flows/ordinary-flow";
+import { conditionalArtifactAvailability } from "@/lib/flows/conditional-canvas";
 import { flowToEnglish } from "@/lib/flows/english";
-import {
-  flowToPipeline,
-  getStreamerPreviewFromPipeline,
-  getSubscriptionPreviewFromPipeline,
-  getPayrollPreviewFromPipeline,
-} from "@/lib/flows/to-params";
+import { deployPreviewFromGraph } from "@/lib/flows/deploy-preview";
 import { TEMPLATE_LABELS } from "@/lib/flows/template-labels";
 import { payoutRecipients } from "@/lib/flows/payout-recipients";
 import { checkPayoutTrustlines } from "@/lib/stellar/trustline-check";
-import DeployReview from "@/components/deploy/deploy-review";
 import { env } from "@/lib/env";
-
+import { serverFeatures } from "@/lib/features";
+import { getConditionalWasmHashes } from "@/lib/stellar/conditional-artifact-config";
+import { getWasmHash } from "@/lib/stellar/config";
+import Topbar from "@/components/app/topbar";
+import DeployReview from "@/components/deploy/deploy-review";
+import {
+  executionArtifactsFromHashes,
+  executionDeploymentAvailable,
+  EXECUTION_ARTIFACTS_UNAVAILABLE,
+} from "@/components/builder/field-policy.utils";
+import { FieldPolicyNotice } from "@/components/builder/field-policy-notice";
 export const dynamic = "force-dynamic";
-
 export default async function DeployReviewPage({
   params,
 }: {
-  params: Promise<{ flowId: string }>;
+  params: Promise<{
+    flowId: string;
+  }>;
 }) {
   const user = await requirePageSession();
   const { flowId } = await params;
   const flow = await db.flow.findFirst({ where: { id: flowId, ownerId: user.id } });
   if (!flow) notFound();
-
-  const graph = FlowGraphSchema.safeParse(flow.graph);
-  const validation = graph.success ? validateFlow(graph.data) : null;
+  const graph = OrdinaryFlowGraphSchema.safeParse(flow.graph);
+  const hashes =
+    graph.success && !isConditionalCanvas(graph.data) && graph.data.fieldPolicies !== undefined
+      ? new Map(
+          await Promise.all(
+            [
+              TemplateKind.DEPOSIT_TRIGGER,
+              TemplateKind.PAYER,
+              TemplateKind.SPLITTER,
+              TemplateKind.ROUTER,
+            ].map(async (kind) => [kind, (await getWasmHash(kind)) ?? ""] as const),
+          ),
+        )
+      : new Map<string, string>();
+  const conditionalGraph = graph.success && isConditionalCanvas(graph.data);
+  const conditionalHashes = conditionalGraph
+    ? await getConditionalWasmHashes().catch(() => new Map<TemplateKind, string>())
+    : new Map<TemplateKind, string>();
+  const executionAvailable =
+    graph.success &&
+    (isConditionalCanvas(graph.data)
+      ? conditionalArtifactAvailability(graph.data, Object.fromEntries(conditionalHashes)).available
+      : executionDeploymentAvailable(graph.data, executionArtifactsFromHashes(hashes)));
+  const validation = graph.success
+    ? isConditionalCanvas(graph.data)
+      ? validateOrdinaryFlow(graph.data)
+      : validateFlow(graph.data, { features: serverFeatures(), ignoreOwnerEmail: true })
+    : null;
   const english = graph.success ? flowToEnglish(graph.data) : "(invalid graph)";
-  const pipeline = validation?.ok ? validation.pipeline : null;
+  const pipeline = validation?.ok && "pipeline" in validation ? validation.pipeline : null;
   // Not awaited: the Horizon lookups stream into the review behind a Suspense
   // boundary, so a slow Horizon never holds up the page (#574).
   const trustlineCheck =
-    validation?.ok && graph.success
+    validation?.ok && graph.success && !isConditionalCanvas(graph.data)
       ? checkPayoutTrustlines(payoutRecipients(graph.data))
       : undefined;
-
   let streamerPreview: {
     totalStroops: string;
     perPeriodStroops: string;
@@ -49,17 +81,20 @@ export default async function DeployReviewPage({
     startDate: string;
     endDate: string;
     asset: Asset;
-    apiFilled: {
-      amount: boolean;
-      schedule: boolean;
-    };
   } | null = null;
   // One per swap node: nothing caps a flow at a single swap, and a chained
   // swap -> swap would otherwise show a quote for the first leg only.
   const swapPreviews = graph.success
     ? graph.data.nodes
         .filter(
-          (n): n is Extract<FlowGraph["nodes"][number], { type: "swap" }> => n.type === "swap",
+          (
+            n,
+          ): n is Extract<
+            FlowGraph["nodes"][number],
+            {
+              type: "swap";
+            }
+          > => n.type === "swap",
         )
         .map((n) => ({
           id: n.id,
@@ -68,39 +103,28 @@ export default async function DeployReviewPage({
           slippageBps: n.config.slippageBps,
         }))
     : [];
-  const isSubscriptionTrigger = graph.data!.nodes.some((n) => n.type === "subscription");
-  const isPayrollTrigger = graph.data!.nodes.some((n) => n.type === "payroll");
-  if (pipeline) {
-    const sp =
-      getStreamerPreviewFromPipeline(flowToPipeline(graph.data!)) ??
-      getSubscriptionPreviewFromPipeline(flowToPipeline(graph.data!)) ??
-      getPayrollPreviewFromPipeline(flowToPipeline(graph.data!));
+  const isSubscriptionTrigger =
+    graph.success && graph.data.nodes.some((n) => n.type === "subscription");
+  if (pipeline && graph.success && !isConditionalCanvas(graph.data)) {
+    const sp = deployPreviewFromGraph(graph.data!);
     if (sp) {
       const triggerNode = graph.data!.nodes.find(
-        (n) => n.type === "on_schedule" || n.type === "subscription" || n.type === "payroll",
+        (n) => n.type === "on_schedule" || n.type === "subscription",
       ) as
         | {
-            type: "on_schedule" | "subscription" | "payroll";
+            type: "on_schedule" | "subscription";
             config: {
               intervalAmount?: number;
               intervalUnit?: string;
               interval?: string;
-              fillScheduleViaApi?: boolean;
-              employer?: string;
             };
           }
         | undefined;
-      const fillScheduleViaApi =
-        triggerNode?.type === "payroll" ? (triggerNode.config.fillScheduleViaApi ?? false) : false;
       const intervalAmount = triggerNode?.config.intervalAmount ?? 1;
       const intervalUnit =
         triggerNode?.config.intervalUnit ?? triggerNode?.config.interval ?? "hour";
-      const intervalLabel = fillScheduleViaApi
-        ? "(set via API)"
-        : intervalAmount === 1
-          ? `every ${intervalUnit}`
-          : `every ${intervalAmount} ${intervalUnit}s`;
-
+      const intervalLabel =
+        intervalAmount === 1 ? `every ${intervalUnit}` : `every ${intervalAmount} ${intervalUnit}s`;
       const action = graph.data!.nodes.find(
         (n) => n.type === "pay" || n.type === "split" || n.type === "swap" || n.type === "yield",
       );
@@ -108,12 +132,8 @@ export default async function DeployReviewPage({
         action?.type === "swap"
           ? action.config.assetIn
           : (action?.config.asset ?? { kind: "native" });
-
-      const fillAmountViaApi =
-        isPayrollTrigger && action?.type === "split" && action.config.recipients.length === 0;
-
       // Prefer the preview's per-period amount, but fall back to summing the
-      // action's fixed recipients so payroll/splitter previews never show 0 when
+      // action's fixed recipients so fixed-split previews never show 0 when
       // the recipients have real fixed amounts.
       const previewPerPeriod =
         "amountPerPeriodStroops" in sp
@@ -131,23 +151,17 @@ export default async function DeployReviewPage({
             ? (action.config.amountStroops ?? "0")
             : "0";
       const perPeriodStroops = previewPerPeriod !== "0" ? previewPerPeriod : actionPerPeriod;
-
       streamerPreview = {
-        totalStroops: fillAmountViaApi ? "(set via API)" : sp.totalStroops,
-        perPeriodStroops: fillAmountViaApi ? "(set via API)" : perPeriodStroops,
+        totalStroops: sp.totalStroops,
+        perPeriodStroops: perPeriodStroops,
         durationSecs: sp.durationSecs,
         intervalLabel,
-        startDate: fillScheduleViaApi ? "(set via API)" : new Date(sp.startTs * 1000).toISOString(),
-        endDate: fillScheduleViaApi ? "(set via API)" : new Date(sp.endTs * 1000).toISOString(),
+        startDate: new Date(sp.startTs * 1000).toISOString(),
+        endDate: new Date(sp.endTs * 1000).toISOString(),
         asset,
-        apiFilled: {
-          amount: fillAmountViaApi,
-          schedule: fillScheduleViaApi,
-        },
       };
     }
   }
-
   return (
     <>
       <Topbar username={user.username} />
@@ -173,7 +187,12 @@ export default async function DeployReviewPage({
             <span className="material-symbols-outlined text-[14px]">subject</span>
             ENGLISH PREVIEW
           </div>
-          <p className="text-body-md text-on-surface mt-2">{english}</p>
+          <p className="text-body-md text-on-surface mt-2 break-words">{english}</p>
+          {graph.success && graph.data.fieldPolicies && (
+            <div className="mt-3">
+              <FieldPolicyNotice available={executionAvailable} />
+            </div>
+          )}
           {pipeline && pipeline.length > 0 && (
             <div className="mt-md">
               <div className="text-label-sm text-on-surface-variant font-mono">
@@ -228,35 +247,25 @@ export default async function DeployReviewPage({
         {streamerPreview && (
           <section className="mt-4 rounded-xl border border-amber-900 bg-amber-950/20 p-4">
             <div className="text-[10px] font-medium tracking-wide text-amber-400 uppercase">
-              {isSubscriptionTrigger
-                ? "Subscription schedule"
-                : isPayrollTrigger
-                  ? "Payroll schedule"
-                  : "Streamer funding required"}
+              {isSubscriptionTrigger ? "Subscription schedule" : "Streamer funding required"}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
               <div>
                 <div className="text-xs text-zinc-400">
-                  {isSubscriptionTrigger || isPayrollTrigger
-                    ? "Amount per interval"
-                    : "Total vest amount"}
+                  {isSubscriptionTrigger ? "Amount per interval" : "Total vest amount"}
                 </div>
                 <div className="font-mono text-lg text-amber-200">
-                  {streamerPreview.apiFilled.amount ? (
-                    streamerPreview.perPeriodStroops
-                  ) : (
+                  {
                     <>
-                      {(Number(streamerPreview.perPeriodStroops) / 10_000_000).toLocaleString()}{" "}
+                      {(Number(streamerPreview.perPeriodStroops) / 10000000).toLocaleString()}{" "}
                       {assetLabel(streamerPreview.asset)}
                     </>
-                  )}
+                  }
                 </div>
               </div>
               <div>
                 <div className="text-xs text-zinc-400">
-                  {isSubscriptionTrigger || isPayrollTrigger
-                    ? "Billing interval"
-                    : "Vesting interval"}
+                  {isSubscriptionTrigger ? "Billing interval" : "Vesting interval"}
                 </div>
                 <div className="font-mono text-lg text-amber-200">
                   {streamerPreview.intervalLabel}
@@ -272,23 +281,20 @@ export default async function DeployReviewPage({
               </div>
             </div>
             <p className="mt-3 text-xs text-amber-300">
-              {isSubscriptionTrigger || isPayrollTrigger ? (
+              {isSubscriptionTrigger ? (
                 <>
-                  This {isPayrollTrigger ? "payroll" : "subscription"} will pull{" "}
+                  This subscription will pull{" "}
                   <strong>
-                    {streamerPreview.apiFilled.amount
-                      ? streamerPreview.perPeriodStroops
-                      : `${(Number(streamerPreview.perPeriodStroops) / 10_000_000).toLocaleString()} ${assetLabel(streamerPreview.asset)}`}
+                    {`${(Number(streamerPreview.perPeriodStroops) / 10000000).toLocaleString()} ${assetLabel(streamerPreview.asset)}`}
                   </strong>{" "}
-                  each billing interval from the {isPayrollTrigger ? "employer" : "subscriber"}. The{" "}
-                  {isPayrollTrigger ? "employer" : "subscriber"} must maintain sufficient token
-                  allowance for each charge to succeed.
+                  each billing interval from the subscriber. The subscriber must maintain sufficient
+                  token allowance for each charge to succeed.
                 </>
               ) : (
                 <>
                   This contract will vest{" "}
                   <strong>
-                    {(Number(streamerPreview.totalStroops) / 10_000_000).toLocaleString()}{" "}
+                    {(Number(streamerPreview.totalStroops) / 10000000).toLocaleString()}{" "}
                     {assetLabel(streamerPreview.asset)}
                   </strong>{" "}
                   over its lifetime. You must top up the contract with sufficient funds for claims
@@ -316,9 +322,24 @@ export default async function DeployReviewPage({
           </div>
         )}
 
-        {validation?.ok && (
+        {validation?.ok && !executionAvailable && !conditionalGraph && (
+          <p role="alert" className="text-error mt-md">
+            {EXECUTION_ARTIFACTS_UNAVAILABLE}
+          </p>
+        )}
+        {(conditionalGraph || (validation?.ok && executionAvailable)) && (
           <DeployReview
             flowId={flow.id}
+            preparationUnavailableReason={
+              conditionalGraph
+                ? !validation?.ok
+                  ? "Resolve the current draft before preparing a new deployment; the original remains recoverable."
+                  : !executionAvailable
+                    ? EXECUTION_ARTIFACTS_UNAVAILABLE
+                    : undefined
+                : undefined
+            }
+            conditional={graph.success && isConditionalCanvas(graph.data)}
             network={env().STELLAR_NETWORK}
             swapPreviews={swapPreviews}
             trustlineCheck={trustlineCheck}

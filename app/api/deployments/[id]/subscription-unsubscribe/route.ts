@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { StrKey } from "@stellar/stellar-sdk";
+import { deploymentServiceRoute } from "@/lib/deployments/service-route";
 import { db } from "@/lib/db";
+import { requireSession } from "@/lib/auth";
 import { AppError, withErrorHandler } from "@/lib/errors";
 import { prepareSubscriptionUnsubscribeInvocation } from "@/lib/stellar/invoke";
 import { stellarPassphrase } from "@/lib/env";
+import { LegacyWalletPrepareSchema } from "@/lib/legacy-submission/schema";
+import { registerLegacyPreparation } from "@/lib/stellar/legacy-submission";
+import { withInteractiveRpcBudget } from "@/lib/stellar/interactive-rpc-budget";
 import { enforceRateLimit, clientIp } from "@/lib/rate-limit";
 import { FlowGraphSchema, isTrigger } from "@/lib/flows/schema";
 
-const PostSchema = z.object({
-  userAddress: z.string().refine(StrKey.isValidEd25519PublicKey, "Invalid Stellar address"),
-});
-
-export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function POSTHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandler(async () => {
+    await requireSession();
     const { id } = await ctx.params;
     const ip = clientIp(req);
     await enforceRateLimit({
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       limit: 20,
       windowSeconds: 60,
     });
-    const body = PostSchema.parse(await req.json());
+    const body = LegacyWalletPrepareSchema.parse(await req.json());
 
     const d = await db.deployment.findFirst({
       where: { id, status: "CONFIRMED" },
@@ -55,9 +55,20 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       throw new AppError("VALIDATION", "User address does not match the subscriber");
     }
 
-    const { xdr } = await prepareSubscriptionUnsubscribeInvocation({
+    const { xdr } = await withInteractiveRpcBudget(() =>
+      prepareSubscriptionUnsubscribeInvocation({
+        contractAddress: subscriptionNode.contractAddress,
+        subscriberAddress: body.userAddress,
+      }),
+    );
+
+    await registerLegacyPreparation({
+      deployment: d,
+      kind: "INVOKE",
+      unsignedXdr: xdr,
+      sourceAddress: body.userAddress,
       contractAddress: subscriptionNode.contractAddress,
-      subscriberAddress: body.userAddress,
+      method: "unsubscribe",
     });
 
     return NextResponse.json({
@@ -65,3 +76,5 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     });
   });
 }
+
+export const POST = deploymentServiceRoute(POSTHandler, "public");

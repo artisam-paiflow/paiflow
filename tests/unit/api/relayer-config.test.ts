@@ -1,3 +1,21 @@
+// Exact preparation/admission is exercised separately with real envelopes and PostgreSQL.
+vi.mock("@/lib/stellar/legacy-submission", () => ({
+  registerLegacyPreparation: vi.fn(async () => undefined),
+}));
+// Admission/retirement is exercised with real PostgreSQL in retirement.test.ts.
+// This suite isolates its existing domain behavior from that service boundary.
+vi.mock("@/lib/deployments/service-route", () => ({
+  deploymentServiceRoute: (handler: unknown) => handler,
+}));
+vi.mock("@/lib/deployments/service-work", () => ({
+  assertDeploymentService: vi.fn(async () => undefined),
+  withDeploymentWork: async (_id: string, _kind: string, fn: () => Promise<unknown>) => fn(),
+  runDeploymentWork: async (_id: string, _kind: string, fn: () => Promise<unknown>) => fn(),
+  beforeExternalRelayer: vi.fn(async () => undefined),
+  observeExternalRelayer: vi.fn(async () => undefined),
+  beforeServiceSubmission: vi.fn(async () => undefined),
+  observeServiceTransaction: vi.fn(async () => undefined),
+}));
 /**
  * #581: the two relayer-config routes are what let a tenant point the server at
  * an internal host in the first place. The real guard runs here (only DNS is
@@ -27,16 +45,13 @@ vi.mock("@/lib/env", () => ({
   stellarPassphrase: () => "Test SDF Network ; September 2015",
 }));
 vi.mock("@/lib/stellar/invoke", () => ({
-  preparePayrollSetRelayerInvocation: vi.fn(async () => ({ xdr: "set-relayer-xdr" })),
   prepareSubscriptionSetRelayerInvocation: vi.fn(async () => ({ xdr: "set-relayer-xdr" })),
 }));
 vi.mock("@/lib/stellar/relayer", () => ({
-  readPayrollRelayer: vi.fn(async () => "GTENANT"),
   readSubscriptionRelayer: vi.fn(async () => "GTENANT"),
 }));
 
 import { AppError } from "@/lib/errors";
-import { POST as payrollPOST } from "@/app/api/deployments/[id]/payroll-relayer/route";
 import { POST as subscriptionPOST } from "@/app/api/deployments/[id]/subscription-relayer/route";
 
 const DEP_ID = "11111111-1111-1111-1111-111111111111";
@@ -44,7 +59,6 @@ const DEP_ID = "11111111-1111-1111-1111-111111111111";
 const TENANT = "GBY7NOTYN5D6ZBGGDNB2OEIBW4TNTV4QZKJXDNJG3MHNLI2KM6RFFSTW";
 
 const KINDS = [
-  { label: "payroll", post: payrollPOST, templateKind: "PAYROLL" },
   { label: "subscription", post: subscriptionPOST, templateKind: "SUBSCRIPTION" },
 ] as const;
 

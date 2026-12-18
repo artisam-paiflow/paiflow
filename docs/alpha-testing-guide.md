@@ -43,6 +43,11 @@ transaction yourself, in your own wallet, and Paiflow never holds your keys.
 
 ### 1.1 Install Freighter and switch it to testnet
 
+Lantern is being prepared as another desktop wallet, but its Paiflow picker entry
+is **not yet supported**. Use Freighter for this round. Installing the current
+Lantern extension does not enable Paiflow signing; provider validation and real
+extension testing are still pending ([integration status](lantern-wallet-provider.md)).
+
 1. Install the [Freighter wallet extension](https://www.freighter.app/) and pin it to your toolbar.
 2. Open Freighter → **Create new wallet**. Write down the recovery phrase somewhere safe — even
    for a test wallet, you'll want it if the extension gets reset.
@@ -156,7 +161,7 @@ Open **Swap XLM to USDC** and take a minute to find each of these.
 - **Errors** button and **DEPLOY** — DEPLOY is greyed out until the flow has no errors; the Errors
   button lists every problem, and the fields at fault are highlighted.
 - Changes save automatically — there is no Save button. Click the flow title to rename it, and
-  leave the **Dev mode** switch **off** for every test.
+  configure all required recipients and values before deployment.
 
 A flow always starts with exactly **one trigger**. Once you have one, the other triggers grey out.
 
@@ -209,12 +214,13 @@ pay it out to an account you control.
    - [ ] A **TESTNET** chip is shown.
    - [ ] The page says how many contracts it will create, and shows the swap quote again.
    - **Screenshot** `T1-1-review-deploy` — the review page, with the TESTNET chip in shot.
-4. Click **DEPLOY TO TESTNET**. Freighter pops up — check it says testnet, then **sign**.
+4. Click **DEPLOY TO TESTNET**, then choose **Freighter** in the wallet picker.
+   Freighter pops up — check it says testnet and shows your **Main** account, then **sign**.
    - [ ] A "Contract deployed" message appears and you're taken to the deployment page.
    - [ ] Within about a minute the status becomes **ACTIVE** and a QR code appears.
 5. **Bookmark this page** — T6 comes back to it. Click **OPEN TRIGGER PAGE**.
-6. Enter **20** as the amount, click **CONFIRM AMOUNT**, then **CONNECT WALLET & TRIGGER**. Sign
-   in Freighter (with your **Main** account).
+6. Enter **20** as the amount, click **CONFIRM AMOUNT**, then **CONNECT WALLET & TRIGGER**.
+   Choose **Freighter** in the wallet picker and sign with your **Main** account.
    - [ ] You see progress messages ending in a success message.
 7. Go back to the deployment page and watch the live event feed.
    - [ ] A **RECEIVE** row for 20 XLM appears.
@@ -374,7 +380,7 @@ a terminal — no coding.
    Label to `alpha` and Expires to **30 days**, then click **CREATE TOKEN**.
    - [ ] A token starting with `pfk_` appears, marked _"COPY THIS TOKEN NOW. IT WILL NOT BE SHOWN
          AGAIN."_ Copy it into your note.
-   - Ignore the **PREPARE AN EXECUTION** command under it — running a flow through the API needs
+   - Skip the **PREPARE A PAYMENT** command under it — running a flow through the API needs
      a signing step that isn't part of this round.
 2. Build the events address from the deployment page's own address. If the page is
    `https://…/deployments/1234abcd-…`, the events address is
@@ -426,10 +432,10 @@ breaks.
 ## 5. What not to test in this round
 
 Build with **On Receive**, **Pay**, **Split** and **Swap** only, keep payouts on **Crypto
-(wallet)**, leave **Dev mode** off, and use desktop **Freighter**. Everything else you may see in
+(wallet)** and use desktop **Freighter**. Everything else you may see in
 the app isn't ready for alpha testing — **please don't use it, and don't report problems with
-it**: the On Schedule, HTTP Webhook, Subscription and Payroll triggers; the Condition and Email
-Notify blocks; Fiat / bank payouts and Sender KYC; Ask AI (chat and voice); Passkeys on the Profile
+it**: the On Schedule, HTTP Webhook, Subscription triggers; the Condition and Email
+Notify blocks; Ask AI (chat and voice); Passkeys on the Profile
 page; and phones or mobile wallets (LOBSTR, xBull).
 
 ---
@@ -442,8 +448,8 @@ Already on our list — no need to report these.
   feed and stellar.expert first; only report it if the money really didn't move.
 - **The trigger page doesn't keep a record of a successful trigger** after the message
   disappears. Use the deployment page's live feed instead.
-- **The review page lists several wallets** (Freighter, Albedo, xBull, LOBSTR, Hana), but only
-  **Freighter** works for deploying right now.
+- **Use Freighter in the wallet picker for this round.** Other available options
+  are outside this test plan. **Lantern (not yet supported)** is unavailable.
 - **The live feed can lag** a few seconds to a minute behind the chain.
 
 ---

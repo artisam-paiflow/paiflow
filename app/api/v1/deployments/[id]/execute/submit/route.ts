@@ -1,135 +1,76 @@
 import { NextResponse } from "next/server";
-import { rpc } from "@stellar/stellar-sdk";
-import { audit, wasTxConfirmedFor } from "@/lib/audit";
+import { withInteractiveRpcBudget } from "@/lib/stellar/interactive-rpc-budget";
+import { linkApiTransaction } from "@/lib/api/request-history/context";
 import { AppError } from "@/lib/errors";
-import { log } from "@/lib/log";
 import { v1Route } from "@/lib/api/v1/handler";
 import { V1_RATE_LIMITS } from "@/lib/api/v1/limits";
-import {
-  assertDepositEnvelope,
-  explainFailedTx,
-  ingestEventsBounded,
-  resolveSwapperPipeline,
-  waitForFinal,
-} from "@/lib/api/v1/execute";
-import {
-  ExecuteSubmitQuerySchema,
-  ExecuteSubmitSchema,
-  type ExecuteSubmitted,
-} from "@/lib/api/v1/schema";
+import { assertDepositEnvelope, resolveExecutablePipeline } from "@/lib/api/v1/execute";
+import { ExecuteSubmitQuerySchema, ExecuteSubmitSchema } from "@/lib/api/v1/schema";
 import { clientIp } from "@/lib/rate-limit";
-import { recordSignedTransaction } from "@/lib/signed-tx";
-import { sorobanRpc } from "@/lib/stellar/client";
-import { signerFromTransaction } from "@/lib/stellar/signer";
+import { submitPreparedDeposit } from "@/lib/stellar/submit-deposit";
+import { submitExecutionPayment } from "@/lib/api/v1/execution-payments";
+import { hasExecutionPolicies } from "@/lib/api/v1/execution-schema";
+import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
+import { conditionalExecutionVersion } from "@/lib/api/v1/conditional-execution-schema";
+import { submitConditionalExecutionPayment } from "@/lib/api/v1/conditional-execution-payments";
 
-const rpcFailed = () => new AppError("UPSTREAM_RPC", "The Soroban RPC request failed; try again");
-
-async function viaRpc<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    log.warn({ err }, "v1 execute submit: RPC call failed");
-    throw rpcFailed();
-  }
-}
-
-/**
- * Submit a signed deposit that executes a swapper flow, wait for it to be
- * final, ingest its events and record it.
- *
- * Idempotent on the hash of the signed envelope: the chain is asked first, and
- * an envelope it already knows is answered from there instead of sent again,
- * so resubmitting the same body is also how a caller checks a PENDING result.
- */
 export const POST = v1Route(
-  { rateLimit: V1_RATE_LIMITS.executeSubmit },
-  async ({ req, params, token, deployment }) => {
-    const input = ExecuteSubmitSchema.parse(
-      await req.json().catch(() => {
-        throw new AppError("VALIDATION", "Request body must be valid JSON");
-      }),
-    );
-    const { wait } = ExecuteSubmitQuerySchema.parse({
-      wait: new URL(req.url).searchParams.get("wait") ?? undefined,
-    });
-    const { nodes, triggerAddress } = resolveSwapperPipeline(deployment);
-    const tx = assertDepositEnvelope(input.signedXdr, triggerAddress);
-    const txHash = tx.hash().toString("hex");
-    const signer = signerFromTransaction(tx);
-
-    const ip = clientIp(req);
-    const record = {
-      deploymentId: params.id,
-      tokenId: token.id,
-      txHash,
-      signerAddress: signer.ok ? signer.signerAddress : null,
-    };
-    // The partner signs with its own key and has no session; the token's
-    // owner is not the signer, so no user is attached. Upsert on the hash, so
-    // the resubmit-to-poll pattern this route documents adds no second row.
-    await recordSignedTransaction({
-      signer,
-      kind: "API_EXECUTE",
-      network: deployment.network,
-      userId: null,
-      deploymentId: params.id,
-      ip,
-    });
-    const respond = (data: ExecuteSubmitted) => NextResponse.json({ data });
-
-    const server = sorobanRpc();
-    let got = await viaRpc(() => server.getTransaction(txHash));
-
-    if (got.status === rpc.Api.GetTransactionStatus.NOT_FOUND) {
-      const send = await viaRpc(() => server.sendTransaction(tx));
-
-      if (send.status === "ERROR") {
-        const error = await explainFailedTx(
-          { resultXdr: send.errorResult, diagnosticEventsXdr: send.diagnosticEvents },
-          nodes,
-        );
-        return respond({ txHash, status: "FAILED", error });
+  { operation: "POST execute/submit", rateLimit: V1_RATE_LIMITS.executeSubmit },
+  async ({ req, params, token, tokenType, deployment }) =>
+    withInteractiveRpcBudget(async () => {
+      const version = conditionalExecutionVersion(new URL(req.url).searchParams);
+      const input = ExecuteSubmitSchema.parse(
+        await req.json().catch(() => {
+          throw new AppError("VALIDATION", "Request body must be valid JSON");
+        }),
+      );
+      const { wait } = ExecuteSubmitQuerySchema.parse({
+        wait: new URL(req.url).searchParams.get("wait") ?? undefined,
+      });
+      if (version === 2) {
+        const data = await submitConditionalExecutionPayment({
+          deployment,
+          tokenId: token.id,
+          tokenType,
+          signedXdr: input.signedXdr,
+          intent: input.intent,
+          wait,
+          ip: clientIp(req),
+        });
+        return NextResponse.json({ data });
       }
-      if (send.status === "TRY_AGAIN_LATER") {
+      if (hasConditionalDeploymentDeclaration(deployment.paramsSnapshot))
+        throw new AppError("VALIDATION", "Conditional execution requires explicit version2 opt-in");
+      const { nodes, triggerAddress } = resolveExecutablePipeline(deployment);
+      if (hasExecutionPolicies(deployment.graphSnapshot)) {
+        const data = await submitExecutionPayment({
+          deployment,
+          tokenId: token.id,
+          tokenType,
+          signedXdr: input.signedXdr,
+          intent: input.intent,
+          wait,
+          ip: clientIp(req),
+        });
+        return NextResponse.json({ data });
+      }
+      if (input.intent !== undefined)
         throw new AppError(
-          "UPSTREAM_RPC",
-          "The network is busy and did not accept the transaction; submit the same envelope again",
+          "VALIDATION",
+          "Legacy deployments have no execution preparation identifier",
         );
-      }
-      // DUPLICATE: an earlier submit already sent it and wrote the row.
-      if (send.status === "PENDING") {
-        await audit({
-          action: "API_EXECUTE_SUBMITTED",
-          userId: deployment.ownerId,
-          ip,
-          metadata: record,
-        });
-      }
-
-      if (!wait) return respond({ txHash, status: "PENDING" });
-      got = await viaRpc(() => waitForFinal(txHash));
-    }
-
-    if (got.status === rpc.Api.GetTransactionStatus.SUCCESS) {
-      // A lookup failure writes a possible duplicate row rather than none.
-      const alreadyConfirmed = await wasTxConfirmedFor(params.id, txHash).catch(() => false);
-      if (!alreadyConfirmed) {
-        await ingestEventsBounded(params.id, txHash);
-        await audit({
-          action: "API_EXECUTE_CONFIRMED",
-          userId: deployment.ownerId,
-          ip,
-          metadata: { ...record, ledger: got.ledger },
-        });
-      }
-      return respond({ txHash, status: "SUCCESS", ledger: got.ledger });
-    }
-
-    if (got.status === rpc.Api.GetTransactionStatus.FAILED) {
-      const error = await explainFailedTx(got, nodes);
-      return respond({ txHash, status: "FAILED", ledger: got.ledger, error });
-    }
-
-    return respond({ txHash, status: "PENDING" });
-  },
+      const tx = assertDepositEnvelope(input.signedXdr, triggerAddress);
+      linkApiTransaction(tx.hash().toString("hex"));
+      const data = await submitPreparedDeposit({
+        tx,
+        wait,
+        tokenId: token.id,
+        tokenType,
+        deploymentId: params.id,
+        deployment,
+        nodes,
+        ip: clientIp(req),
+      });
+      return NextResponse.json({ data });
+    }),
 );

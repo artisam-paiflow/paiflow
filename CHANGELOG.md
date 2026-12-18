@@ -1,0 +1,610 @@
+# Changelog
+
+Noteworthy Paiflow app changes are recorded here. Version selection and release
+steps are defined in [docs/releasing.md](docs/releasing.md).
+
+## [Unreleased]
+
+- Fix `pnpm audit` advisories by raising transitive dependency overrides:
+  `dompurify` 3.5.0+ (SAFE_FOR_TEMPLATES bypasses), `ws` 8.23.0+ (pong
+  memory-exhaustion DoS), `protobufjs` 7.6.6+ (unbounded recursion, malformed
+  input decoding), `vite` 6.4.6+ (network-exposed dev server RCE),
+  `minimatch` 11.0.8+, and new `cross-spawn@7` 7.1.1+, `semver@7` 7.8.6+ and
+  `terser@5` 5.51.3+ overrides.
+
+- Remove unused runtime dependencies `@auth/prisma-adapter`,
+  `@tanstack/react-query`, `class-variance-authority`, `qrcode.react` and
+  `zustand` (#1251).
+
+- Fix `pnpm audit` advisories: update Next.js to 15.5.29 (SVG image
+  optimization bypass, HttpOnly cookie exposure, cross-client response
+  injection) and override the transitive `effect` dependency to 3.22.1 or
+  later (Schema.TemplateLiteral ReDoS) used by Prisma config.
+
+- Update dev tooling patch releases: Tailwind CSS and `@tailwindcss/postcss`
+  4.3.5, PostCSS 8.5.33, `@testing-library/user-event` 14.6.13 and
+  `typedoc-plugin-markdown` 4.14.1; regenerate `homepage/styles.css`.
+
+- Add conditional artifact configuration separate from legacy/template registry
+  slots, protect legacy upload/sync writers from conditional binaries, and retain
+  admitted deployment recovery when fresh preparation is unavailable. Add local
+  compiled factory/resource and cross-layer readiness evidence; live activation
+  and funded wallet acceptance remain separate (#1229).
+
+- Add explicit opt-in conditional hosted payments with selected-branch inputs,
+  immutable owner-return review, versioned wallet ownership proofs and exact-original
+  recovery through the existing engine. Preserve legacy/v1 behavior; artifact
+  activation and funded wallet acceptance remain separate (#1228).
+
+- Add explicit conditional reusable authoring, compiled deployment review before signing, keyed original recovery and owner threshold/branch editing. Preserve v1/templates, guard stale graph writes and seal conditional initial evidence; no artifact activation or live release is included.
+
+- Add explicit conditional v2 configuration updates and observed history across owner/API/SDK operations, preserving exact originals, whole-graph obligation checks and default v1 compatibility. No artifact activation or live release is included.
+
+- Add explicit API/SDK conditional execution protocol v2 with whole-graph pinned
+  reads, selected-branch inputs and exact-original payment recovery. Keep default
+  v1 requests/receipts unchanged and refuse conditional generations on legacy
+  entry points. No artifacts, deployments or SDK packages are activated
+  ([#1225](https://github.com/webnxt-2030/pinkraft/issues/1225)).
+
+- Add conditional-v2 guarded threshold and Pay/Split updates with complete-graph
+  revision and obligation checks, including inactive-branch debt. Preserve initial
+  policies, constants and immutable owner-return routing; grouped admin updates
+  move no funds. Conditional runtime activation remains unavailable
+  ([#1224](https://github.com/webnxt-2030/pinkraft/issues/1224)).
+
+- Add local conditional-v2 contract execution and a separate complete-graph compiler
+  for strict amount branches and immutable owner returns. Preserve legacy/v1
+  constructor arities and event shapes through tagged adapters and versioned getters.
+  Conditional runtime discovery/deployment remain gated pending guarded mutation
+  and API enforcement; no artifacts are activated
+  ([#1223](https://github.com/webnxt-2030/pinkraft/issues/1223)).
+
+- Define isolated conditional reusable-flow v2 schemas and ABI/design handoffs for
+  strict amount branches, immutable owner returns and whole-graph guarded updates.
+  Reject unsupported generations before legacy parsing/deployment; retained v1
+  payloads and artifact pins remain supported. Conditional runtime capabilities
+  remain unavailable; no artifacts or templates are activated or expanded
+  ([#1222](https://github.com/webnxt-2030/pinkraft/issues/1222)).
+
+- Reduce public Subscription allowance preparation RPC work by sharing one validated
+  relayer account snapshot within each POST, with separate simulation account objects.
+  Keep the approval source lookup fresh and the 25-second deadline unchanged; add
+  sanitized request-correlated preparation stage timings.
+
+- Reduce public Subscription allowance preparation latency by overlapping the
+  allowance and ledger reads and reusing the captured ledger for approval expiry.
+  Preserve fresh allowance/account reads, original-expiry evidence and the shared
+  25-second RPC deadline.
+
+- Recover desktop WalletConnect cancellation without reloading the payment page.
+  Scope QR cleanup to its connection attempt, reject overlapping pairings, and
+  ignore late approvals while preserving exact account, network and signing checks
+  ([#1211](https://github.com/webnxt-2030/pinkraft/issues/1211)).
+
+- Reduce configuration and hosted-payment RPC work by deriving capabilities from
+  verified reviewed executables, overlapping payer account loading with the closing
+  consistency check, and verifying hosted review with a complete post-admission
+  instance fence. Preserve exact-original recovery and the 25-second deadline; add
+  sanitized account/simulation/review timings ([#1210](https://github.com/webnxt-2030/pinkraft/issues/1210)).
+
+- Preserve registered ABI metadata during same-hash synchronization and reject
+  hash changes without matching ABI evidence. Upload and hash synchronization
+  extract complete specifications from the exact WASM, with a scoped inspection
+  and repair mode for existing metadata. ABI changes still invalidate immutable
+  template pins; see [registry ABI synchronization](docs/registry-abi-sync.md)
+  ([#1209](https://github.com/webnxt-2030/pinkraft/issues/1209)). No live registry
+  or contract changes are applied by this source fix.
+
+- Restore expired unsigned deployment recovery when Stellar RPC returns retention
+  timestamps as decimal strings. Reject malformed or unsafe timestamps and retain
+  full non-inclusion coverage, closed-ledger expiry and durable submission checks
+  before releasing a pending private-instance reservation.
+
+- Reduce configuration-update preparation latency by overlapping independent
+  account and instance reads and keeping up to four verified getters in flight.
+  Settle failed attempts before retrying, stop at the existing RPC deadline, and
+  report sanitized phase timings while retaining all configuration, authority,
+  obligation and original-transaction safeguards. No contract or API change.
+
+- Upgrade the Stellar SDK to decode Protocol 30 ledger headers and metadata,
+  restoring Subscription allowance preparation and ledger-time finality reads
+  without weakening unknown-transaction protection. Cover both millisecond
+  close-time variants and retain Protocol 29 compatibility
+  ([#792](https://github.com/webnxt-2030/pinkraft/issues/792)).
+
+- Bind legacy public payment and authenticated wallet-control submissions to the
+  exact server-prepared transaction. Refuse unsigned, wrong-network and unrelated
+  envelopes locally, preserve legitimate Subscription/streamer controls, and
+  recover recorded originals without resending unknown transactions. Requires an
+  additive preparation-evidence migration; no SDK or contract update. See [#851](https://github.com/webnxt-2030/pinkraft/issues/851).
+
+- Publish SDK beta `0.3.0` with parameterized execution, private-template instance
+  and guarded configuration clients. Independently verify the npm artifact and
+  clean consumer; preserve `latest=0.1.0`. Verify a bounded registry-installed
+  TESTNET payment and original-identity retry, duplicate submission and explicit
+  recovery with exact accounting. Later live phase acceptance remains pending;
+  no backend deployment is implied.
+
+- Automatically converge wallet-control intents and matching pending service
+  transaction records from authoritative original-hash finality, including after
+  a crash or provider history expiry. Retained RPC service receipts also repair
+  interrupted intent/signed-record finalization. Keep unknown outcomes, conflicting
+  evidence and original work blockers; recover explicit receipts from durable proof
+  before RPC ([#1193](https://github.com/webnxt-2030/pinkraft/issues/1193)).
+
+- Fix policy-aware payment and stored-configuration verification failing across
+  ordinary ledger closes. Verify unchanged whole-path contract instance versions
+  around configuration and obligation reads while retaining code, authority and
+  revision checks; preserve original hosted-payment recovery after a late review
+  failure ([#1192](https://github.com/webnxt-2030/pinkraft/issues/1192)). No contract
+  artifacts or hosted services are changed.
+
+- Fix deployment-image builds by excluding fixture-dependent local acceptance
+  scripts from the shared build context. Ship explicit app runtime files instead
+  of SDK/application sources, local tools and the whole build workspace; retain
+  migrations, Next configuration and installed runtime tooling. Image smoke
+  verifies source exclusion and served assets.
+
+- Disable new Multisig deployments, private-template publication and fresh instances
+  on the server, including saved graphs/direct API calls and submission of previously
+  prepared unsent deployments. Multisig remains outside this release pending its
+  constructor/forwarding repair (#1167); existing history and submitted/unknown
+  transaction recovery are preserved. No contract or artifact change is made.
+
+- Add exact developer-admin signed Pay/Split configuration APIs and SDK, durable mutation recovery, confirmed current-config reads and immutable observed revision history with explicit gaps (#1169). Reconcile external updates, refresh current owner previews and preserve original snapshots/contact privacy; no artifacts or hosted services are activated.
+
+- Add an authenticated private-template workspace with finite typed creation inputs,
+  immutable version selection, developer wallet fee/network review and exact
+  instance signing/recovery (#1166). Add explicit private-template token selections
+  and an owner-only read of original admission terms, including persisted compiled
+  agreement dates, full constant recipient addresses and final router/relayer
+  bindings verified against the saved envelope before signing. No artifacts or hosted
+  services are activated.
+
+- Add explicit owned-template grants and developer-signed private-template instance prepare/sign/submit/reconcile/history support (#1165). Preserve uncertain RPC refusals under the original admission/hash, and bind canonical SDK receipts to the requested instance.
+
+- Add guarded admin-authorized stored Pay/Split updates for newly reviewed-artifact immediate paths, with atomic whole-path obligation admission, immutable policies and initial evidence, revision-bound payments, valid initial mutable rosters, and retained execution-only artifact compatibility (#1168). Owner editing remains subsequent work; no live artifacts are activated.
+
+### Added
+
+- Cross-layer stored-mutation safety evidence links production constructor, update
+  and payment packets with local contract execution, actual configuration events,
+  API/SDK admission and owner review (#1171). Cover zero-balance obligations,
+  immutable constants, stale signed terms, private-instance snapshots and durable
+  non-admission recovery. Document guarded-artifact compatibility and a phased
+  activation/rollback plan; earlier release blockers and live acceptance remain
+  open, with no artifacts or hosted services activated.
+
+- Owner review and exact admin signing for declared mutable Pay/Split values,
+  current configuration and observed history (#1170). Add complete initial stored
+  roster authoring and guarded-artifact deployment checks. Persist immutable,
+  request-bound non-admission refusals so stale rejected preparations can be
+  reviewed again without allowing delayed or unknown transactions to be replaced.
+  Existing deployments, lifetime modes and constants remain unchanged; no artifacts
+  or hosted services are activated.
+
+- Private-instance cross-layer isolation evidence for immediate payments, schedules,
+  subscriptions and time conditions, with same-version signing/retirement checks,
+  unsigned production constructor vectors and local compiled-WASM probes (#1167).
+  Document confirmed pre-existing Multisig constructor/forwarding incompatibilities,
+  per-instance costs/admission and remaining release gates; readiness remains blocked
+  and no artifacts or hosted services are activated.
+
+- Cross-layer execution acceptance vectors join the production compiler, hosted/API
+  payment lifecycle and reviewed contract WASMs (#1163), including fixed 15% shares,
+  varied recipients, exact fixed rosters and resource-failure admission. Document
+  artifact compatibility, conditional activation/rollback and unperformed live gates;
+  no artifacts or hosted services are activated.
+
+- Private flow template drafts and immutable published versions with owner-only
+  management APIs, declared typed creation bindings, retained retirement evidence
+  and pinned network/factory/WASM/ABI compatibility checks (#1164). Binding previews
+  validate all supported standard flow types without deploying instances.
+
+- Opt-in hosted payment forms for policy-v1 deployments (#1162). Wallet-only payers
+  review required execution inputs, fixed destinations, revisions, amounts, fees
+  and network before signing. Owner publishing is authenticated and audited;
+  receipt-scoped recovery preserves uncertain payments across reloads and opt-out.
+  A separate sign-only wallet ownership proof prevents anonymous callers from
+  reserving another payer before preparation; recovery needs no new proof.
+  Existing deployments remain disabled by default; no artifacts are activated.
+
+- Builder declarations for payer-supplied Pay recipients and Split recipients,
+  allocations and additional rosters (#1161), with constant defaults and stable
+  configured rows. Review the full immediate payment path and its exact constants
+  before deployment; unsupported artifacts block deployment while allowing draft
+  authoring. Stored configuration updates remain unavailable. No artifacts are activated.
+
+- Exact payer-signed execution preparations for new policy-v1 deployments (#1160):
+  verified pinned artifacts/current revisions, required node inputs, idempotent
+  prepare receipts and one-send recovery through uncertain outcomes. API/SDK reads
+  and reconciliation preserve original evidence; legacy public submit paths refuse
+  policy-v1. No artifact activation or hosted opt-in is implied.
+
+- Payer-bound execution input contracts and compiler support (#1159) for immediate
+  Receive → Pay → terminal Pay/Split paths. Preserve constant recipients/allocations,
+  enforce exact fixed execution splits, revisions and replay deadlines, and prevent
+  old entry points/routing setters from bypassing new policies. Deployment refuses
+  unknown/legacy artifacts and records reviewed hashes/capabilities; no artifacts are
+  uploaded or activated by this change. Existing mode-less deployments stay unchanged.
+
+- Shared versioned field-policy and input contracts for reusable flows (#1158):
+  distinguish execution arguments, private template creation bindings and guarded
+  stored updates. Preserve policies on draft save and reject explicit v1 deployment
+  until compatible contracts enforce them. Existing deployments and mode-less flow
+  behavior remain unchanged; this foundation activates no runtime capability.
+
+### Removed
+
+- Payroll trigger, owner management APIs, scheduled payroll charges, contract build target and payroll capability/SDK metadata (#1144). Preserve historical payroll storage and the reviewed cancelled TESTNET fixture while refusing new or resumed payroll work. See [payroll retirement](docs/payroll-retirement.md) for the corrective migration disposition, cutover requirements and intentional compatibility exception.
+
+- Retire fiat off-ramping, bank/KYC editors, provider processing and callbacks, Cash Out
+  contracts and deployment support (#1141). New Pay/Split/payroll flows use crypto recipients.
+  Remove verified blank bank fields from saved graphs/deployment graph snapshots and drop
+  empty feature storage under strict migration guards. Preserve crypto deployments, events
+  and unknown transaction outcomes; coordinate changed Payer/Splitter ABIs with new WASM activation.
+  Hosted settlement, credential revocation and scheduler shutdown require the separate
+  [cutover procedure](docs/offramp-retirement.md).
+
+- Remove mutable dev-mode flows, deferred API-filled configuration, builder/deployment controls,
+  legacy dev tokens, dedicated dev endpoints and per-payment-recipient payout APIs (#1138).
+  Existing-client compatibility is intentionally discontinued for these removed surfaces.
+  Standard payments, subscriptions and payroll remain supported;
+  retained payroll management now requires an owner session. Off-ramp-only treasury/refund
+  operations and fiat payroll configuration are subsequently retired in #1141. The migration deletes undeployed
+  dev drafts and strips dev settings from deployment-linked current drafts without restoring
+  old graphs or changing deployment snapshots/history. See [the removal notes](docs/dev-mode-removal.md)
+  for migration guards and rollout limits.
+
+### Changed
+
+- Recover a hosted first-preparation RPC failure by re-proving the same immutable
+  request/capability while retaining non-editable uncertainty. Concurrent original
+  and retry simulations preserve one intent; known receipts and uncertain payment
+  signatures never become replacement payments (#1163).
+
+- Replay the complete current migration chain after both historical payroll
+  preservation paths before schema comparison, retaining checksum and financial
+  evidence guards (#1163).
+
+- Add Aklan winners and the Blocktrain: Paiflow x Web3Iloilo showcase, include JRU’s fourth winning project Pundar, use champion/runner-up award labels throughout, and include the supplied Aklan and Iloilo winner/group photos.
+
+- Begin hackathon AI guidance with problem discovery, make Receive → Pay the simplest payment exercise, and label Split walkthroughs and sample apps as optional inspiration. Add varied flow examples, align shared context with retired mutable configuration and participant feature availability, and regenerate the Paiflow Guide PDF.
+
+- Clarify the hackathon app-building challenge around Paiflow, label examples and past winners as optional inspiration, and add examples beyond splitting. Set a two-minute pitch/demo with optional slides and three-minute Q&A; publish the five judging weights (15/20/10/30/25%), preserve the Excel rubric in an internal reference, and highlight the prize pool. Update onboarding, resource links, organiser guidance and the template PDF with flexible pagination.
+
+- Retire stored-file uploads, downloads and deletion with authenticated HTTP 410 responses; remove exclusive storage drivers, MinIO dependencies and configuration. The new migration removes stored-file metadata; underlying object cleanup remains separate. See the [retirement procedure](docs/file-storage-retirement.md) (#989, #881).
+
+- Add confirmed JRU team names to winning-project cards and first-through-fourth placements to the team photo gallery (#1090).
+
+- Run Node CI checks, the full unit suite, and build/SSE verification in parallel while retaining the required `node` gate and all existing checks; cache Next.js build data between compatible host builds (#1129).
+
+- Add 20-entry pagination to the admin audit log, display timestamps in the admin’s browser timezone with UTC available on hover, and fix skipped events between pages (#1102).
+
+- Reorganize Developer API around a compact token list, expandable details, dedicated creation panel and Quickstart. Search eligible deployments across pages while preserving explicit selections and one-time token reveal protections. Add the flow-name index migration; OpenAPI revision 1.2.0 documents the optional owner-session deployment search parameter.
+
+### Security
+
+- Verify the paying source account's signature on the environment network before
+  relaying retained v1 execute submissions; unsigned, wrong-key and wrong-network
+  envelopes are refused before attribution or RPC submission (#550, #1160).
+
+- Raise the `follow-redirects` override to >=1.16.2 and consolidate transitive `minimatch` versions on >=11.0.1 to address GHSA-mrwp-f3q8-3g9p and GHSA-g3hv-75wg-m249. Preserve the existing audit exception without adding new ignores.
+
+- Remove the obsolete stream-json audit exception because the lockfile resolves patched version 3.7.0; retain the separately accepted elliptic exception and all dependency versions (#1110, #753).
+
+- Request uncompressed tenant-relayer responses for subscription and payroll charging, rejecting other response encodings before JSON parsing or response-driven submission with safe errors. This protocol hardening complements the required patched Node runtime (#1109).
+
+- Build the app from a digest-pinned official Node 22.23.4 image with the bundled Brotli fix, avoiding custom Node source compilation; validate the actual deployment image and migration-first startup in CI (#1113).
+
+- Require Node.js 22.23.4 or newer in the 22.x line, require the Brotli decoder security fix and update the daily-report image, and reject unsupported Node versions or missing decoder API markers during install/build and before deployed startup (#1096).
+
+- Update jsdom's transitive `undici` dependency to 8.12.3 to fix EventSource parser resource exhaustion and mixed-case Subresource Integrity verification ([GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685), [GHSA-f72v-6w45-q472](https://github.com/advisories/GHSA-f72v-6w45-q472)).
+
+- Upgrade Zod's runtime collection parser and its form resolver to address oversized constrained-collection resource exhaustion, preserving existing identifier, integer, default and form validation behavior ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)).
+
+- Update the Rust contract workspace's transitive `serde_with` and `serde_with_macros` dependencies to 3.21.0 to fix the KeyValueMap serialization panic ([GHSA-7gcf-g7xr-8hxj](https://github.com/advisories/GHSA-7gcf-g7xr-8hxj)).
+
+### Fixed
+
+- Refuse deployment preparation when the saved flow type, raw graph or stored parameters identify retired Payroll instructions, before artifact lookup or RPC work; preserve historical records and ordinary payment preparation (#1148).
+
+- Preserve the reviewed cancelled payroll deployment, roster, original transaction identities and audit history during payroll retirement; retain historical schema without active payroll CRUD and block payroll recovery, ordinary-subscription admission and TTL spending. Support both unapplied and completed original-cleanup migration histories with explicit checksum checks and a forward schema restoration (#1144, #1146).
+
+- Encode public embed customer-payment QR links using the configured public app URL so reverse-proxy container addresses do not reach customers (#577).
+
+- Keep the app Docker configuration in `.railway/app.json` with explicit app-service selection, avoiding app build settings as repository-wide defaults for sibling services (#1113).
+
+- Prepare `/data/files` for the non-root app image so the configured file-storage path remains writable without changing deployment settings (#1113).
+
+- Allow anonymous visitors and signed-in non-owners to load the public embed's customer payment-page QR while retaining deployment retirement checks and public read limits (#577).
+
+- Hydrate stored deployment events consistently across server and browser locales/timezones, then show event timestamps in the browser’s local time with UTC available on hover (#1119).
+
+- Reconcile develop deployment preparation/resumption with Lantern integration signing guards: retain unknown hashes, resume only proven-safe original preparations, and retry explicitly unaccepted submissions using identical in-memory signed bytes (#1106).
+
+- Retry an initial automatic Hold probe read failure after one minute while retaining longer backoff for repeated failures, contract reverts and submission/finality errors (#1076).
+
+- Check recent deployment attempts on each ordinary minute reconciliation tick instead of allowing missing RPC reads to grow into multi-minute confirmation backoff; preserve original-hash recovery and long-term unresolved history (#1079).
+
+- Reconcile durable funding and service transaction finality in the background after the browser leaves, including completed submission work and existing confirmed signed transactions; retain unknown outcomes and original hashes with bounded fair retries (#1097).
+
+- Keep flows whose deployments have all retired out of the default dashboard, with paginated access to retained definitions in Retired flows and clearer counts for the displayed results (#1092).
+
+- Return a state conflict for a verified already-active Subscription reactivation during wallet preparation, while retaining upstream classification for unproven or unrelated failures (#1078).
+
+- Reconcile Subscription billing history from confirmed charge-event ledger times, including cancelled subscriptions and retained events behind the cursor; fence stale schedule refreshes against newer configuration, cancellation and retirement observations (#1077).
+
+- Preserve Schedule vested entitlement when pause/resume crosses its fixed window; keep duplicate controls idempotent and reject inconsistent accounting before claims or retrieval. Streamer artifact version 6 requires separate activation and does not repair existing instances (#1075).
+
+- Update vulnerable runtime and test dependencies to restore the CI audit gate without adding exceptions. The wallet SDK's TOML parser now rejects integers that cannot be represented safely instead of returning rounded metadata.
+
+- Bound public Subscription allowance reads, approval preparation, submission eligibility and status recovery to shared interactive RPC deadlines; distinguish unavailable RPC services from absent accounts while preserving original approval hashes and uncertain finality (#1074).
+
+- Bound guarded Schedule state, funding and control reads to one interactive RPC deadline; distinguish unavailable and malformed upstream responses while preserving controller checks and original-hash recovery.
+
+- Reject execute amounts above the contract i128 maximum with a field-level validation error before RPC lookup or transaction preparation.
+
+- Bound Subscription control submission checks, state reads and reconciliation to one interactive RPC deadline, and distinguish unavailable account/allowance reads from genuine missing accounts without changing transaction recovery.
+
+- Give deployment preparation one shared 25-second network budget across funding, account lookup and simulation; distinguish unavailable RPC services from unfunded accounts and allow safe preparation retries before signing.
+
+- Give Subscription cancellation and reactivation preparation one shared 25-second RPC budget; report source-account and simulation transport failures as upstream errors without reserving an intent when preparation fails.
+
+- Keep deployment submissions with uncertain RPC outcomes pending under their original transaction hash, including relayer deployments; resume the original unsigned preparation after a reload when it was never accepted, and permit deliberate replacement only after proving expiry.
+
+- Report payment source-account RPC failures as upstream errors instead of misleading unfunded-account errors; reserve funding guidance for a successful ledger read proving the account is absent.
+
+- Give interactive payment preparation, submission and original-hash status recovery one shared 25-second RPC budget; keep background workers at their existing timeout and preserve confirmed outcomes when optional event catch-up runs out of time.
+
+- Preserve uncertain payment submissions with original-hash recovery guidance, and catch up indexed events after successful status recovery without changing confirmed financial outcomes.
+
+- Preserve optional parameter defaults and inline return fields in the generated SDK reference; align validation assertions with the current address guidance.
+
+- Point SDK package repository metadata to the public source mirror for future releases.
+
+- Preserve typed wallet destinations on Enter until contacts are deliberately navigated; make contact search reachable with Tab and return to the wallet with Shift+Tab or Escape.
+
+### Added
+
+- Showcase the first JRU and NVC Aklan hackathons on the marketing homepage, with an event hub, photo galleries, JRU winning projects and repository links, and shared builder resources (#1090).
+
+- Consolidate Windows setup into one guide and PDF following one path: set up the Paiflow starter, then Engr with Kimi.
+
+- Add the October 20 Aklan hackathon primer and PDF with the event schedule, pitch deck requirements and linked Paiflow Guide; refresh the guide access code and SDK reference links.
+
+- Complete the SDK onboarding README and generated Markdown method/type reference with CI drift checks; align OpenAPI/Postman guidance with the published beta and bounded testnet evidence (API specification correction 1.1.1).
+
+- Reproducible local app/API/packed-SDK developer-token verification, including live selection edits and financial recovery boundaries (#1034).
+
+- Document selected-deployment developer credentials, owner-session management and safe recovery; add a two-deployment server example with separate wallet consent and packed-consumer validation (#1033).
+
+- Unreleased Node SDK support for developer credentials across selected deployments,
+  with typed, bounded deployment discovery and credential isolation ([#1032](https://github.com/webnxt-2030/pinkraft/issues/1032)).
+
+- Self-service Developer API panel for creating, selecting deployments, inspecting and revoking multi-deployment tokens, with one-time secret reveal and read/operate permissions ([#1031](https://github.com/webnxt-2030/pinkraft/issues/1031)).
+
+- API v1 support for selected-deployment developer credentials, read/operate permissions, scoped deployment discovery, shared limits and durable caller attribution ([#1030](https://github.com/webnxt-2030/pinkraft/issues/1030)).
+
+- Owner-managed developer token lifecycle APIs with explicit deployment grants, immutable read/operate permissions, expiry and revocation. API v1 credential acceptance follows separately ([#1029](https://github.com/webnxt-2030/pinkraft/issues/1029)).
+
+### Changed
+
+- Restore sign-only Lantern Apps-tab support for public Testnet trigger and
+  Subscription allowance pages, adapting the preserved bridge to pre-sign recovery
+  and scoped approval intents. Trusted frames bypass WalletConnect and wallet
+  navigation; real Android/extension acceptance remains pending (#930, #931, #933).
+
+- Enable the pinned Lantern desktop module in the Testnet wallet picker, with
+  synchronous account/network/revocation invalidation, sign-only validation and
+  controlled recovery errors. Mobile and mainnet Lantern remain unavailable;
+  real-extension joint acceptance is still pending (#1001).
+
+- Persist the prepared transaction hash before wallet signing for deploys, triggers,
+  allowance approvals and shared contract calls. Preserve unknown signing outcomes
+  across reloads, release only matching explicit cancellations, and recheck account
+  and network before a single submission (#1065).
+
+- Record Lantern’s reported desktop API/build readiness, artifact and executable-fixture
+  gates, error/recovery acceptance, and completed scanner-fixture handoff; keep the
+  provisional adapter disabled until the real module and extension are verified (#1001).
+
+- Permit app framing only by Lantern's exact Android and Chrome-extension origins,
+  with consistent CSP protection on middleware and static responses; embedded
+  authentication and signing remain unverified (#1021).
+
+- Recover wallet deployments after an RPC timeout through authenticated owner status checks; retain pending recovery until the matching deployment is confirmed in the app. (#1000, #1003)
+
+- Isolate shared wallet signing from deprecated payroll recovery names while retaining
+  legacy deployment-request reservations; exclude payroll/off-ramp from Lantern acceptance
+  and document the existing flags that block new use without stopping settlement.
+
+- Record five expired real unsigned Testnet scan samples: factory deployment,
+  deposit, Streamer top-up, one-stroop token approval, and a read-only actual-builder
+  distribution simulation. Preserve public metadata and explicit remaining Lantern
+  acceptance and capture-provenance limits;
+  retain the five synthetic examples (#1003).
+
+- Align alpha testing guides and PDFs with the shared wallet picker, keeping
+  Freighter as the wallet for this test plan and Lantern explicitly unavailable.
+
+- Reject a contract action's mismatched server network before asking a desktop
+  wallet to sign, while retaining signed-envelope validation before submission.
+
+- Keep new-flow controls natively disabled until hydration can handle a click,
+  preventing an enabled server-rendered button from silently losing the first tap
+  on a slow connection (#1003).
+
+- Preserve unresolved payroll update requests and every returned transaction hash
+  across navigation and reloads. Block replacement actions, cancel stale roster
+  approvals and validate all wallet responses before dispatch.
+
+- Report browser wallet-deployment acceptance as explicitly pending rather than
+  passing after a timeout; retain active draft-builder and deployment-review
+  assertions (#1003).
+
+- Validate every deployment wallet response and persist its public deployment ID
+  and transaction hash before submission. Preserve unresolved submissions across
+  navigation and reloads, with status-only recovery and browser admission locks.
+
+- Bind payment-trigger and allowance signatures to the exact approved wallet
+  session and unchanged transaction. Cancel stale approvals before dispatch;
+  preserve submitted hashes across view changes and reloads, and share transaction
+  admission with contract controls while retaining allowance-specific reconciliation
+  (#1003). Legacy unbound mobile wallet returns require reconnecting.
+
+- Centralize mobile wallet names, icons and handoff links while preserving existing
+  Freighter, LOBSTR and xBull behavior; keep Lantern gated on official metadata.
+
+- Keep contract-action signing bound to the selected wallet connection, cancelling
+  stale approvals when the deployment, network or action arguments change. Preserve
+  submitted hashes across view changes and reloads until finality is known; require
+  browser transaction locks and recovery storage before sending (#1003).
+
+- Share wallet initialization between payment triggers and contract calls, preserving
+  mobile pairing, wallet return and pending-transaction recovery (#397).
+
+- Use the shared wallet picker for deployment and payroll employee updates, record
+  the chosen wallet, and sign with the server-provided transaction network. Bind
+  WalletConnect signing to the approved session and cancel stale view attempts.
+- Link the Windows Setup Guide from the Paiflow Guide and Iloilo primer, clarify
+  its companion PDF role and current Iloilo scope, and align API/AI payment
+  guidance with shared RPC deadlines and original-transaction recovery.
+
+- Rename the Web3 Iloilo participant guide to an event primer matching Aklan's section structure, using Iloilo's updated event dates, agenda and meeting links; remove the additional mechanics and onboarding subsections and regenerate the PDF.
+
+- Split Part 2 of the Paiflow Guide into the recommended starter video tutorial (2.a) and written instructions for a fresh repository (2.b), with highlighted guidance for choosing a path.
+
+- Refresh the Paiflow Guide for the minimal SDK payment starter and regenerate the shared guide and event-primer template PDFs.
+
+- Make the SDK the default Node integration path in hackathon resources and shared AI context, with the payment-only SDK starter as an optional example; retain Campus Snacks as a domain sample for its planned SDK migration.
+
+- Shorten address validation messages to actionable instructions without repeating the entered address, and show builder errors in the regular UI font.
+
+- Keep builder address fields within the settings panel while typing invalid addresses; wrap long validation messages.
+
+- Make inline address-book saving discoverable with a labeled Save contact button, full-address review, keyboard controls, and saved-contact status; keep wallet input focus and prevent inline saves from replacing existing contact names.
+
+- Adopt shared builder controls for Receive, Schedule, HTTP Webhook, Subscription, crypto Pay/Split, and amount/time conditions, preserving numeric clearing, precision, and validation behavior.
+
+- Dock builder node settings over the right side, including the English preview, with a full-height scrolling form; clicking blank canvas closes settings, and AI chat shares the same space. Mobile keeps its bottom sheet.
+
+- Align the builder's English preview to the far right of its desktop toolbar.
+
+- Simplify deployment API access into Quickstart, Credentials and Reference tabs,
+  with flow-specific examples, grouped operations and separate token history.
+  Condense Developer API guidance into a server-storage reminder and expandable
+  permission and access details.
+
+- Make the Paiflow guide a two-part end-to-end walkthrough for the app and SDK,
+  including Google signup, access codes, per-step videos, developer-token setup,
+  SDK 0.2.0 installation, payout verification and original-transaction recovery.
+
+- Consolidate participant PDFs into the event primer and Paiflow Guide; move the
+  standalone HTTP checkout example into the API README and retire the API
+  quickstart Markdown, PDF and dedicated renderer. Keep detailed SDK/API
+  references on GitHub and document both supported API credential families.
+
+- Limit developer and deployment API token last-used timestamp writes to once per
+  five minutes per token, while retaining authentication checks on every request.
+
+- Save analytics snapshots beside an explicitly selected environment file by
+  default; retain `--dir` overrides and the existing fallback without `--env-file`.
+
+- Add an optional total relayer transaction fee ceiling before envelope signing;
+  configuring it also refuses automatic restoration in the invocation builder.
+
+- Publish the first `@paiflow/sdk@0.1.0` beta under the separately approved release
+  and annotated `sdk-js-v0.1.0` tag on 15 October 2026.
+
+- Reconcile SDK installation/release status and API/hackathon verification guidance
+  with the dated testnet evidence, retaining fee-blocked payout tests and environment limits.
+
+- Record the successful bounded testnet Swap rehearsal, exact USDC receipt and
+  measured storage-rent fees, closing the deferred execution evidence gap (#982).
+
+- Document bounded SDK testnet verification and explicit Swap fee, demo-token,
+  scheduler and release-readiness limits, with links to the live evidence (#964).
+
+### Added
+
+- Deterministic unsigned TESTNET envelope samples for Lantern scan-fixture
+  preparation, with synthetic-state limits and builder/decoder verification (#1003).
+
+- Prepare an experimental Lantern desktop adapter with fake-provider tests and
+  an explicitly unavailable picker entry pending upstream provider verification
+  and real-extension acceptance (#1001).
+- A reusable hackathon event primer template and PDF, with embedded resource links
+  and organiser notes for event decisions, schedule checks and documentation structure.
+
+- Include API request totals, endpoint/method counts and deltas in analytics
+  snapshots by default, with compatible API baselines and `--no-api` opt-out.
+
+- Optional host-scoped PostHog event/account aggregates in analytics snapshots,
+  retaining separate compatible baselines and publishing history atomically.
+
+- Default snapshots to staging/testnet, EXTERNAL and PostHog enabled; add
+  `--env-file` for an explicit private credential source and `--no-posthog` opt-out.
+
+- A daily API report batch command and separate Railway cron configuration, saving
+  dated report revisions with bounded refresh for late-arriving telemetry.
+
+- Durable daily API request aggregates and a `--daily` report mode, preserving
+  endpoint counts and mergeable latency statistics beyond 30-day raw retention.
+
+- Save compatible cumulative analytics snapshots with exact integer deltas between
+  runs using `pnpm analytics:snapshot` (#995).
+
+- SDK quickstart, API migration/coverage guide and packed-package examples for
+  browser-wallet payments, controls, funding, allowance, Webhooks and event recovery (#963).
+
+- Typed SDK keyed and explicitly unkeyed webhook callbacks with isolated secrets,
+  signed-authorization error redaction and token-authorized early release (#962).
+
+- Typed SDK Subscription state, cancellation/reactivation wallet controls and
+  public additive allowance consent, preserving distinct intent/status protocols (#961).
+
+- Typed SDK Schedule state and explicit pause/resume/retrieve wallet controls,
+  retaining server reconciliation and replacement evidence (#960).
+
+- Typed SDK funding discovery, preparation, explicit signing/submission and intent
+  reconciliation for Schedule and Webhook nodes, preserving wallet consent and
+  uncertain transaction recovery (#959).
+
+- Explicit SDK execute/public payment preparation, submission and legacy status,
+  with optional caller signing, cancellation and preparation metadata retention (#958).
+
+- Typed Node SDK deployment reads, bounded event pagination, public utilities,
+  hosted URL helpers and public embed snapshot SSE (#957).
+
+- Add the unreleased SDK HTTP foundation: isolated authentication, response metadata,
+  typed errors and cancellation/timeouts (#956).
+
+- Unreleased standalone Node SDK package scaffold with ESM declarations and clean-consumer artifact validation ([#955](https://github.com/webnxt-2030/pinkraft/issues/955)).
+
+- Proposed Node SDK contract and existing-deployment API coverage ([#954](https://github.com/webnxt-2030/pinkraft/issues/954)); no package published yet.
+
+- App, API, and future SDK release policy, with contributor and agent guidance.
+
+### Fixed
+
+- Handle static deployment-discovery route contexts and restore readable Developer API primary-button contrast, found by integrated browser/API verification (#1034).
+
+- Reconcile the staging-only Railway configuration with the distinct live/archive
+  database volumes and guard its target; infrastructure applies remain separately
+  controlled (#529).
+
+- Improve builder interval labels and field errors, and show asset restrictions and
+  recipient allocations without requiring hover (#988).
+
+- Allow anonymous Schedule state reads through middleware while retaining sandbox,
+  deployment lifecycle and mutation authentication guards (#977).
+
+- Harden SDK cancellation cleanup and JSON bounds, retain contract-address validation
+  diagnostics, and remove stale build outputs before packing; record beta coverage
+  and outstanding live verification (#964).
+
+- Run the existing Node and Rust CI checks for pushes and pull requests to `testing`.
+
+Historical releases have not been reconstructed. The existing `0.1.0` package
+version does not establish a release date or deployment history.

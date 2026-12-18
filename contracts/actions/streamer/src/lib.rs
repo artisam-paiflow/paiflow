@@ -1,5 +1,8 @@
 #![no_std]
 #![allow(clippy::too_many_arguments)]
+#[path = "../../../payment-math.rs"]
+mod payment_math;
+
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, token,
     Address, Env, Vec,
@@ -47,9 +50,11 @@ pub enum Error {
     RetrieveNotAllowed = 9,
     NotPaused = 10,
     NothingToRetrieve = 11,
+    ArithmeticOverflow = 12,
+    InvalidAccountingState = 13,
 }
 
-const VERSION: u32 = 4;
+const VERSION: u32 = 6;
 const TOTAL_BPS: u32 = 10_000;
 const TTL_THRESHOLD: u32 = 50_000;
 const TTL_EXTEND_TO: u32 = 500_000;
@@ -80,6 +85,11 @@ impl Streamer {
         if end_ts <= start_ts || amount_per_interval <= 0 || interval_seconds == 0 {
             panic_with_error!(&env, Error::BadWindow);
         }
+        // Pauses can only reduce elapsed intervals, so this bounds all vesting.
+        let max_intervals = (end_ts - start_ts) / interval_seconds;
+        i128::from(max_intervals)
+            .checked_mul(amount_per_interval)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::ArithmeticOverflow));
         if recipients.is_empty() {
             panic_with_error!(&env, Error::NoRecipients);
         }
@@ -152,19 +162,31 @@ impl Streamer {
         let paused_at: u64 = env.storage().instance().get(&Key::PausedAt).unwrap_or(0);
         let pause_offset: u64 = env.storage().instance().get(&Key::PauseOffset).unwrap_or(0);
 
-        let mut cap = if now > end { end } else { now };
-        if paused && paused_at > 0 && paused_at < cap {
-            cap = paused_at;
+        if paused && paused_at > now {
+            panic_with_error!(env, Error::InvalidAccountingState);
         }
-        if cap <= start {
-            return (0, 0);
-        }
-        let elapsed = cap.saturating_sub(start).saturating_sub(pause_offset);
+        let cap = if paused {
+            now.min(end).min(paused_at)
+        } else {
+            now.min(end)
+        };
+        let window_elapsed = cap.saturating_sub(start);
+        // PauseOffset contains only completed pause overlap with [start, end].
+        // Invalid stored accounting must never become a negative payout or an
+        // inflated retrieval amount, including before the first interval.
+        let elapsed = window_elapsed
+            .checked_sub(pause_offset)
+            .unwrap_or_else(|| panic_with_error!(env, Error::InvalidAccountingState));
         let intervals = elapsed / interval_seconds;
-        let vested = (intervals as i128)
+        let vested = i128::from(intervals)
             .checked_mul(amount_per_interval)
-            .unwrap_or(0);
-        let available = vested.checked_sub(claimed).unwrap_or(0);
+            .unwrap_or_else(|| panic_with_error!(env, Error::ArithmeticOverflow));
+        if claimed < 0 || claimed > vested {
+            panic_with_error!(env, Error::InvalidAccountingState);
+        }
+        let available = vested
+            .checked_sub(claimed)
+            .unwrap_or_else(|| panic_with_error!(env, Error::ArithmeticOverflow));
         (vested, available)
     }
 
@@ -188,16 +210,18 @@ impl Streamer {
         while i < len {
             let r = recipients.get(i).unwrap();
             let share: i128 = if i == last_idx {
-                available.checked_sub(distributed).unwrap_or(0)
-            } else {
                 available
-                    .checked_mul(r.bps as i128)
-                    .and_then(|v| v.checked_div(TOTAL_BPS as i128))
-                    .unwrap_or(0)
+                    .checked_sub(distributed)
+                    .unwrap_or_else(|| panic_with_error!(&env, Error::ArithmeticOverflow))
+            } else {
+                payment_math::percentage_share(available, r.bps)
+                    .unwrap_or_else(|| panic_with_error!(&env, Error::ArithmeticOverflow))
             };
             if share > 0 {
                 client.transfer(&env.current_contract_address(), &r.address, &share);
-                distributed = distributed.checked_add(share).unwrap_or(distributed);
+                distributed = distributed
+                    .checked_add(share)
+                    .unwrap_or_else(|| panic_with_error!(&env, Error::ArithmeticOverflow));
             }
             i += 1;
         }
@@ -267,7 +291,9 @@ impl Streamer {
             panic_with_error!(&env, Error::NothingToRetrieve);
         }
 
-        let unvested = balance - available;
+        let unvested = balance
+            .checked_sub(available)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::ArithmeticOverflow));
         client.transfer(&env.current_contract_address(), &admin, &unvested);
 
         #[allow(deprecated)]
@@ -285,6 +311,10 @@ impl Streamer {
             .unwrap_or(true)
         {
             panic_with_error!(&env, Error::PauseNotAllowed);
+        }
+        // A repeated request must not move the original freeze point forward.
+        if Self::is_paused(env.clone()) {
+            return;
         }
         env.storage().instance().set(&Key::Paused, &true);
         env.storage()
@@ -305,17 +335,29 @@ impl Streamer {
         {
             panic_with_error!(&env, Error::PauseNotAllowed);
         }
+        if !Self::is_paused(env.clone()) {
+            return;
+        }
         let paused_at: u64 = env.storage().instance().get(&Key::PausedAt).unwrap_or(0);
         let now = env.ledger().timestamp();
-        if paused_at > 0 && now > paused_at {
-            let offset: u64 = env.storage().instance().get(&Key::PauseOffset).unwrap_or(0);
-            let added = now - paused_at;
-            env.storage()
-                .instance()
-                .set(&Key::PauseOffset, &offset.saturating_add(added));
+        if paused_at > now {
+            panic_with_error!(&env, Error::InvalidAccountingState);
         }
+        let start: u64 = env.storage().instance().get(&Key::StartTs).unwrap();
+        let end: u64 = env.storage().instance().get(&Key::EndTs).unwrap();
+        let offset: u64 = env.storage().instance().get(&Key::PauseOffset).unwrap_or(0);
+        // Fixed end: neither pre-start nor post-end wall time can revoke earned
+        // entitlement. Partial active intervals carry across genuine pauses.
+        let added = now.min(end).saturating_sub(paused_at.max(start));
+        let offset = offset
+            .checked_add(added)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::ArithmeticOverflow));
+        env.storage().instance().set(&Key::PauseOffset, &offset);
         env.storage().instance().set(&Key::Paused, &false);
         env.storage().instance().set(&Key::PausedAt, &0u64);
+        // A corrupted legacy/injected state is refused, never repaired by
+        // clamping available or replacing vested entitlement with Claimed.
+        Self::compute_vested_and_available(&env);
         #[allow(deprecated)]
         env.events().publish((symbol_short!("unpause"),), ());
     }
@@ -1032,7 +1074,6 @@ mod test {
     }
 
     #[test]
-    #[should_panic]
     fn retrieve_unvested_requires_paused() {
         let env = Env::default();
         env.mock_all_auths();
@@ -1069,7 +1110,40 @@ mod test {
         client.top_up(&funder, &10_000);
 
         env.ledger().set_timestamp(1500);
-        client.retrieve_unvested();
+        let tok = token::Client::new(&env, &asset.address());
+        let balances_before = (
+            tok.balance(&admin),
+            tok.balance(&contract_id),
+            tok.balance(&funder),
+        );
+        let state_before = (
+            client.is_paused(),
+            client.paused_at(),
+            client.claimed(),
+            client.available(),
+        );
+        assert!(!state_before.0);
+        assert_eq!(
+            client.try_retrieve_unvested(),
+            Err(Ok(Error::NotPaused.into()))
+        );
+        assert_eq!(
+            (
+                tok.balance(&admin),
+                tok.balance(&contract_id),
+                tok.balance(&funder)
+            ),
+            balances_before
+        );
+        assert_eq!(
+            (
+                client.is_paused(),
+                client.paused_at(),
+                client.claimed(),
+                client.available()
+            ),
+            state_before
+        );
     }
 
     #[test]
@@ -1247,3 +1321,11 @@ mod test {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "arithmetic-tests.rs"]
+mod arithmetic_tests;
+
+#[cfg(test)]
+#[path = "pause-tests.rs"]
+mod pause_tests;

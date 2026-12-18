@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { constructorArgs, pipelineNodeConstructorArgs } from "@/lib/stellar/scval";
+import { constructorArgs, pipelineNodeConstructorArgs, timelockSideArg } from "@/lib/stellar/scval";
 
 vi.mock("@/lib/stellar/assets", () => ({
   assetContractId: vi.fn(() => "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"),
@@ -85,14 +85,63 @@ describe("pipelineNodeConstructorArgs", () => {
         unlockTime: 1_000_000,
         mode: "after",
         nextStepNodeIds: ["splitter"],
+        relayer: ADDR2,
       },
       ADDR,
       ADDR2,
       { splitter: ADDR },
     );
     expect(args).toHaveLength(7);
-    // When relayer is omitted it falls back to admin.
-    expect(args[6]!).toEqual(new Address(ADDR).toScVal());
+    expect(args[0]!).toEqual(new Address(ADDR).toScVal());
+    expect(args[6]!).toEqual(new Address(ADDR2).toScVal());
+    expect(args[6]!).not.toEqual(args[0]!);
+  });
+
+  it("encodes timelock_branch: unlock time, then the before list, the after list, parent and relayer", () => {
+    const args = pipelineNodeConstructorArgs(
+      {
+        kind: "timelock_branch",
+        asset: { kind: "native" },
+        unlockTime: 1_000_000,
+        beforeNodeIds: ["freelancer"],
+        afterNodeIds: ["client"],
+        relayer: ADDR2,
+      },
+      ADDR,
+      ADDR2,
+      { freelancer: ADDR, client: ADDR2 },
+    );
+    // (admin, asset, unlock_time, before_steps, after_steps, parent, relayer)
+    expect(args).toHaveLength(7);
+    expect(args[0]!).toEqual(new Address(ADDR).toScVal());
+    expect(scValToNative(args[2]!)).toBe(1_000_000n);
+    const target = (i: number) =>
+      scValToNative(args[i]!) as Array<{ address: string; data: string }>;
+    expect(target(3).map((t) => t.address)).toEqual([ADDR]);
+    expect(target(4).map((t) => t.address)).toEqual([ADDR2]);
+    expect(args[5]!).toEqual(new Address(ADDR2).toScVal());
+    expect(args[6]!).toEqual(new Address(ADDR2).toScVal());
+  });
+
+  it("encodes the release side as the Side enum's fieldless variant", () => {
+    expect(scValToNative(timelockSideArg("before"))).toEqual(["Before"]);
+    expect(scValToNative(timelockSideArg("after"))).toEqual(["After"]);
+  });
+
+  it("refuses a timelock_branch with no parent or with a side whose step has no address", () => {
+    const params = {
+      kind: "timelock_branch" as const,
+      asset: { kind: "native" as const },
+      unlockTime: 1,
+      beforeNodeIds: ["a"],
+      afterNodeIds: ["b"],
+    };
+    expect(() =>
+      pipelineNodeConstructorArgs(params, ADDR, undefined, { a: ADDR, b: ADDR }),
+    ).toThrow("requires a parent");
+    expect(() => pipelineNodeConstructorArgs(params, ADDR, ADDR2, { a: ADDR })).toThrow(
+      "Missing computed address for node b",
+    );
   });
 
   it("encodes router with threshold and paths", () => {
@@ -190,47 +239,14 @@ describe("pipelineNodeConstructorArgs", () => {
     expect(args[9]!.switch()).toBe(xdr.ScValType.scvBool());
   });
 
-  it("encodes splitter_dev recipients with is_cash_out", () => {
-    const args = pipelineNodeConstructorArgs(
-      {
-        kind: "splitter_dev",
-        asset: { kind: "known", symbol: "USDC" },
-        recipients: [
-          { address: ADDR, bps: 0, amount: "100", isCashOut: false },
-          { address: ADDR2, bps: 0, amount: "200", isCashOut: true },
-        ],
-        minAmountStroops: "0",
-        nextStepNodeIds: [],
-      },
-      ADDR,
-      ADDR2,
-      {},
-    );
-
-    expect(args).toHaveLength(7);
-    const recipientsScVal = args[3]!;
-    expect(recipientsScVal.switch()).toBe(xdr.ScValType.scvVec());
-
-    const vec = recipientsScVal.value() as xdr.ScVal[];
-    expect(vec).toHaveLength(2);
-
-    const entries = vec.map((entry) => {
-      const map = entry.value() as xdr.ScMapEntry[];
-      return Object.fromEntries(map.map((e) => [scValToNative(e.key()), scValToNative(e.val())]));
-    });
-
-    expect(entries[0]).toMatchObject({ address: ADDR, amount: 100n, bps: 0, is_cash_out: false });
-    expect(entries[1]).toMatchObject({ address: ADDR2, amount: 200n, bps: 0, is_cash_out: true });
-  });
-
-  it("encodes splitter recipients with is_cash_out", () => {
+  it("encodes crypto splitter recipients with only address, amount and bps", () => {
     const args = pipelineNodeConstructorArgs(
       {
         kind: "splitter",
         asset: { kind: "native" },
         recipients: [
-          { address: ADDR, bps: 7000, amount: "0", isCashOut: false },
-          { address: ADDR2, bps: 3000, amount: "0", isCashOut: true },
+          { address: ADDR, bps: 7000, amount: "0" },
+          { address: ADDR2, bps: 3000, amount: "0" },
         ],
         minAmountStroops: "0",
         nextStepNodeIds: [],
@@ -250,8 +266,8 @@ describe("pipelineNodeConstructorArgs", () => {
       return Object.fromEntries(map.map((e) => [scValToNative(e.key()), scValToNative(e.val())]));
     });
 
-    expect(entries[0]).toMatchObject({ address: ADDR, bps: 7000, amount: 0n, is_cash_out: false });
-    expect(entries[1]).toMatchObject({ address: ADDR2, bps: 3000, amount: 0n, is_cash_out: true });
+    expect(entries[0]).toEqual({ address: ADDR, bps: 7000, amount: 0n });
+    expect(entries[1]).toEqual({ address: ADDR2, bps: 3000, amount: 0n });
   });
 
   it("does not emit is_cash_out for streamer recipients", () => {
@@ -259,7 +275,7 @@ describe("pipelineNodeConstructorArgs", () => {
       {
         kind: "streamer",
         asset: { kind: "native" },
-        recipients: [{ address: ADDR, bps: 10_000, amount: "0", isCashOut: true }],
+        recipients: [{ address: ADDR, bps: 10_000, amount: "0" }],
         amountPerIntervalStroops: "1000",
         intervalSeconds: 60,
         startTs: 1000,
@@ -284,13 +300,13 @@ describe("pipelineNodeConstructorArgs", () => {
       {
         kind: "splitter",
         asset: { kind: "native" },
-        recipients: [{ address: "split-e2iudl-cashout-0", bps: 10_000, amount: "0" }],
+        recipients: [{ address: "recipient-node", bps: 10_000, amount: "0" }],
         minAmountStroops: "100",
         nextStepNodeIds: [],
       },
       ADDR,
       ADDR2,
-      { "split-e2iudl-cashout-0": ADDR },
+      { "recipient-node": ADDR },
     );
 
     expect(args).toHaveLength(6);

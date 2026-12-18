@@ -1,0 +1,22 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import Palette, { visibleTemplates } from "@/components/builder/palette";
+import { ALL_FEATURES_ON } from "@/lib/feature-flags";
+
+function renderPalette(features = ALL_FEATURES_ON) {
+  render(<Palette onAdd={vi.fn()} flowNodes={[]} features={features} />);
+}
+
+describe("Palette under the surface switches (#722)", () => {
+  it("never offers retired Payroll and keeps ordinary triggers available", () => {
+    renderPalette();
+    expect(screen.queryByRole("button", { name: /Payroll/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Subscription/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /On Receive/ })).toBeTruthy();
+  });
+
+  it("never offers the retired Cash Out block", () => {
+    const on = visibleTemplates(ALL_FEATURES_ON).map((t) => t.label);
+    expect(on).not.toContain("Cash Out");
+  });
+});

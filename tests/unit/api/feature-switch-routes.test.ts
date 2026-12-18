@@ -1,0 +1,411 @@
+// Admission/retirement is exercised with real PostgreSQL in retirement.test.ts.
+// This suite isolates its existing domain behavior from that service boundary.
+vi.mock("@/lib/deployments/service-route", () => ({
+  deploymentServiceRoute: (handler: unknown) => handler,
+}));
+vi.mock("@/lib/deployments/service-work", () => ({
+  assertDeploymentService: vi.fn(async () => undefined),
+  withDeploymentWork: async (_id: string, _kind: string, fn: () => Promise<unknown>) => fn(),
+  runDeploymentWork: async (_id: string, _kind: string, fn: () => Promise<unknown>) => fn(),
+  beforeExternalRelayer: vi.fn(async () => undefined),
+  observeExternalRelayer: vi.fn(async () => undefined),
+  beforeServiceSubmission: vi.fn(async () => undefined),
+  observeServiceTransaction: vi.fn(async () => undefined),
+}));
+/**
+ * #722: the server side of the surface switches. A switched-off surface is
+ * refused where it would be NEW use (prepare, submit, its own routes), while a
+ * route that operates an existing deployment keeps answering.
+ *
+ * Each case sets the real env var and re-imports the route, so `env()` parses
+ * it the way the server does after a restart.
+ */
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NextRequest } from "next/server";
+import { instanceDefinition } from "@/tests/fixtures/instance-acceptance";
+const { mockDb, mockAuth, mockGroq, mockDeploy, mockRelayer } = vi.hoisted(() => ({
+  mockDb: {
+    flow: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+    deployment: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  },
+  mockAuth: {
+    requireSession: vi.fn(async () => ({ id: "user-1", username: "u", role: "USER" })),
+    requireDevApiToken: vi.fn(async () => ({ id: "user-1", username: "u", role: "USER" })),
+  },
+  mockGroq: { callGroq: vi.fn(), transcribeAudio: vi.fn(async () => "hello") },
+  mockDeploy: {
+    preparePipelineDeployTx: vi.fn(),
+    checkAccountFunding: vi.fn(),
+    deployPipelineByRelayer: vi.fn(),
+  },
+  mockRelayer: {
+    readSubscriptionIsCancelled: vi.fn(async () => false),
+  },
+}));
+vi.mock("@/lib/db", () => ({ db: mockDb }));
+vi.mock("@/lib/auth", () => mockAuth);
+vi.mock("@/lib/rate-limit", () => ({
+  rateLimit: vi.fn(async () => ({ ok: true })),
+  enforceRateLimit: vi.fn(async () => undefined),
+  clientIp: vi.fn(() => "127.0.0.1"),
+}));
+vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
+vi.mock("@/lib/ai/groq", () => mockGroq);
+vi.mock("@/lib/address-book", () => ({ getAddressBook: vi.fn(async () => []) }));
+vi.mock("@/lib/stellar/deploy", () => mockDeploy);
+vi.mock("@/lib/stellar/relayer", () => mockRelayer);
+vi.mock("@/lib/stellar/config", () => ({
+  getWasmHashes: vi.fn(async () => ({ get: () => "a".repeat(64) })),
+}));
+const SWITCHES = ["FEATURE_AI_ASSISTANT_ENABLED", "FEATURE_ORACLE_CONDITION_ENABLED"] as const;
+const ID = "11111111-1111-1111-1111-111111111111";
+const SOURCE = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+const ADDR_B = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
+const ORACLE = "GDUY7J7A33TQWOSOQGDO776GGLM3UQERL4J3SPT56F6YS4ID7MLDERI4";
+const USDC = { kind: "known", symbol: "USDC" };
+const XLM = { kind: "native" };
+function setSwitch(name: (typeof SWITCHES)[number], value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+  vi.resetModules();
+}
+function jsonRequest(body: unknown): NextRequest {
+  return {
+    json: async () => body,
+    headers: { get: () => null },
+  } as unknown as NextRequest;
+}
+function ctx(id = ID) {
+  return { params: Promise.resolve({ id }) };
+}
+const SUBSCRIPTION_GRAPH = {
+  nodes: [
+    {
+      id: "t",
+      type: "subscription",
+      config: {
+        asset: USDC,
+        subscriber: SOURCE,
+        amountPerPeriodStroops: "100000000",
+        intervalAmount: 1,
+        intervalUnit: "week",
+      },
+    },
+    {
+      id: "a",
+      type: "split",
+      config: {
+        asset: USDC,
+        recipients: [
+          { address: SOURCE, mode: "fixed", amountStroops: "60000000" },
+          { address: ADDR_B, mode: "fixed", amountStroops: "40000000" },
+        ],
+      },
+    },
+  ],
+  edges: [{ id: "e1", source: "t", target: "a" }],
+};
+const ORACLE_GRAPH = {
+  nodes: [
+    { id: "t", type: "on_receive", config: { asset: XLM } },
+    {
+      id: "c",
+      type: "condition",
+      config: { kind: "oracle_gte", oracle: ORACLE, key: "XLMUSD", threshold: "100" },
+    },
+    {
+      id: "p",
+      type: "pay",
+      config: { recipient: ADDR_B, asset: XLM, mode: "fixed", amountStroops: "5000000" },
+    },
+  ],
+  edges: [
+    { id: "e1", source: "t", target: "c" },
+    { id: "e2", source: "c", target: "p" },
+  ],
+};
+const FIAT_PAY_GRAPH = {
+  senderKyc: {
+    firstName: "Juan",
+    lastName: "Dela Cruz",
+    countryOrigin: "Philippines",
+    sourceOfFunds: "Compensation",
+  },
+  nodes: [
+    { id: "t", type: "on_receive", config: { asset: USDC } },
+    {
+      id: "a",
+      type: "pay",
+      config: {
+        asset: USDC,
+        recipient: "PENDING:fiat",
+        mode: "fixed",
+        amountStroops: "400000000",
+        payoutMode: "fiat",
+        accountName: "Bob",
+        accountNumber: "1234567890",
+        bankCode: "BASECPH",
+      },
+    },
+  ],
+  edges: [{ id: "e1", source: "t", target: "a" }],
+};
+const CASH_OUT_GRAPH = {
+  senderKyc: FIAT_PAY_GRAPH.senderKyc,
+  nodes: [
+    { id: "t", type: "on_receive", config: { asset: USDC } },
+    {
+      id: "a",
+      type: "split",
+      config: {
+        asset: USDC,
+        recipients: [{ address: ADDR_B, mode: "fixed", amountStroops: "400000000" }],
+      },
+    },
+    {
+      id: "c",
+      type: "cash_out",
+      config: { asset: USDC, accountName: "Bob", accountNumber: "1", bankCode: "BASECPH" },
+    },
+  ],
+  edges: [
+    { id: "e1", source: "t", target: "a" },
+    { id: "e2", source: "a", target: "c" },
+  ],
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const s of SWITCHES) delete process.env[s];
+  mockDb.deployment.create.mockResolvedValue({ id: ID });
+  mockDb.deployment.update.mockResolvedValue({});
+  mockDeploy.preparePipelineDeployTx.mockResolvedValue({
+    xdr: "AAAA",
+    pipeline: [{ nodeId: "t", contractAddress: "C1", templateKind: "X" }],
+  });
+});
+afterEach(() => {
+  for (const s of SWITCHES) delete process.env[s];
+  vi.resetModules();
+});
+describe("env: the surface switches", () => {
+  async function features() {
+    vi.resetModules();
+    return (await import("@/lib/features")).serverFeatures();
+  }
+  it("default every surface on when unset or blank", async () => {
+    expect(await features()).toEqual({
+      aiAssistant: true,
+      oracleCondition: true,
+    });
+    for (const s of SWITCHES) process.env[s] = "";
+    expect(Object.values(await features()).every(Boolean)).toBe(true);
+  });
+  it.each(["false", "0", "off", "no", "FALSE", " False "])("reads %j as off", async (v) => {
+    process.env.FEATURE_ORACLE_CONDITION_ENABLED = v;
+    expect((await features()).oracleCondition).toBe(false);
+  });
+  it.each(["true", "1", "on", "yes", "TRUE"])("reads %j as on", async (v) => {
+    process.env.FEATURE_ORACLE_CONDITION_ENABLED = v;
+    expect((await features()).oracleCondition).toBe(true);
+  });
+  it("reads a value it cannot parse as OFF instead of crashing every route", async () => {
+    process.env.FEATURE_AI_ASSISTANT_ENABLED = "flase";
+    const f = await features();
+    expect(f.aiAssistant).toBe(false);
+    expect(f.oracleCondition).toBe(true);
+    // env() still parses, so crons and live deployments are unaffected.
+    const { env } = await import("@/lib/env");
+    expect(() => env()).not.toThrow();
+  });
+});
+describe("POST /api/deployments/prepare", () => {
+  async function prepare(graph: unknown) {
+    mockDb.flow.findFirst.mockResolvedValue({ id: ID, ownerId: "user-1", graph });
+    const { POST } = await import("@/app/api/deployments/prepare/route");
+    return POST(jsonRequest({ flowId: ID, sourceAccount: SOURCE }) as never);
+  }
+  it("refuses saved Multisig graphs through direct API calls with every switch on", async () => {
+    for (const name of SWITCHES) process.env[name] = "true";
+    vi.resetModules();
+    const response = await prepare(instanceDefinition("multisig").graph);
+    expect(response.status).toBe(422);
+    const body = await response.json();
+    expect(body.error.fields["nodes.condition"]).toEqual([
+      "Multisig is unavailable for new deployments and template instances.",
+    ]);
+    expect(mockDb.deployment.create).not.toHaveBeenCalled();
+    expect(mockDeploy.checkAccountFunding).not.toHaveBeenCalled();
+    expect(mockDeploy.preparePipelineDeployTx).not.toHaveBeenCalled();
+  });
+  it("keeps a standard subscription/splitter deploy available with oracle conditions off", async () => {
+    setSwitch("FEATURE_ORACLE_CONDITION_ENABLED", "false");
+    const graph = {
+      ...SUBSCRIPTION_GRAPH,
+      nodes: [
+        {
+          id: "t",
+          type: "subscription",
+          config: {
+            asset: USDC,
+            subscriber: SOURCE,
+            amountPerPeriodStroops: "100000000",
+            intervalAmount: 1,
+            intervalUnit: "week",
+          },
+        },
+        SUBSCRIPTION_GRAPH.nodes[1],
+      ],
+    };
+    const res = await prepare(graph);
+    expect(res.status).toBe(200);
+    expect(mockDeploy.preparePipelineDeployTx).toHaveBeenCalledOnce();
+    expect(mockDb.deployment.create).toHaveBeenCalledOnce();
+  });
+  it.each([
+    ["oracle", "FEATURE_ORACLE_CONDITION_ENABLED", ORACLE_GRAPH, "nodes.c", /oracle condition/],
+  ] as const)(
+    "refuses a %s flow on its node when the switch is off",
+    async (_n, sw, graph, path, msg) => {
+      setSwitch(sw, "false");
+      const res = await prepare(graph);
+      expect(res.status).toBe(422);
+      const json = await res.json();
+      expect(json.error.code).toBe("VALIDATION");
+      expect(json.error.fields[path].join(" ")).toMatch(msg);
+      expect(mockDb.deployment.create).not.toHaveBeenCalled();
+      expect(mockDeploy.preparePipelineDeployTx).not.toHaveBeenCalled();
+    },
+  );
+  it.each([["oracle", ORACLE_GRAPH]] as const)(
+    "prepares a %s flow when every switch is left unset",
+    async (_n, graph) => {
+      setSwitch("FEATURE_ORACLE_CONDITION_ENABLED", undefined);
+      const res = await prepare(graph);
+      expect(res.status).toBe(200);
+      expect(mockDeploy.preparePipelineDeployTx).toHaveBeenCalledOnce();
+    },
+  );
+  it.each([FIAT_PAY_GRAPH, CASH_OUT_GRAPH])(
+    "refuses retired off-ramp graphs with all features on",
+    async (graph) => {
+      const res = await prepare(graph);
+      expect(res.status).toBe(422);
+      expect(mockDb.deployment.create).not.toHaveBeenCalled();
+      expect(mockDeploy.preparePipelineDeployTx).not.toHaveBeenCalled();
+    },
+  );
+});
+describe("pipeline kinds, the second line behind the graph check", () => {
+  it("refuses a contract kind of a switched-off surface even when no node names it", async () => {
+    const { assertNoHiddenSurfaces } = await import("@/lib/features");
+    const { ALL_FEATURES_ON } = await import("@/lib/feature-flags");
+    const empty = { nodes: [], edges: [] };
+    const off = { ...ALL_FEATURES_ON, oracleCondition: false };
+    expect(() => assertNoHiddenSurfaces(empty, ["SPLITTER", "CONDITIONAL"], off)).toThrow(
+      /CONDITIONAL contract, which is turned off/,
+    );
+    expect(() =>
+      assertNoHiddenSurfaces(empty, ["SPLITTER", "CONDITIONAL"], ALL_FEATURES_ON),
+    ).not.toThrow();
+  });
+  it("stops a deployment prepared before the switch went off (submit)", async () => {
+    setSwitch("FEATURE_ORACLE_CONDITION_ENABLED", "false");
+    const { assertPreparedDeploymentAllowed } = await import("@/lib/features");
+    expect(() =>
+      assertPreparedDeploymentAllowed(ORACLE_GRAPH, [
+        { nodeId: "t", templateKind: "SUBSCRIPTION" },
+      ]),
+    ).toThrow(/oracle condition is turned off/);
+    setSwitch("FEATURE_ORACLE_CONDITION_ENABLED", undefined);
+    const again = await import("@/lib/features");
+    expect(() => again.assertPreparedDeploymentAllowed(ORACLE_GRAPH, [])).not.toThrow();
+  });
+});
+describe("AI assistant routes", () => {
+  it("POST /api/flows/:id/edit answers 404 without calling the model when off", async () => {
+    setSwitch("FEATURE_AI_ASSISTANT_ENABLED", "false");
+    const { POST } = await import("@/app/api/flows/[id]/edit/route");
+    const res = await POST(jsonRequest({ message: "add a split" }) as never, ctx());
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.message).toBe("The AI assistant is turned off on this server.");
+    expect(mockGroq.callGroq).not.toHaveBeenCalled();
+    expect(mockDb.flow.findFirst).not.toHaveBeenCalled();
+  });
+  it("POST /api/transcribe answers 404 when off, and transcribes when on", async () => {
+    const file = new File([new Uint8Array([1, 2, 3])], "a.webm", { type: "audio/webm" });
+    const form = new FormData();
+    form.set("file", file);
+    const req = { formData: async () => form } as unknown as NextRequest;
+    setSwitch("FEATURE_AI_ASSISTANT_ENABLED", "false");
+    let { POST } = await import("@/app/api/transcribe/route");
+    expect((await POST(req)).status).toBe(404);
+    expect(mockGroq.transcribeAudio).not.toHaveBeenCalled();
+    setSwitch("FEATURE_AI_ASSISTANT_ENABLED", undefined);
+    ({ POST } = await import("@/app/api/transcribe/route"));
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.text).toBe("hello");
+  });
+});
+describe("flow save and validate", () => {
+  it("PATCH (autosave) still saves an old flow holding a switched-off block", async () => {
+    setSwitch("FEATURE_ORACLE_CONDITION_ENABLED", "false");
+    mockDb.flow.findFirst.mockResolvedValue({
+      id: ID,
+      ownerId: "user-1",
+      name: "old",
+      graph: { nodes: [], edges: [] },
+      templateKind: "SPLITTER",
+      parameters: {},
+    });
+    mockDb.flow.update.mockImplementation(async ({ data }: { data: unknown }) => data);
+    const { PATCH } = await import("@/app/api/flows/[id]/route");
+    const res = await PATCH(jsonRequest({ graph: ORACLE_GRAPH }) as never, ctx());
+    expect(res.status).toBe(200);
+    const saved = mockDb.flow.update.mock.calls[0]![0] as {
+      data: {
+        graph: {
+          nodes: Array<{
+            type: string;
+          }>;
+        };
+      };
+    };
+    expect(saved.data.graph.nodes.map((n) => n.type)).toEqual(["on_receive", "condition", "pay"]);
+  });
+  it("POST /api/flows/:id/validate reports the switched-off block", async () => {
+    setSwitch("FEATURE_ORACLE_CONDITION_ENABLED", "false");
+    mockDb.flow.findFirst.mockResolvedValue({ id: ID, graph: ORACLE_GRAPH });
+    const { POST } = await import("@/app/api/flows/[id]/validate/route");
+    const json = await (await POST(jsonRequest({}) as never, ctx())).json();
+    expect(json.data.ok).toBe(false);
+    expect(json.data.errors[0]).toMatchObject({ code: "FEATURE_DISABLED", nodeId: "c" });
+  });
+});
+describe("what keeps running for existing deployments", () => {
+  // Crons, SSE and webhook execution operate pipelines already on chain.
+  // Presentation on deployment pages can hide Dev configuration separately.
+  function sources(dir: string): string[] {
+    return readdirSync(dir).flatMap((f) => {
+      const p = join(dir, f);
+      return statSync(p).isDirectory()
+        ? sources(p)
+        : p.endsWith(".ts") || p.endsWith(".tsx")
+          ? [p]
+          : [];
+    });
+  }
+  it("no cron, SSE or webhook reads the switches", () => {
+    const files = [
+      ...sources("app/api/cron"),
+      "app/api/deployments/[id]/events/route.ts",
+      ...sources("app/api/webhooks"),
+    ];
+    const readers = files.filter((f) =>
+      /lib\/features|lib\/feature-flags/.test(readFileSync(f, "utf8")),
+    );
+    expect(readers).toEqual([]);
+  });
+});

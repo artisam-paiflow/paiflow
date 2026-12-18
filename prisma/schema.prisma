@@ -14,6 +14,8 @@ enum Role {
 }
 
 enum TemplateKind {
+  /// Historical classification only. Payroll creation and execution remain retired.
+  PAYROLL
   SPLITTER
   STREAMER
   CONDITIONAL
@@ -28,12 +30,9 @@ enum TemplateKind {
   SWAPPER
   YIELD
   PAYER
-  PAYROLL
-  PAYER_DEV
-  SPLITTER_DEV
-  SUBSCRIPTION_DEV
-  CASH_OUT_DEV
-  CASH_OUT
+  /// A timelock with a "before" and an "after" next step (#721). Its own kind,
+  /// so TIMELOCK contracts already deployed keep their ABI.
+  TIMELOCK_BRANCH
 }
 
 enum DeploymentStatus {
@@ -60,28 +59,6 @@ enum ChargeRelayerMode {
   MANUAL
 }
 
-enum OffRampJobSource {
-  PAYROLL
-  CASH_OUT
-}
-
-enum OffRampPayoutJobStatus {
-  PENDING
-  RUNNING
-  QUOTED
-  INITIATED
-  COMPLETED
-  FAILED
-  CANCELLED
-}
-
-enum PayrollRunStatus {
-  PENDING
-  CHARGED
-  FAILED
-  CANCELLED
-}
-
 enum EventKind {
   RECEIVE
   PAYOUT
@@ -95,14 +72,66 @@ enum EventKind {
   RETRIEVE
   ALLOWANCE
   RECIPIENT_UPDATED
-  CASH_OUT
+}
+
+enum AnalyticsAudience {
+  INTERNAL
+  EXTERNAL
+  SANDBOX
+  UNCLASSIFIED
+}
+
+enum TransactionOutcome {
+  RECEIVED
+  ACCEPTED
+  UNRESOLVED
+  REJECTED
+  CONFIRMED
+  FAILED
+}
+
+model AnalyticsPolicy {
+  version     String   @id
+  activatedAt DateTime @default(now())
+}
+
+model WalletConnection {
+  id              String            @id @db.Uuid
+  address         String
+  network         String
+  walletProvider  String
+  surface         String
+  userId          String?           @db.Uuid
+  audience        AnalyticsAudience
+  trackingVersion String
+  createdAt       DateTime          @default(now())
+  user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([trackingVersion, network, audience, createdAt])
+  @@index([address, createdAt])
+  @@index([userId, createdAt])
+}
+
+model AnalyticsDelivery {
+  id            String    @id @db.Uuid
+  distinctId    String
+  event         String
+  properties    Json
+  personProfile Boolean   @default(false)
+  occurredAt    DateTime  @default(now())
+  deliveredAt   DateTime?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+
+  @@index([deliveredAt, nextAttemptAt])
+  @@index([event, occurredAt])
 }
 
 model User {
   id             String    @id @default(uuid()) @db.Uuid
   username       String    @unique
   email          String?   @unique
-  passwordHash   String
+  passwordHash   String?
   role           Role      @default(USER)
   isActive       Boolean   @default(true)
   failedLogins   Int       @default(0)
@@ -116,35 +145,38 @@ model User {
   updatedAt      DateTime  @updatedAt
   lastLoginAt    DateTime?
 
+  googleIdentities    GoogleIdentity[]
+  googleLinkIntents   GoogleLinkIntent[]
+  flowTemplates       FlowTemplate[]
   flows               Flow[]
   deployments         Deployment[]
   passkeys            Passkey[]
   sessions            Session[]
   auditLogs           AuditLog[]
-  files               FileAsset[]
   addressBookEntries  AddressBookEntry[]
   passwordResetTokens PasswordResetToken[]
-  devApiTokens        DevApiToken[]
+  developerApiTokens  DeveloperApiToken[]
+  retiredDevApiTokens RetiredDevApiToken[] @ignore
   deploymentApiTokens DeploymentApiToken[]
-  signedTransactions  SignedTransaction[]
+  signedTransactions  SignedTransaction[]  @relation("signingSession")
+  callerTransactions  SignedTransaction[]  @relation("transactionCaller")
+  walletConnections   WalletConnection[]
+  analyticsAudience   AnalyticsAudience    @default(UNCLASSIFIED)
 }
 
-/// A per-developer API token that maps a machine caller to a Paiflow user.
-/// The only machine credential the dev-auth endpoints accept: every one of them
-/// filters on the owner it resolves to. Only the SHA-256 hash of the token is
-/// stored; the plaintext is shown once at creation time.
-model DevApiToken {
-  id         String    @id @default(uuid()) @db.Uuid
+/// Revoked legacy credential evidence retained by #1138; no generated client or auth path.
+model RetiredDevApiToken {
+  id         String    @id(map: "DevApiToken_pkey") @db.Uuid
   userId     String    @db.Uuid
-  tokenHash  String    @unique
+  tokenHash  String    @unique(map: "DevApiToken_tokenHash_key")
   label      String?
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
   revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "DevApiToken_userId_fkey")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
+  @@index([userId], map: "DevApiToken_userId_idx")
+  @@ignore
 }
 
 /// A partner API token bound to exactly one deployment; the only credential
@@ -163,10 +195,57 @@ model DeploymentApiToken {
   expiresAt    DateTime?
   revokedAt    DateTime?
 
-  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-  createdBy  User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  deployment         Deployment          @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  createdBy          User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  signedTransactions SignedTransaction[]
 
   @@index([deploymentId])
+}
+
+enum DeveloperTokenPermission {
+  READ_ONLY
+  READ_OPERATE
+}
+
+/// Explicitly scoped partner credential, separate from legacy DevApiToken.
+/// Revocation retains the row and durable transaction attribution.
+model DeveloperApiToken {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  ownerId            String                   @db.Uuid
+  tokenHash          String                   @unique
+  tokenPrefix        String
+  label              String?
+  permission         DeveloperTokenPermission
+  createdAt          DateTime                 @default(now())
+  lastUsedAt         DateTime?
+  expiresAt          DateTime?
+  revokedAt          DateTime?
+  owner              User                     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  grants             DeveloperTokenGrant[]
+  templateGrants     DeveloperTemplateGrant[]
+  signedTransactions SignedTransaction[]
+
+  @@index([ownerId, id])
+}
+
+model DeveloperTokenGrant {
+  tokenId      String            @db.Uuid
+  deploymentId String            @db.Uuid
+  token        DeveloperApiToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+  deployment   Deployment        @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+
+  @@id([tokenId, deploymentId])
+  @@index([deploymentId])
+}
+
+model DeveloperTemplateGrant {
+  tokenId    String            @db.Uuid
+  templateId String            @db.Uuid
+  token      DeveloperApiToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+  template   FlowTemplate      @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@id([tokenId, templateId])
+  @@index([templateId])
 }
 
 model PasswordResetToken {
@@ -238,6 +317,7 @@ model Flow {
   deployments Deployment[]
 
   @@index([ownerId, updatedAt(sort: Desc)])
+  @@index([name])
 }
 
 model ContractTemplate {
@@ -251,6 +331,21 @@ model ContractTemplate {
   @@unique([kind, network])
 }
 
+/// Explicit conditional deployment activation. Legacy ContractTemplate slots stay unchanged.
+model ConditionalArtifactSet {
+  network          String
+  version          Int      @default(2)
+  enabled          Boolean  @default(false)
+  receiveWasmHash  String
+  payerWasmHash    String
+  splitterWasmHash String
+  routerWasmHash   String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@id([network, version])
+}
+
 model FactoryDeployment {
   network   String   @id
   address   String
@@ -259,56 +354,116 @@ model FactoryDeployment {
   createdAt DateTime @default(now())
 }
 
+enum DeploymentServiceState {
+  ACTIVE
+  RETIRING
+  RETIRED
+}
+
+enum DeploymentWorkState {
+  OPEN
+  DONE
+  BLOCKED
+}
+
+enum ServiceTransactionState {
+  PENDING
+  SUCCESS
+  FAILED
+  REJECTED
+}
+
 model Deployment {
-  id                      String            @id @default(uuid()) @db.Uuid
-  flowId                  String            @db.Uuid
-  ownerId                 String            @db.Uuid
+  id                      String                 @id @default(uuid()) @db.Uuid
+  flowId                  String                 @db.Uuid
+  templateVersionId       String?                @db.Uuid
+  instanceSnapshot        Json?
+  instanceRequestDigest   String?
+  // Exact original hash for private instances and sealed conditional ordinary deployments.
+  preparedTxHash          String?
+  ownerId                 String                 @db.Uuid
   network                 String
-  contractAddress         String?           @unique
-  deployTxHash            String?           @unique
-  status                  DeploymentStatus  @default(DRAFT)
+  contractAddress         String?                @unique
+  deployTxHash            String?                @unique
+  serviceState            DeploymentServiceState @default(ACTIVE)
+  retirementRequestedAt   DateTime?
+  retiredAt               DateTime?
+  retirementCutoffLedger  Int?
+  retirementReconciledAt  DateTime?
+  retirementCoverageGap   String?
+  retirementBlocker       String?
+  retirementCheckedAt     DateTime?
+  developerTokenGrants    DeveloperTokenGrant[]
+  serviceWork             DeploymentWork[]
+  status                  DeploymentStatus       @default(DRAFT)
   errorMessage            String?
   graphSnapshot           Json
   paramsSnapshot          Json
   pipelineSnapshot        Json?
-  createdAt               DateTime          @default(now())
+  createdAt               DateTime               @default(now())
   confirmedAt             DateTime?
   unsignedXdr             String?
   sourceAccount           String?
   distributeAmountStroops String?
   webhookSecret           String?
-  chargeRelayerMode       ChargeRelayerMode @default(MANUAL)
+  // Explicit owner opt-in for the policy-aware public wallet payment form.
+  hostedExecutionEnabled  Boolean                @default(false)
+  chargeRelayerMode       ChargeRelayerMode      @default(MANUAL)
   chargeRelayerUrl        String?
   chargeRelayerToken      String?
   chargeRelayerAddress    String?
   nextChargeAt            DateTime?
   lastChargedAt           DateTime?
+  // Maintained by a DB trigger for every schedule/config/lifecycle write.
+  // History-only projection does not invalidate a current schedule observation.
+  chargeScheduleRevision  Int                    @default(0)
   chargeEndAt             DateTime?
-  offRampEnabled          Boolean           @default(false)
   // Client-supplied key that makes deploy creation idempotent per owner. A
   // retry with the same key returns the existing deployment instead of
   // deploying a second set of contracts. NULL for endpoints that don't opt in.
   idempotencyKey          String?
+  // Stamped by cron/poll-events after every poll attempt, success or failure,
+  // so a deployment whose scan always fails rotates to the back instead of
+  // holding a batch slot forever (EventCursor.updatedAt only moves on success).
+  eventsPolledAt          DateTime?
+  // TTL inventory attempts rotate durably, including failed reads.
+  ttlCheckedAt            DateTime?
+  // Position within a large durable pipeline; each inventory reads one instance.
+  ttlScanOffset           Int                    @default(0)
 
-  flow                 Flow                  @relation(fields: [flowId], references: [id], onDelete: Restrict)
-  owner                User                  @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  events               ContractEvent[]
-  cursor               EventCursor?
-  streamerClaimJobs    StreamerClaimJob[]
-  employees            Employee[]
-  payrollRuns          PayrollRun[]
-  offRampPayoutJobs    OffRampPayoutJob[]
-  offRampSenderProfile OffRampSenderProfile?
-  cashOutJobFailures   CashOutJobFailure[]
-  apiTokens            DeploymentApiToken[]
-  signedTransactions   SignedTransaction[]
+  templateVersion              FlowTemplateVersion?          @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  flow                         Flow                          @relation(fields: [flowId], references: [id], onDelete: Restrict)
+  owner                        User                          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  historicalEmployees          Employee[]                    @ignore
+  historicalPayrollRuns        PayrollRun[]                  @ignore
+  events                       ContractEvent[]
+  cursor                       EventCursor?
+  streamerClaimJobs            StreamerClaimJob[]
+  apiTokens                    DeploymentApiToken[]
+  signedTransactions           SignedTransaction[]
+  walletSubmissionPreparations WalletSubmissionPreparation[]
+  timelockReleases             TimelockRelease[]
+  webhookAttempts              WebhookAttempt[]
+  walletControlIntents         WalletControlIntent[]
+  configurationHistory         ConfigurationHistory[]
+  preparationRefusals          MutationPreparationRefusal[]
 
   @@unique([ownerId, idempotencyKey])
+  @@index([templateVersionId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([ownerId, sourceAccount, status])
+  @@index([ownerId, status, serviceState, id])
   @@index([ownerId, createdAt(sort: Desc)])
   @@index([status])
   @@index([status, nextChargeAt])
   @@index([status, chargeRelayerMode, nextChargeAt])
   @@index([chargeRelayerMode])
+  @@index([serviceState, ownerId, createdAt(sort: Desc)])
+  @@index([serviceState, status, nextChargeAt])
+  @@index([serviceState, status, eventsPolledAt])
+  @@index([serviceState, retirementCheckedAt])
+  @@index([serviceState, network, status, ttlCheckedAt, id])
+  @@index([status, eventsPolledAt])
+  @@index([network, status, ttlCheckedAt, id])
 }
 
 model StreamerClaimJob {
@@ -327,8 +482,63 @@ model StreamerClaimJob {
   deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
 
   @@index([status, runAt])
+  @@index([runAt])
   @@index([deploymentId, nodeId, status])
   @@index([contractAddress, status])
+}
+
+enum TimelockMode {
+  AFTER
+  BEFORE
+}
+
+/// What `cron/auto-release` knows about one deployed timelock, so a tick probes
+/// only the timelocks that can release now instead of simulating every one ever
+/// deployed (#564). A timelock is not "done" after one release: its balance
+/// goes back to zero and a later `execute_step` refills it, so the row records
+/// the ledger up to which the contract was last seen empty (`settledLedger`)
+/// and a RECEIVE event after that ledger makes it due again.
+///
+/// Rows are created by the cron itself from `paramsSnapshot` the first time it
+/// sees a confirmed deployment with a timelock, so older deployments need no
+/// backfill.
+model TimelockRelease {
+  id                String        @id @default(uuid()) @db.Uuid
+  deploymentId      String        @db.Uuid
+  nodeId            String
+  contractAddress   String        @unique
+  templateKind      TemplateKind
+  /// Null only on an unsupported row whose parameters could not be read. A
+  /// TIMELOCK_BRANCH row is AFTER: the relayer can only release it at or after
+  /// the deadline, when it pays the contract's "after" list.
+  mode              TimelockMode?
+  /// The contract's `unlock_time`. AFTER releases from this instant on; BEFORE
+  /// releases up to and including it and never after.
+  unlockAt          DateTime?
+  /// Earliest time the cron probes this timelock again without a new RECEIVE.
+  nextProbeAt       DateTime?
+  /// Ledger through which the balance is known to be zero: the ledger a
+  /// NothingToRelease simulation read, or the one before a release that landed
+  /// (a refill later in the release's own ledger must still wake it).
+  settledLedger     Int?
+  lastReleasedAt    DateTime?
+  lastReleaseTxHash String?
+  failureCount      Int           @default(0)
+  lastError         String?
+  /// Set when the relayer can never release this contract (a timelock deployed
+  /// with relayer == admin, or a WASM without `release_by_relayer`). Such a row
+  /// is never selected again.
+  unsupportedReason String?
+  /// Claimed by a run while it probes, so overlapping runs (a second replica,
+  /// a retried cron call) do not both simulate and submit the same release.
+  leaseUntil        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@index([deploymentId])
+  @@index([nextProbeAt])
 }
 
 enum SignedTxKind {
@@ -338,170 +548,25 @@ enum SignedTxKind {
   API_EXECUTE
 }
 
-enum EmployeePayoutMode {
-  CRYPTO
-  FIAT
-}
+/// Exact simulated legacy wallet transactions approved before exposing unsigned XDR.
+/// Retained immutable evidence: no envelope, signatures, credential or expiry cleanup.
+model WalletSubmissionPreparation {
+  txHash          String       @id
+  deploymentId    String       @db.Uuid
+  network         String
+  kind            SignedTxKind
+  sourceAddress   String
+  contractAddress String
+  method          String
+  amountStroops   String?
+  maxTime         String
+  snapshotDigest  String
+  createdAt       DateTime     @default(now())
 
-model Employee {
-  id                     String             @id @default(uuid()) @db.Uuid
-  deploymentId           String             @db.Uuid
-  address                String
-  amountStroops          String
-  label                  String?
-  payoutMode             EmployeePayoutMode @default(CRYPTO)
-  cashOutContractAddress String?
-  createdAt              DateTime           @default(now())
-  updatedAt              DateTime           @updatedAt
+  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
 
-  deployment  Deployment          @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-  payouts     PayrollPayout[]
-  bankDetail  EmployeeBankDetail?
-  offRampJobs OffRampPayoutJob[]
-
-  @@unique([deploymentId, address])
-  @@index([deploymentId])
-  @@index([cashOutContractAddress])
-}
-
-model EmployeeBankDetail {
-  id            String   @id @default(uuid()) @db.Uuid
-  employeeId    String   @unique @db.Uuid
-  accountName   String
-  accountNumber String
-  bankCode      String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-
-  @@index([employeeId])
-}
-
-model PayrollRun {
-  id           String           @id @default(uuid()) @db.Uuid
-  deploymentId String           @db.Uuid
-  runAt        DateTime
-  status       PayrollRunStatus @default(PENDING)
-  attemptCount Int              @default(0)
-  lastError    String?
-  txHash       String?          @unique
-  totalStroops String
-  chargedAt    DateTime?
-  failedAt     DateTime?
-  cancelledAt  DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-
-  deployment  Deployment         @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-  payouts     PayrollPayout[]
-  offRampJobs OffRampPayoutJob[]
-
-  @@index([deploymentId, runAt])
   @@index([deploymentId, createdAt])
-  @@index([status, runAt])
-}
-
-model PayrollPayout {
-  id            String   @id @default(uuid()) @db.Uuid
-  payrollRunId  String   @db.Uuid
-  employeeId    String   @db.Uuid
-  amountStroops String
-  txHash        String?
-  createdAt     DateTime @default(now())
-
-  payrollRun  PayrollRun         @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
-  employee    Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  offRampJobs OffRampPayoutJob[]
-
-  @@index([payrollRunId])
-  @@index([employeeId])
-}
-
-model OffRampPayoutJob {
-  id                String                 @id @default(uuid()) @db.Uuid
-  source            OffRampJobSource       @default(PAYROLL)
-  deploymentId      String                 @db.Uuid
-  sourceAddress     String?
-  amountStroops     String
-  bankAccountName   String?
-  bankAccountNumber String?
-  bankCode          String?
-  payrollRunId      String?                @db.Uuid
-  employeeId        String?                @db.Uuid
-  payrollPayoutId   String?                @db.Uuid
-  status            OffRampPayoutJobStatus @default(PENDING)
-  providerRef       String? // withdrawal identifier
-  tradeRef          String? // order/trade reference
-  requestId         String? // provider request id
-  pdaxDepositTxHash String? // native-XLM->PDAX deposit tx (idempotency guard)
-  providerQuote     Json?
-  runAt             DateTime
-  lockedAt          DateTime? // lease stamp for the atomic RUNNING claim (see claimOffRampJob)
-  attemptCount      Int                    @default(0)
-  lastError         String?
-  completedAt       DateTime?
-  quotedAt          DateTime?
-  initiatedAt       DateTime?
-  failedAt          DateTime?
-  cancelledAt       DateTime?
-  createdAt         DateTime               @default(now())
-  updatedAt         DateTime               @updatedAt
-
-  deployment    Deployment     @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-  payrollRun    PayrollRun?    @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
-  employee      Employee?      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  payrollPayout PayrollPayout? @relation(fields: [payrollPayoutId], references: [id], onDelete: Cascade)
-
-  @@index([status, runAt])
-  @@index([status, runAt, lockedAt])
-  @@index([deploymentId])
-  @@index([deploymentId, status])
-  @@index([payrollRunId])
-  @@index([employeeId])
-  @@index([providerRef])
-  @@index([tradeRef])
-  @@index([requestId])
-}
-
-model OffRampSenderProfile {
-  id                     String   @id @default(uuid()) @db.Uuid
-  deploymentId           String   @unique @db.Uuid
-  firstName              String
-  middleName             String   @default("n.a.")
-  lastName               String
-  countryOrigin          String
-  addressLineOne         String?
-  addressLineTwo         String?
-  city                   String?
-  province               String?
-  country                String?
-  zipCode                String?
-  phoneNumber            String?
-  nationality            String?
-  nationalIdentityNumber String?
-  dob                    String? // mm-dd-yyyy
-  placeOfBirth           String?
-  sourceOfFunds          String
-  email                  String?
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
-
-  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-
-  @@index([deploymentId])
-}
-
-model OffRampProviderCredential {
-  id          String    @id @default(uuid()) @db.Uuid
-  provider    String    @unique
-  username    String
-  accessToken String
-  idToken     String?
-  apiUrl      String?
-  expiresAt   DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  @@index([network, createdAt])
 }
 
 model ContractEvent {
@@ -517,13 +582,19 @@ model ContractEvent {
 
   deployment         Deployment          @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
   emailNotifications EmailNotification[]
-  cashOutJobFailure  CashOutJobFailure?
 
+  @@index([deploymentId, txHash])
   @@index([deploymentId, occurredAt(sort: Desc)])
   @@index([deploymentId, ledger, eventId])
+  // cron/auto-release: "any RECEIVE past ledger N for this deployment".
+  @@index([deploymentId, kind, ledger])
 }
 
 model EmailNotification {
+  deploymentId    String?  @db.Uuid
+  txHash          String?
+  kind            String?
+  deliveryKey     String?  @unique
   id              String   @id @default(uuid()) @db.Uuid
   contractEventId String   @db.Uuid
   nodeId          String
@@ -537,6 +608,7 @@ model EmailNotification {
 
   @@unique([contractEventId, nodeId, address])
   @@index([contractEventId])
+  @@index([deploymentId, txHash])
 }
 
 model EventCursor {
@@ -544,6 +616,8 @@ model EventCursor {
   lastLedger   Int
   updatedAt    DateTime   @updatedAt
   deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@index([updatedAt])
 }
 
 model AuditLog {
@@ -559,6 +633,7 @@ model AuditLog {
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([action, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
 }
 
 /// Who signed a transaction this app submitted, and under which app account.
@@ -569,65 +644,461 @@ model AuditLog {
 /// is the system of record, because it is indexed and its write is not
 /// best-effort. See lib/signed-tx.ts.
 model SignedTransaction {
-  id               String       @id @default(uuid()) @db.Uuid
+  developerApiTokenId String?             @db.Uuid
+  developerApiToken   DeveloperApiToken?  @relation(fields: [developerApiTokenId], references: [id], onDelete: Restrict)
+  callerAccountId     String?             @db.Uuid
+  callerAccount       User?               @relation("transactionCaller", fields: [callerAccountId], references: [id], onDelete: SetNull)
+  trackingVersion     String?
+  audience            AnalyticsAudience   @default(UNCLASSIFIED)
+  apiTokenId          String?             @db.Uuid
+  outcome             TransactionOutcome?
+  submittedAt         DateTime?
+  acceptedAt          DateTime?
+  confirmedAt         DateTime?
+  failedAt            DateTime?
+  rejectedAt          DateTime?
+  ledger              Int?
+  failureCode         String?
+  nextCheckAt         DateTime?
+  lastCheckedAt       DateTime?
+  checkAttempts       Int                 @default(0)
+  submissionRevision  Int                 @default(0)
+  outcomeRevision     Int                 @default(0)
+  apiToken            DeploymentApiToken? @relation(fields: [apiTokenId], references: [id], onDelete: SetNull)
+  id                  String              @id @default(uuid()) @db.Uuid
   /// Lowercase hex, the hash the network knows the envelope by.
-  txHash           String       @unique
+  txHash              String              @unique
   /// Always the G… form, so it joins to every other address column.
-  signerAddress    String
+  signerAddress       String
   /// Set only for a fee bump, where it differs from the signer.
-  feeSourceAddress String?
+  feeSourceAddress    String?
   /// The M… address when the source was muxed.
-  muxedSource      String?
-  isFeeBump        Boolean      @default(false)
+  muxedSource         String?
+  isFeeBump           Boolean             @default(false)
   /// A signature on the envelope verifies against the source key.
-  signedBySource   Boolean      @default(true)
+  signedBySource      Boolean             @default(true)
   /// The session user who submitted the envelope; the app has no wallet↔user binding.
-  userId           String?      @db.Uuid
-  deploymentId     String?      @db.Uuid
-  kind             SignedTxKind
-  network          String
-  ip               String?
-  createdAt        DateTime     @default(now())
+  userId              String?             @db.Uuid
+  deploymentId        String?             @db.Uuid
+  kind                SignedTxKind
+  network             String
+  ip                  String?
+  createdAt           DateTime            @default(now())
 
-  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user       User?       @relation("signingSession", fields: [userId], references: [id], onDelete: SetNull)
   deployment Deployment? @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
 
+  @@index([callerAccountId, createdAt])
+  @@index([trackingVersion, network, audience, createdAt])
+  @@index([outcome, nextCheckAt])
+  @@index([developerApiTokenId, createdAt])
+  @@index([apiTokenId, createdAt])
   @@index([signerAddress, createdAt(sort: Desc)])
   @@index([userId, createdAt(sort: Desc)])
   @@index([deploymentId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc), id(sort: Desc)])
 }
 
-model CashOutJobFailure {
-  id                String    @id @default(uuid()) @db.Uuid
-  deploymentId      String    @db.Uuid
-  contractEventId   String    @unique @db.Uuid
-  sourceAddress     String
-  amountStroops     String
-  bankAccountName   String
-  bankAccountNumber String
-  bankCode          String
-  error             String?
-  retriedAt         DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  deployment    Deployment    @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
-  contractEvent ContractEvent @relation(fields: [contractEventId], references: [id], onDelete: Cascade)
-
-  @@index([deploymentId, createdAt])
+// Rotates current templates/factory independently of deployments, including failures.
+model TtlMaintenanceState {
+  network      String  @id
+  sharedOffset Int     @default(0)
+  sharedFirst  Boolean @default(false)
 }
 
-model FileAsset {
-  id          String   @id @default(uuid()) @db.Uuid
-  ownerId     String   @db.Uuid
-  storageKey  String   @unique
-  filename    String
-  contentType String
-  size        Int
-  createdAt   DateTime @default(now())
+// A fixed campaign ceiling. Reservations never expire or credit expected refunds.
+model TransactionFeeBudget {
+  network               String
+  name                  String
+  limitStroops          String
+  committedStroops      String    @default("0")
+  createdAt             DateTime  @default(now())
+  fixtureSetupClaimedAt DateTime?
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  reservations TransactionFeeReservation[]
 
-  @@index([ownerId, createdAt(sort: Desc)])
+  @@id([network, name])
+}
+
+model TransactionFeeReservation {
+  id                 String   @id @default(uuid()) @db.Uuid
+  network            String
+  budgetName         String
+  txHash             String
+  payer              String
+  declaredFeeStroops String
+  purpose            String
+  createdAt          DateTime @default(now())
+
+  budget TransactionFeeBudget @relation(fields: [network, budgetName], references: [network, name], onDelete: Restrict)
+
+  @@unique([network, txHash])
+  @@index([network, budgetName, createdAt])
+}
+
+/// Durable webhook event reservation. Keys never expire/reopen automatically.
+/// Store digests and transaction evidence, never callback bodies or signed envelopes.
+model WebhookAttempt {
+  id           String     @id @default(uuid()) @db.Uuid
+  deploymentId String     @db.Uuid
+  network      String
+  keyHash      String
+  requestHash  String
+  status       String     @default("PREPARING")
+  txHash       String?
+  acceptedAt   DateTime?
+  ledger       Int?
+  errorCode    String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@unique([deploymentId, keyHash])
+  @@index([deploymentId, network, txHash])
+}
+
+/// Future-only API telemetry. IDs are snapshots, not identity claims for unknown callers.
+model ApiRequestLog {
+  id                   String            @id @db.Uuid
+  requestId            String
+  occurredAt           DateTime
+  accountId            String?           @db.Uuid
+  tokenCreatorId       String?           @db.Uuid
+  apiTokenId           String?           @db.Uuid
+  developerApiTokenId  String?           @db.Uuid
+  deploymentId         String?           @db.Uuid
+  txHash               String?
+  preparationRequestId String?           @db.Uuid
+  callerType           String
+  method               String
+  endpoint             String
+  status               Int
+  durationMs           Int
+  errorCode            String?
+  network              String
+  environment          String
+  appVersion           String
+  audience             AnalyticsAudience
+  trackingVersion      String
+  persistedAt          DateTime          @default(now())
+
+  @@index([occurredAt, id])
+  @@index([network, environment, audience, occurredAt])
+  @@index([accountId, occurredAt])
+  @@index([apiTokenId, occurredAt])
+  @@index([developerApiTokenId, occurredAt])
+  @@index([preparationRequestId, developerApiTokenId])
+  @@index([endpoint, occurredAt])
+  @@index([txHash])
+  @@index([preparationRequestId, apiTokenId])
+}
+
+/// Identity-free daily totals survive the 30-day raw request retention policy.
+model ApiRequestDailyAggregate {
+  day                    DateTime          @db.Date
+  network                String
+  environment            String
+  audience               AnalyticsAudience
+  trackingVersion        String
+  endpoint               String
+  method                 String
+  requests               BigInt            @default(0)
+  errors                 BigInt            @default(0)
+  authenticationFailures BigInt            @default(0)
+  rateLimited            BigInt            @default(0)
+  totalDurationMs        BigInt            @default(0)
+  minDurationMs          Int
+  maxDurationMs          Int
+  lastOccurredAt         DateTime
+
+  @@id([day, network, environment, audience, trackingVersion, endpoint, method])
+  @@index([network, environment, audience, trackingVersion, day], map: "ApiRequestDailyAggregate_scope_day_idx")
+}
+
+/// Minimal durable deduplication receipts prevent recounting after raw rows expire.
+/// No account, token, deployment, wallet, timestamp or payload is retained here.
+model ApiRequestAggregateReceipt {
+  id String @id @db.Uuid
+}
+
+model ApiRequestDailyCoverage {
+  version      String   @id
+  coverageFrom DateTime
+  backfilledAt DateTime @default(now())
+}
+
+/// Only validated provider identity is retained; no OAuth tokens are stored.
+model GoogleIdentity {
+  id                String   @id @default(uuid()) @db.Uuid
+  provider          String   @default("google")
+  providerAccountId String
+  userId            String   @db.Uuid
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+}
+
+/// Short-lived, one-use consent to link Google to a recently authenticated account.
+model GoogleLinkIntent {
+  id             String   @id @default(uuid()) @db.Uuid
+  tokenHash      String   @unique
+  userId         String   @db.Uuid
+  sessionVersion Int
+  expiresAt      DateTime
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Admission records are retained with financial history. OPEN after a process
+// crash requires verified operator reconciliation, never timeout completion.
+model DeploymentWork {
+  id                     String               @id @default(uuid()) @db.Uuid
+  deploymentId           String               @db.Uuid
+  kind                   String
+  state                  DeploymentWorkState  @default(OPEN)
+  blocker                String?
+  createdAt              DateTime             @default(now())
+  completedAt            DateTime?
+  reconciliationEvidence String?
+  deployment             Deployment           @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+  transactions           ServiceTransaction[]
+
+  @@index([deploymentId, state])
+}
+
+model ServiceTransaction {
+  nextCheckAt   DateTime                @default(now())
+  lastCheckedAt DateTime?
+  checkAttempts Int                     @default(0)
+  id            String                  @id @default(uuid()) @db.Uuid
+  workId        String                  @db.Uuid
+  txHash        String
+  transport     String
+  state         ServiceTransactionState @default(PENDING)
+  ledger        Int?
+  createdAt     DateTime                @default(now())
+  work          DeploymentWork          @relation(fields: [workId], references: [id], onDelete: Restrict)
+
+  @@unique([workId, txHash])
+  @@index([txHash, state])
+  @@index([state, createdAt])
+  @@index([state, nextCheckAt, id])
+}
+
+// Reusable event invitations. The raw code is shown only when created.
+model GoogleSignupCode {
+  id         String               @id @default(uuid()) @db.Uuid
+  label      String
+  codeHash   String               @unique
+  createdAt  DateTime             @default(now())
+  expiresAt  DateTime
+  disabledAt DateTime?
+  intents    GoogleSignupIntent[]
+}
+
+// A single browser authorization, never the reusable invitation itself.
+model GoogleSignupIntent {
+  username  String?
+  id        String           @id @default(uuid()) @db.Uuid
+  tokenHash String           @unique
+  codeId    String           @db.Uuid
+  expiresAt DateTime
+  code      GoogleSignupCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([codeId])
+}
+
+enum WalletControlState {
+  PREPARED
+  SUBMITTING
+  SUCCESS
+  FAILED
+  EXPIRED
+}
+
+// Exact unsigned transaction binding; no customer signatures or keys are stored.
+model WalletControlIntent {
+  id                  String             @id @default(uuid()) @db.Uuid
+  deploymentId        String             @db.Uuid
+  deployment          Deployment         @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+  network             String
+  nodeId              String
+  contractAddress     String
+  action              String
+  walletAddress       String
+  txHash              String             @unique
+  maxTime             String
+  preparationLedger   Int
+  // Execution preparations retain unsigned intent only, never customer signatures.
+  unsignedXdr         String?
+  executionIntent     Json?
+  mutationIntent      Json?
+  executionArtifacts  Json?
+  idempotencyKeyHash  String?
+  requestDigest       String?
+  // Hash of a random browser recovery capability. Never a wallet/API credential.
+  hostedAccessHash    String?
+  // Durable retry scheduling only; never financial expiry.
+  finalityNextCheckAt DateTime           @default(now())
+  // PREPARED -> SUBMITTING -> SUCCESS|FAILED|EXPIRED. Uncertainty never clears a reservation.
+  state               WalletControlState @default(PREPARED)
+  ledger              Int?
+  createdAt           DateTime           @default(now())
+  submittedAt         DateTime?
+  completedAt         DateTime?
+
+  @@unique([deploymentId, network, idempotencyKeyHash])
+  @@index([network, finalityNextCheckAt, id])
+  @@index([deploymentId, network, nodeId, state])
+  @@index([deploymentId, network, action, walletAddress, state], map: "WalletControlIntent_execution_payer_state_idx")
+  @@index([deploymentId, network, hostedAccessHash])
+}
+
+/// Historical storage only: excluded from generated runtime CRUD.
+enum PayrollRunStatus {
+  PENDING
+  CHARGED
+  FAILED
+  CANCELLED
+}
+
+/// Historical storage only: excluded from generated runtime CRUD.
+model Employee {
+  id            String   @id @default(uuid()) @db.Uuid
+  deploymentId  String   @db.Uuid
+  address       String
+  amountStroops String
+  label         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  deployment Deployment      @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  payouts    PayrollPayout[] @ignore
+
+  @@unique([deploymentId, address])
+  @@index([deploymentId])
+  @@ignore
+}
+
+/// Historical storage only: excluded from generated runtime CRUD.
+model PayrollRun {
+  id           String           @id @default(uuid()) @db.Uuid
+  deploymentId String           @db.Uuid
+  runAt        DateTime
+  status       PayrollRunStatus @default(PENDING)
+  attemptCount Int              @default(0)
+  lastError    String?
+  txHash       String?          @unique
+  totalStroops String
+  chargedAt    DateTime?
+  failedAt     DateTime?
+  cancelledAt  DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  deployment Deployment      @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  payouts    PayrollPayout[] @ignore
+
+  @@index([deploymentId, runAt])
+  @@index([deploymentId, createdAt])
+  @@index([status, runAt])
+  @@index([runAt])
+  @@ignore
+}
+
+/// Historical storage only: excluded from generated runtime CRUD.
+model PayrollPayout {
+  id            String   @id @default(uuid()) @db.Uuid
+  payrollRunId  String   @db.Uuid
+  employeeId    String   @db.Uuid
+  amountStroops String
+  txHash        String?
+  createdAt     DateTime @default(now())
+
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade) @ignore
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade) @ignore
+
+  @@index([payrollRunId])
+  @@index([employeeId])
+  @@ignore
+}
+
+// Private reusable definitions; unrelated to the ContractTemplate WASM registry.
+model FlowTemplate {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  ownerId              String                   @db.Uuid
+  name                 String
+  description          String?
+  draft                Json
+  draftRevision        Int                      @default(1)
+  nextVersion          Int                      @default(1)
+  retiredAt            DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  owner                User                     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  versions             FlowTemplateVersion[]
+  developerTokenGrants DeveloperTemplateGrant[]
+
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+// Published contents never change, enforced by a migration trigger as well as APIs.
+model FlowTemplateVersion {
+  id          String       @id @default(uuid()) @db.Uuid
+  templateId  String       @db.Uuid
+  version     Int
+  definition  Json
+  network     String
+  artifacts   Json
+  contentHash String
+  expiresAt   DateTime?
+  retiredAt   DateTime?
+  createdAt   DateTime     @default(now())
+  template    FlowTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  instances   Deployment[]
+
+  @@unique([templateId, version])
+  @@index([templateId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+/// Confirmed observed revisions only. Missing RPC history is never invented.
+model ConfigurationHistory {
+  id              String     @id @default(uuid()) @db.Uuid
+  deploymentId    String     @db.Uuid
+  deployment      Deployment @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+  network         String
+  nodeId          String
+  contractAddress String
+  revision        String
+  configuration   Json
+  contentHash     String
+  observedLedger  Int
+  eventLedger     Int?
+  eventId         String?    @unique
+  txHash          String?
+  createdAt       DateTime   @default(now())
+
+  @@unique([deploymentId, network, nodeId, revision])
+  @@index([deploymentId, network, observedLedger, id])
+}
+
+/// Immutable non-admission fence. A refused key can never later admit a transaction.
+model MutationPreparationRefusal {
+  id                 String     @id @default(uuid()) @db.Uuid
+  deploymentId       String     @db.Uuid
+  deployment         Deployment @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+  network            String
+  idempotencyKeyHash String
+  requestDigest      String
+  admin              String
+  request            Json
+  reasonCode         String
+  createdAt          DateTime   @default(now())
+
+  @@unique([deploymentId, network, idempotencyKeyHash], map: "MutationPreparationRefusal_deploymentId_network_key_key")
 }

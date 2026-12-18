@@ -25,13 +25,13 @@ const STRKEY_ADDRESS = /\b[GCM][A-Z2-7]{55}(?:[A-Z2-7]{13})?\b/g;
 // Base64 runs this long are XDR envelopes or results, never a human message.
 const BASE64_BLOB = /[A-Za-z0-9+/]{80,}={0,2}/g;
 // A separate class rather than widening the one above: `/` and `-` together
-// would swallow `/deployments/<uuid>/payroll-runs/<uuid>` in $pathname, which
+// would swallow `/deployments/<uuid>/operations/<uuid>` in $pathname, which
 // stays readable by decision (#517, 17 Sep 2026).
 const BASE64URL_BLOB = /[A-Za-z0-9_-]{80,}/g;
-// Credentials this app mints and shows once: `pfk_` partner tokens
-// (lib/api/v1/tokens.ts) and `whsec_` webhook secrets. Both are 68 chars, under
-// every length-based rule here.
-const PREFIXED_SECRET = /\b(?:pfk|whsec)_[0-9a-f]{32,}\b/gi;
+// Credentials this app mints and shows once: `pfk_` deployment tokens, `pfd_`
+// developer tokens and `whsec_` webhook secrets. Each is shorter than the
+// length-based blob rules here.
+const PREFIXED_SECRET = /\b(?:pfk|pfd|whsec)_[0-9a-f]{32,}\b/gi;
 const JWT = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
 // Sandbox and passkey sign-in tickets: `<User.id>.<epoch ms>.<32 hex>`.
 const LOGIN_TICKET = /\b[0-9a-f-]{36}\.\d{13}\.[0-9a-f]{32}\b/gi;
@@ -69,10 +69,16 @@ export function redactString(value: string): string {
     .slice(0, MAX_STRING);
 }
 
-function sanitizeValue(value: unknown): unknown {
+function sanitizeValue(value: unknown, depth = 0): unknown {
+  if (depth > 6) return undefined;
   if (typeof value === "string") return redactString(value);
-  if (Array.isArray(value)) return value.map(sanitizeValue);
-  if (typeof value === "number" || typeof value === "boolean" || value === null) return value;
+  if (Array.isArray(value))
+    return value
+      .slice(0, 100)
+      .map((v) => sanitizeValue(v, depth + 1))
+      .filter((v) => v !== undefined);
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "boolean" || value === null) return value;
   // Nested objects are not part of any declared event shape; drop rather than
   // walk something a caller cast past the type system.
   return undefined;

@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import { FlowGraphSchema, type FlowGraph } from "@/lib/flows/schema";
+import { flowToPipeline } from "@/lib/flows/to-params";
+import { validateFlow } from "@/lib/flows/validate";
+import {
+  BlockBindingSchema,
+  PipelineImplementationSchema,
+  implementationIssues,
+  implementationLabel,
+} from "@/lib/flows/implementation";
+const ACCOUNT = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+const OTHER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
+const asset = { kind: "native" } as const;
+const pay = {
+  id: "p",
+  type: "pay",
+  config: { asset, recipient: ACCOUNT, mode: "fixed", amountStroops: "100", fullAmount: false },
+};
+const receive = { id: "t", type: "on_receive", config: { asset } };
+const edge = { id: "tp", source: "t", target: "p" };
+const graph = (trigger = receive, action = pay): FlowGraph =>
+  FlowGraphSchema.parse({ nodes: [trigger, action], edges: [edge] });
+describe("compiler implementation bindings", () => {
+  it.each(["time_before", "time_after"])(
+    "records Hold as a strict-lock rule for %s and preserves Return's visual type",
+    (kind) => {
+      const g = FlowGraphSchema.parse({
+        nodes: [
+          receive,
+          { id: "c", type: "condition", config: { kind, at: "2030-01-01T00:00:00Z" } },
+          { id: "h", type: "hold", config: {} },
+          { id: "r", type: "return_to_owner", config: {} },
+        ],
+        edges: [
+          { id: "tc", source: "t", target: "c" },
+          {
+            id: "ch",
+            source: "c",
+            target: "h",
+            sourceHandle: kind === "time_before" ? "true" : "false",
+          },
+          {
+            id: "cr",
+            source: "c",
+            target: "r",
+            sourceHandle: kind === "time_before" ? "false" : "true",
+          },
+        ],
+      });
+      const pipeline = flowToPipeline(g, undefined, { ownerAddress: ACCOUNT });
+      expect(pipeline.map((n) => n.nodeId)).toEqual(["t", "c", "r"]);
+      expect(pipeline[1]?.implementation?.bindings).toEqual([
+        { blockId: "c", blockType: "condition", role: "condition" },
+        { blockId: "h", blockType: "hold", role: "strict_lock" },
+      ]);
+      expect(pipeline[2]).toMatchObject({
+        templateKind: "PAYER",
+        implementation: {
+          version: 1,
+          bindings: [{ blockId: "r", blockType: "return_to_owner", role: "action" }],
+        },
+        params: { recipient: ACCOUNT },
+      });
+      expect(implementationIssues(g, pipeline)).toEqual([]);
+      expect(implementationLabel(pipeline[1]?.implementation)).toBe(
+        "Condition + Hold until deadline",
+      );
+    },
+  );
+  it("records an oracle condition's absorbed distribution without inventing a Pay contract", () => {
+    const g = FlowGraphSchema.parse({
+      nodes: [
+        receive,
+        {
+          id: "c",
+          type: "condition",
+          config: { kind: "oracle_gte", oracle: ACCOUNT, key: "price", threshold: "100" },
+        },
+        pay,
+      ],
+      edges: [
+        { id: "tc", source: "t", target: "c" },
+        { id: "cp", source: "c", target: "p" },
+      ],
+    });
+    const pipeline = flowToPipeline(g);
+    expect(pipeline.map((n) => n.nodeId)).toEqual(["t", "c"]);
+    expect(pipeline[1]?.implementation?.bindings).toEqual([
+      { blockId: "c", blockType: "condition", role: "condition" },
+      { blockId: "p", blockType: "pay", role: "distribution" },
+    ]);
+    expect(implementationIssues(g, pipeline)).toEqual([]);
+  });
+  it("refuses coverage gaps for actions, triggers and conditions", () => {
+    const g = graph();
+    const pipeline = flowToPipeline(g);
+    expect(implementationIssues(g, pipeline.slice(1)).map((i) => i.nodeId)).toContain("t");
+    expect(implementationIssues(g, pipeline.slice(0, 1)).map((i) => i.nodeId)).toContain("p");
+    const dropped = FlowGraphSchema.parse({
+      ...g,
+      nodes: [
+        ...g.nodes,
+        { id: "c", type: "condition", config: { kind: "amount_gt", amountStroops: "1" } },
+      ],
+    });
+    expect(implementationIssues(dropped, pipeline).map((i) => i.nodeId)).toContain("c");
+  });
+});
+describe("mapping boundary validation", () => {
+  const binding = { blockId: "p", blockType: "pay", role: "action" };
+  it.each([
+    null,
+    {},
+    { version: 2, bindings: [binding] },
+    { version: 1, bindings: [] },
+    { version: 1, bindings: [{ ...binding, blockId: "" }] },
+    { version: 1, bindings: [{ ...binding, blockType: "imaginary" }] },
+    { version: 1, bindings: [{ ...binding, role: "payout_sink" }] },
+    { version: 1, bindings: [{ ...binding, role: "payout_sink", recipientIndex: -1 }] },
+    { version: 1, bindings: [{ ...binding, role: "payout_sink", recipientIndex: 0.5 }] },
+    { version: 1, bindings: [{ ...binding, recipientIndex: 0 }] },
+  ])("rejects malformed or unsupported metadata: %j", (value) => {
+    expect(PipelineImplementationSchema.safeParse(value).success).toBe(false);
+    expect(implementationLabel(value)).toBeNull();
+  });
+  it.each([
+    { ...binding, blockId: "absent" },
+    { ...binding, blockType: "split" },
+    { ...binding, role: "strict_lock" },
+    { ...binding, role: "schedule" },
+    { ...binding, role: "payout_sink", recipientIndex: 0 },
+  ])("reports an invalid compiler binding: %j", (badBinding) => {
+    const g = graph();
+    const pipeline = flowToPipeline(g);
+    pipeline[1] = {
+      ...pipeline[1]!,
+      implementation: { version: 1, bindings: [badBinding] } as never,
+    };
+    expect(implementationIssues(g, pipeline).length).toBeGreaterThan(0);
+  });
+  it("reports duplicate contracts and duplicate bindings", () => {
+    const g = graph();
+    const pipeline = flowToPipeline(g);
+    expect(
+      implementationIssues(g, [...pipeline, pipeline[0]!]).some((i) =>
+        /same pipeline ID/.test(i.message),
+      ),
+    ).toBe(true);
+    const node = pipeline[1]!;
+    node.implementation!.bindings.push(node.implementation!.bindings[0]!);
+    expect(implementationIssues(g, pipeline).some((i) => /repeats/.test(i.message))).toBe(true);
+  });
+  it("leaves associations unavailable for legacy snapshots", () => {
+    expect(implementationLabel(undefined)).toBeNull();
+  });
+});

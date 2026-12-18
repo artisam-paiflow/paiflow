@@ -22,10 +22,16 @@ export default function NewFlowButton({
   ariaLabel?: string;
 }) {
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("Untitled flow");
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Server-rendered controls must not invite a click before React can handle it.
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -78,8 +84,10 @@ export default function NewFlowButton({
     <>
       <button
         type="button"
+        data-analytics-control="new-flow"
         aria-label={ariaLabel}
-        className={className}
+        className={`${className ?? ""} disabled:cursor-wait disabled:opacity-60`}
+        disabled={!mounted}
         onClick={() => setOpen(true)}
       >
         {children}
@@ -144,6 +152,7 @@ export default function NewFlowButton({
               </button>
               <button
                 type="button"
+                data-analytics-control="create-flow"
                 onClick={() => void create()}
                 disabled={busy || !name.trim()}
                 className="bg-primary text-label-md text-on-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 font-mono font-bold transition-all hover:-translate-y-px active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"

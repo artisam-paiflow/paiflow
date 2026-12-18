@@ -7,21 +7,31 @@ import { isSandboxAllowed } from "@/lib/sandbox-paths";
 const { auth } = NextAuth(authConfig);
 
 const PUBLIC_PATHS = [
+  /^\/api\/audit\/analytics-context$/,
+  /^\/api\/audit\/wallet-connection$/,
   /^\/$/,
   /^\/login$/,
   /^\/register$/,
   /^\/forgot-password$/,
   /^\/auth\/new-password$/,
+  /^\/auth\/error$/,
+  /^\/auth\/signup$/,
   /^\/api\/auth(\/.*)?$/,
   /^\/api\/health$/,
   /^\/api\/cron\/.*/,
   /^\/api\/files\/.*/,
   /^\/api\/webhooks(\/.*)?$/,
   /^\/deployments\/[^/]+\/embed$/,
+  /^\/api\/deployments\/[^/]+\/embed\/(events|activity|qr)$/,
   /^\/trigger\/[^/]+$/,
+  /^\/allowance\/[^/]+$/,
+  /^\/api\/deployments\/[^/]+\/subscription-allowance(\/(submit|status))?$/,
   /^\/api\/deployments\/[^/]+\/trigger$/,
   /^\/api\/deployments\/[^/]+\/submit-trigger$/,
+  // Public wallet routes enforce owner opt-in and receipt capability in their handlers.
+  /^\/api\/deployments\/[^/]+\/hosted-execution\/(state|ownership|prepare|submit|receipt)$/,
   /^\/api\/deployments\/[^/]+\/tx-status$/,
+  /^\/api\/deployments\/[^/]+\/streamer-state$/,
   // Machine-auth endpoints handle their own secret-token auth inside the route.
   /^\/api\/deployments\/dev-payroll$/,
   /^\/api\/deployments\/[^/]+\/dev-.*$/,
@@ -31,7 +41,6 @@ const PUBLIC_PATHS = [
   /^\/api\/deployments\/[^/]+\/payroll-events$/,
   /^\/api\/deployments\/[^/]+\/payroll-runs\/[^/]+\/events$/,
   /^\/api\/deployments\/[^/]+\/payroll-runs(\/[^/]+)?$/,
-  /^\/api\/deployments\/[^/]+\/offramp-.*$/,
   /^\/api\/deployments\/[^/]+\/employees\/bank$/,
   // Unlike the entries above (#248), this line cannot open a deployment on its
   // own: every /api/v1/deployments/:id handler is wrapped in v1Route
@@ -48,7 +57,7 @@ function isPublic(pathname: string): boolean {
 
 // Auth-entry screens an already-authenticated user has no reason to see.
 // Visiting any of these while logged in bounces to the dashboard (issue #238).
-const AUTH_ENTRY_PATHS = [/^\/login$/, /^\/register$/, /^\/forgot-password$/];
+const AUTH_ENTRY_PATHS = [/^\/login$/, /^\/register$/, /^\/forgot-password$/, /^\/auth\/signup$/];
 
 function isAuthEntryPage(pathname: string): boolean {
   return AUTH_ENTRY_PATHS.some((re) => re.test(pathname));

@@ -1,8 +1,8 @@
+import Link from "next/link";
+import { env } from "@/lib/env";
+import Logo from "@/components/app/logo";
 import LoginForm from "@/components/auth/login-form";
 import SandboxEntry from "@/components/auth/sandbox-entry";
-import Link from "next/link";
-import Logo from "@/components/app/logo";
-import { env } from "@/lib/env";
 
 export const metadata = { title: "Sign in · Paiflow" };
 
@@ -37,5 +37,13 @@ async function LoginFormWrapper({
   params: Promise<{ from?: string; error?: string; reason?: string }>;
 }) {
   const p = await params;
-  return <LoginForm from={p.from} error={p.error} reason={p.reason} />;
+  return (
+    <LoginForm
+      from={p.from}
+      error={p.error}
+      reason={p.reason}
+      googleEnabled={env().GOOGLE_AUTH_ENABLED}
+      authOrigin={new URL(env().AUTH_URL).origin}
+    />
+  );
 }

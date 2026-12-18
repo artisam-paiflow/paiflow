@@ -2,52 +2,48 @@ import "server-only";
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import type { ContractParams, PipelineNodeParams } from "@/lib/flows/to-params";
 import { assetContractId } from "./assets";
-
+import { executionConstructorConfig } from "./execution-v1";
 function addr(a: string): xdr.ScVal {
   return new Address(a).toScVal();
 }
-
-// Soroban `Option<Address>`: None serializes as ScVal::Void, Some(addr) as the
-// address itself. Used by the dev contracts whose recipient / subscriber may be
-// left blank at deploy time.
-function optAddr(a: string | undefined): xdr.ScVal {
-  return a && a.length > 0 ? addr(a) : xdr.ScVal.scvVoid();
-}
-
 function i128(n: string | bigint): xdr.ScVal {
   return nativeToScVal(typeof n === "bigint" ? n : BigInt(n), { type: "i128" });
 }
-
 function u32(n: number): xdr.ScVal {
   return nativeToScVal(n, { type: "u32" });
 }
-
 function u64(n: number | bigint): xdr.ScVal {
   return nativeToScVal(typeof n === "bigint" ? n : BigInt(n), { type: "u64" });
 }
-
 function bool(b: boolean): xdr.ScVal {
-  return nativeToScVal(b, { type: "bool" });
+  return xdr.ScVal.scvBool(b);
 }
-
-// Mode is a #[contracttype] enum; in Soroban SDK v26 it serializes as
+/**
+ * The `Side` argument of timelock_branch's `release_by_relayer`: the list the
+ * caller intends to pay, which the contract checks against the ledger time.
+ */
+export function timelockSideArg(side: "before" | "after"): xdr.ScVal {
+  return enumVariant(side === "before" ? "Before" : "After");
+}
+// Mode and Side are #[contracttype] enums; in Soroban SDK v26 they serialize as
 // ScVal::Vec([ScVal::Symbol(variant_name)]) for fieldless variants.
 function enumVariant(name: string): xdr.ScVal {
   const variants = ["After", "Before"];
   if (!variants.includes(name)) throw new Error(`Unknown enum variant: ${name}`);
   return xdr.ScVal.scvVec([symbol(name)]);
 }
-
 function string(s: string): xdr.ScVal {
   return nativeToScVal(s, { type: "string" });
 }
-
 function symbol(s: string): xdr.ScVal {
   return nativeToScVal(s, { type: "symbol" });
 }
-
 function recipientsVec(
-  recipients: Array<{ address: string; bps: number; amount: string }>,
+  recipients: Array<{
+    address: string;
+    bps: number;
+    amount: string;
+  }>,
   nodeAddresses: Record<string, string> = {},
 ): xdr.ScVal {
   return xdr.ScVal.scvVec(
@@ -63,54 +59,6 @@ function recipientsVec(
     ),
   );
 }
-
-function devRecipientsVec(
-  recipients: Array<{ address: string; bps: number; amount: string; isCashOut?: boolean }>,
-  nodeAddresses: Record<string, string>,
-): xdr.ScVal {
-  return xdr.ScVal.scvVec(
-    recipients.map((r) =>
-      xdr.ScVal.scvMap([
-        new xdr.ScMapEntry({
-          key: symbol("address"),
-          val: addr(nodeAddresses[r.address] ?? r.address),
-        }),
-        new xdr.ScMapEntry({ key: symbol("amount"), val: i128(r.amount) }),
-        new xdr.ScMapEntry({ key: symbol("bps"), val: u32(r.bps) }),
-        new xdr.ScMapEntry({
-          key: symbol("is_cash_out"),
-          val: bool(r.isCashOut ?? false),
-        }),
-      ]),
-    ),
-  );
-}
-
-// Immutable splitter recipients carry the same is_cash_out flag as the dev
-// variant. Kept separate from recipientsVec, which is shared with the
-// streamer/conditional/multisig contracts whose Recipient struct has no such
-// field.
-function splitterRecipientsVec(
-  recipients: Array<{ address: string; bps: number; amount: string; isCashOut?: boolean }>,
-  nodeAddresses: Record<string, string>,
-): xdr.ScVal {
-  return devRecipientsVec(recipients, nodeAddresses);
-}
-
-function payrollRecipientsVec(recipients: Array<{ address: string; amount: string }>): xdr.ScVal {
-  return xdr.ScVal.scvVec(
-    recipients.map((r) =>
-      xdr.ScVal.scvMap([
-        new xdr.ScMapEntry({
-          key: symbol("address"),
-          val: addr(r.address),
-        }),
-        new xdr.ScMapEntry({ key: symbol("amount"), val: i128(r.amount) }),
-      ]),
-    ),
-  );
-}
-
 function workflowTargets(nodeIds: string[], addresses: Record<string, string>): xdr.ScVal {
   return xdr.ScVal.scvVec(
     nodeIds.map((id) => {
@@ -123,19 +71,15 @@ function workflowTargets(nodeIds: string[], addresses: Record<string, string>): 
     }),
   );
 }
-
 function amountPerIntervalStroops(params: { amountPerIntervalStroops: string }): xdr.ScVal {
   return i128(params.amountPerIntervalStroops);
 }
-
 function intervalSeconds(params: { intervalSeconds: number }): xdr.ScVal {
   return u64(params.intervalSeconds);
 }
-
 function amountStroops(params: { amountStroops: string }): xdr.ScVal {
   return i128(params.amountStroops);
 }
-
 function conditionKind(cond: { kind: string; [key: string]: unknown }): xdr.ScVal {
   switch (cond.kind) {
     case "time_after": {
@@ -173,28 +117,32 @@ function conditionKind(cond: { kind: string; [key: string]: unknown }): xdr.ScVa
       return xdr.ScVal.scvVec([symbol("Multisig"), u32(1)]);
   }
 }
-
 /** Build constructor SCVals for a pipeline node. */
 export function pipelineNodeConstructorArgs(
   params: PipelineNodeParams,
   admin: string,
   parentAddress: string | undefined,
   nodeAddresses: Record<string, string>,
+  resolveAssetContract: typeof assetContractId = assetContractId,
 ): xdr.ScVal[] {
   switch (params.kind) {
     case "deposit_trigger": {
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
-        workflowTargets(params.nextStepNodeIds, nodeAddresses),
+        addr(resolveAssetContract(params.asset)),
+        params.executionNodeId
+          ? executionConstructorConfig(params, nodeAddresses)
+          : workflowTargets(params.nextStepNodeIds, nodeAddresses),
       ];
     }
     case "splitter": {
       if (!parentAddress) throw new Error("Splitter requires a parent address");
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
-        splitterRecipientsVec(params.recipients, nodeAddresses),
+        addr(resolveAssetContract(params.asset)),
+        params.fieldPolicy
+          ? executionConstructorConfig(params, nodeAddresses)
+          : recipientsVec(params.recipients, nodeAddresses),
         i128(params.minAmountStroops),
         addr(parentAddress),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
@@ -205,7 +153,7 @@ export function pipelineNodeConstructorArgs(
       return [
         addr(admin),
         recipientsVec(params.recipients, nodeAddresses),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         amountPerIntervalStroops(params),
         intervalSeconds(params),
         u64(params.startTs),
@@ -217,11 +165,14 @@ export function pipelineNodeConstructorArgs(
     }
     case "conditional": {
       if (!parentAddress) throw new Error("Conditional requires a parent address");
-      const cond = params.condition as { kind: string; [key: string]: unknown } | null;
+      const cond = params.condition as {
+        kind: string;
+        [key: string]: unknown;
+      } | null;
       return [
         addr(admin),
         recipientsVec(params.recipients, nodeAddresses),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         amountStroops(params),
         cond ? conditionKind(cond) : xdr.ScVal.scvVoid(),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
@@ -232,7 +183,7 @@ export function pipelineNodeConstructorArgs(
       if (!parentAddress) throw new Error("Router requires a parent address");
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         i128(params.threshold),
         workflowTargets(params.pathANodeIds, nodeAddresses),
         workflowTargets(params.pathBNodeIds, nodeAddresses),
@@ -243,7 +194,7 @@ export function pipelineNodeConstructorArgs(
       if (!parentAddress) throw new Error("Timelock requires a parent address");
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         u64(params.unlockTime),
         enumVariant(params.mode === "after" ? "After" : "Before"),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
@@ -251,10 +202,22 @@ export function pipelineNodeConstructorArgs(
         addr(params.relayer ?? admin),
       ];
     }
+    case "timelock_branch": {
+      if (!parentAddress) throw new Error("Timelock branch requires a parent address");
+      return [
+        addr(admin),
+        addr(resolveAssetContract(params.asset)),
+        u64(params.unlockTime),
+        workflowTargets(params.beforeNodeIds, nodeAddresses),
+        workflowTargets(params.afterNodeIds, nodeAddresses),
+        addr(parentAddress),
+        addr(params.relayer ?? admin),
+      ];
+    }
     case "webhook_trigger": {
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         addr(params.relayer),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
       ];
@@ -262,7 +225,7 @@ export function pipelineNodeConstructorArgs(
     case "subscription_trigger": {
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         addr(params.subscriber),
         i128(params.amountPerPeriodStroops),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
@@ -272,22 +235,10 @@ export function pipelineNodeConstructorArgs(
         u64(params.endTs),
       ];
     }
-    case "payroll_trigger": {
-      return [
-        addr(admin),
-        addr(assetContractId(params.asset)),
-        addr(params.employer),
-        payrollRecipientsVec(params.recipients),
-        addr(params.relayer && params.relayer.length > 0 ? params.relayer : admin),
-        u64(params.startTs),
-        u64(params.intervalSeconds),
-        u64(params.endTs),
-      ];
-    }
     case "oracle_trigger": {
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         i128(params.threshold),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
       ];
@@ -296,7 +247,7 @@ export function pipelineNodeConstructorArgs(
       if (!parentAddress) throw new Error("Multisig requires a parent address");
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         recipientsVec(
           params.signers.map((s) => ({ ...s, amount: "0" })),
           nodeAddresses,
@@ -312,8 +263,8 @@ export function pipelineNodeConstructorArgs(
       // Order matches contracts/actions/swapper `__constructor`.
       return [
         addr(admin),
-        addr(assetContractId(params.assetIn)),
-        addr(assetContractId(params.assetOut)),
+        addr(resolveAssetContract(params.assetIn)),
+        addr(resolveAssetContract(params.assetOut)),
         u32(params.slippageBps),
         addr(params.router),
         u64(params.deadlineSecs),
@@ -330,7 +281,7 @@ export function pipelineNodeConstructorArgs(
       // execute_step parent, or an on-chain next step).
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
+        addr(resolveAssetContract(params.asset)),
         addr(params.vault),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
       ];
@@ -339,96 +290,18 @@ export function pipelineNodeConstructorArgs(
       if (!parentAddress) throw new Error("Payer requires a parent address");
       return [
         addr(admin),
-        addr(assetContractId(params.asset)),
-        addr(nodeAddresses[params.recipient] ?? params.recipient),
+        addr(resolveAssetContract(params.asset)),
+        params.fieldPolicy
+          ? executionConstructorConfig(params, nodeAddresses)
+          : addr(nodeAddresses[params.recipient] ?? params.recipient),
         i128(params.amountStroops),
         u32(params.percentageBps ?? 0),
         workflowTargets(params.nextStepNodeIds, nodeAddresses),
         addr(parentAddress),
-        bool(params.isCashOut ?? false),
-      ];
-    }
-    case "payer_dev": {
-      if (!parentAddress) throw new Error("Payer dev requires a parent address");
-      // __constructor(admin, relayer, asset, recipient: Option<Address>,
-      //               amount, percentage_bps, next_steps, parent, is_cash_out)
-      return [
-        addr(admin),
-        addr(params.relayer && params.relayer.length > 0 ? params.relayer : admin),
-        addr(assetContractId(params.asset)),
-        optAddr(
-          params.recipient ? (nodeAddresses[params.recipient] ?? params.recipient) : undefined,
-        ),
-        i128(params.amountStroops ?? "0"),
-        u32(params.percentageBps ?? 0),
-        workflowTargets(params.nextStepNodeIds, nodeAddresses),
-        addr(parentAddress),
-        bool(params.isCashOut ?? false),
-      ];
-    }
-    case "splitter_dev": {
-      if (!parentAddress) throw new Error("Splitter dev requires a parent address");
-      // __constructor(admin, relayer, asset, recipients, min_amount, parent,
-      //               next_steps)
-      return [
-        addr(admin),
-        addr(params.relayer && params.relayer.length > 0 ? params.relayer : admin),
-        addr(assetContractId(params.asset)),
-        devRecipientsVec(params.recipients, nodeAddresses),
-        i128(params.minAmountStroops),
-        addr(parentAddress),
-        workflowTargets(params.nextStepNodeIds, nodeAddresses),
-      ];
-    }
-    case "subscription_dev_trigger": {
-      // __constructor(admin, asset, subscriber: Option<Address>,
-      //               amount_per_period, next_steps, relayer, start_time,
-      //               interval_seconds, end_time)
-      return [
-        addr(admin),
-        addr(assetContractId(params.asset)),
-        optAddr(params.subscriber),
-        i128(params.amountPerPeriodStroops),
-        workflowTargets(params.nextStepNodeIds, nodeAddresses),
-        addr(params.relayer && params.relayer.length > 0 ? params.relayer : admin),
-        u64(params.startTs),
-        u64(params.intervalSeconds),
-        u64(params.endTs),
-      ];
-    }
-    case "cash_out": {
-      if (!parentAddress) throw new Error("Cash out requires a parent address");
-      // __constructor(admin, relayer, asset, treasury, parent,
-      //               account_name, account_number, bank_code)
-      return [
-        addr(admin),
-        addr(params.relayer && params.relayer.length > 0 ? params.relayer : admin),
-        addr(assetContractId(params.asset)),
-        addr(params.treasury && params.treasury.length > 0 ? params.treasury : admin),
-        addr(parentAddress),
-        string(params.accountName),
-        string(params.accountNumber),
-        string(params.bankCode),
-      ];
-    }
-    case "cash_out_dev": {
-      if (!parentAddress) throw new Error("Cash out dev requires a parent address");
-      // __constructor(admin, relayer, asset, treasury, parent,
-      //               account_name, account_number, bank_code)
-      return [
-        addr(admin),
-        addr(params.relayer && params.relayer.length > 0 ? params.relayer : admin),
-        addr(assetContractId(params.asset)),
-        addr(params.treasury && params.treasury.length > 0 ? params.treasury : admin),
-        addr(parentAddress),
-        string(params.accountName),
-        string(params.accountNumber),
-        string(params.bankCode),
       ];
     }
   }
 }
-
 /** Encode a factory NodeBlueprint as an SCVal map. */
 export function nodeBlueprint(
   wasmHashHex: string,
@@ -448,7 +321,6 @@ export function nodeBlueprint(
     new xdr.ScMapEntry({ key: symbol("wasm_hash"), val: xdr.ScVal.scvBytes(wasmHashBuf) }),
   ]);
 }
-
 /** @deprecated Use {@link pipelineNodeConstructorArgs} for new code. */
 export function constructorArgs(params: ContractParams, admin: string): xdr.ScVal[] {
   switch (params.kind) {
@@ -485,7 +357,10 @@ export function constructorArgs(params: ContractParams, admin: string): xdr.ScVa
           xdr.ScVal.scvVoid(),
         ];
       }
-      const c = params.condition as { kind: string; [key: string]: unknown };
+      const c = params.condition as {
+        kind: string;
+        [key: string]: unknown;
+      };
       let cond: xdr.ScVal;
       switch (c.kind) {
         case "time_after": {

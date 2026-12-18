@@ -29,7 +29,7 @@ export type ErrorClass =
   | "validation"
   | "unknown";
 
-export type WalletSurface = "deploy_review" | "trigger" | "contract_call" | "payroll";
+export type WalletSurface = "deploy_review" | "trigger" | "contract_call";
 
 /** Node types the alpha guide (§5) asks testers to build with. */
 export const IN_SCOPE_NODE_TYPES = ["on_receive", "pay", "split", "swap"] as const;
@@ -39,23 +39,34 @@ export type OffScriptFeature =
   | "ask_ai_voice"
   | "api_token_created"
   | "passkey_add"
-  | "dev_mode_on"
-  | "fiat_payout"
   | `node:${string}`;
 
 type DeployStage = "wallet" | "prepare" | "sign" | "submit" | "finality_timeout";
 type TriggerStage = "wallet" | "prepare" | "sign" | "submit" | "onchain" | "status_poll";
 
 export type EventMap = {
+  api_request_completed: {
+    request_id: string;
+    preparation_request_id?: string | null;
+    endpoint: string;
+    method: string;
+    http_status: number;
+    duration_ms: number;
+    error_code: string | null;
+    api_token_id: string | null;
+    token_creator_id: string | null;
+    deployment_id: string | null;
+    tx_hash: string | null;
+  };
   // 1. Setup & access
-  login_succeeded: { method: "password" | "ticket" };
+  login_succeeded: { method: "password" | "ticket" | "google" };
   login_failed: { reason: "bad_password" | "locked" };
   wallet_connect_succeeded: { surface: WalletSurface; wallet_id: string; wallet_address: string };
   error_shown: { error_class: ErrorClass; error_code: string | null; message_key: string };
 
   // 2. Build
   flow_created: Record<string, never>;
-  builder_opened: { flow_id: string; node_count: number; node_types: string[]; dev_mode: boolean };
+  builder_opened: { flow_id: string; node_count: number; node_types: string[] };
   node_added: { node_type: string };
   node_removed: { node_type: string; via: "panel" | "keyboard" };
   edge_connected: { from_type: string; to_type: string };
@@ -126,7 +137,7 @@ export type EventMap = {
   /**
    * One per envelope the app submitted, captured server-side from the same
    * code path that writes the `SignedTransaction` row, so it covers the
-   * payroll and contract-call panels (which emit no browser events), anonymous
+   * contract-call panels (which emit no browser events), anonymous
    * signers, and browsers with an ad blocker. `distinct_id` is the signer's
    * `User.id`, or `wallet:G…` with no person profile.
    */
@@ -139,6 +150,22 @@ export type EventMap = {
     signed_by_source: boolean;
   };
 
+  transaction_outcome: {
+    deployment_id: string | null;
+    tx_hash: string;
+    signer_address: string;
+    kind: "deploy" | "trigger" | "invoke" | "api_execute";
+    outcome: "RECEIVED" | "ACCEPTED" | "UNRESOLVED" | "REJECTED" | "CONFIRMED" | "FAILED";
+    outcome_revision: number;
+    ledger: number | null;
+    failure_code: string | null;
+  };
+  exception_captured: {
+    stage: "runtime" | "unhandled_rejection" | "render";
+    error_class: ErrorClass;
+    error_code: string | null;
+    frames: string[];
+  };
   // 5. Verify
   deployment_page_viewed: { deployment_id: string; status: string };
   live_feed_disconnected: { deployment_id: string; disconnect_count: number };

@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import QRCode from "qrcode";
+import { deploymentServiceRoute } from "@/lib/deployments/service-route";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sep7PaymentUri } from "@/lib/stellar/sep7";
@@ -8,7 +10,8 @@ import { buildPipelineErrorHint } from "@/lib/stellar/pipeline-error-hint";
 import { FlowGraphSchema, isTrigger, migrateFlowGraph } from "@/lib/flows/schema";
 import { inboundRequirement } from "@/lib/flows/inbound-amount";
 import { formatStroops } from "@/lib/utils";
-import { z } from "zod";
+import { withInteractiveRpcBudget } from "@/lib/stellar/interactive-rpc-budget";
+import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
 
 const Query = z.object({
   size: z.coerce.number().int().min(64).max(1024).default(256),
@@ -17,7 +20,7 @@ const Query = z.object({
   amount: z.string().regex(/^\d+$/).optional(),
 });
 
-export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSessionUser();
   if (!session) return new Response("Unauthorized", { status: 401 });
   const { id } = await ctx.params;
@@ -27,6 +30,13 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     include: { flow: { select: { templateKind: true } } },
   });
   if (!d || !d.contractAddress) return new Response("Not ready", { status: 404 });
+  if (
+    hasConditionalDeploymentDeclaration(d.paramsSnapshot) ||
+    hasConditionalDeploymentDeclaration(d.graphSnapshot)
+  )
+    return new Response("Use the hosted payment page to review conditional payments", {
+      status: 422,
+    });
 
   const pipeline = d.pipelineSnapshot as Array<{
     nodeId: string;
@@ -78,8 +88,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         : `${appUrl}/trigger/${d.id}`;
     }
   } else if (q.action === "allowance") {
-    if (d.flow.templateKind !== "SUBSCRIPTION" && d.flow.templateKind !== "PAYROLL") {
-      return new Response("Allowance QR only available for subscription or payroll deployments", {
+    if (d.flow.templateKind !== "SUBSCRIPTION") {
+      return new Response("Allowance QR only available for subscription deployments", {
         status: 400,
       });
     }
@@ -157,3 +167,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     },
   });
 }
+
+export const GET = deploymentServiceRoute(
+  (req, ctx) => withInteractiveRpcBudget(() => GETHandler(req, ctx)),
+  "owner",
+);

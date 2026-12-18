@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { hasRetiredPayrollInput } from "@/lib/flows/retired-payroll";
+import {
+  runDeploymentWork,
+  beforeExternalRelayer,
+  observeExternalRelayer,
+} from "@/lib/deployments/service-work";
 import { db } from "@/lib/db";
+import { refreshSubscriptionSchedule } from "@/lib/subscription/billing-history";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
-import { withErrorHandler } from "@/lib/errors";
+import { AppError, withErrorHandler } from "@/lib/errors";
 import { assertPublicUrl, UnsafeUrlError } from "@/lib/net/assert-public-url";
 import { createContractReadCache } from "@/lib/contract-read-cache";
 import {
@@ -18,22 +25,24 @@ import {
   readTokenAllowance,
 } from "@/lib/stellar/relayer";
 import { prepareSubscriptionChargeByRelayerUnsigned } from "@/lib/stellar/invoke";
-import { TENANT_RELAYER_TIMEOUT_MS, withRelayerLock } from "@/lib/stellar/client";
+import { createSubscriptionStateReader } from "@/lib/stellar/subscription-state";
+import { TENANT_RELAYER_TIMEOUT_MS } from "@/lib/stellar/client";
+import { withRelayerChannel } from "@/lib/stellar/relayer-channels";
 import { stellarPassphrase, stellarRelayerAddress } from "@/lib/env";
 import { ChargeRelayerMode } from "@prisma/client";
 import { requireCronSecret } from "@/lib/auth/cron-secret";
-
+import { CRON_LIMITS } from "@/lib/cron/config";
+import { cronDeadline } from "@/lib/cron/deadline";
+import { withCronLease } from "@/lib/cron/lease";
 export const dynamic = "force-dynamic";
-
 const MAX_CATCHUP_PER_RUN = Math.min(50, Math.max(1, env().SUBSCRIPTION_MAX_CATCHUP_PER_RUN));
-
 type ResultDetail = {
   deploymentId: string;
   contractAddress: string;
   status: "charged" | "skipped" | "failed";
   error?: string;
+  chargedCount?: number;
 };
-
 /**
  * A failure the tenant's own relayer endpoint caused. Marked by class, never by
  * message text: `isExpectedSkipError` below matches on substrings, so a relayer
@@ -41,7 +50,13 @@ type ResultDetail = {
  * reclassified as an expected skip (#581).
  */
 class RelayerResponseError extends Error {}
-
+function chargeDate(seconds: bigint): Date {
+  // u64 timestamps can exceed JS/DB date bounds. Never persist an Invalid Date.
+  if (seconds < 0n || seconds > 8640000000000n) {
+    throw new AppError("UPSTREAM_RPC", "Subscription schedule timestamp is out of range");
+  }
+  return new Date(Number(seconds) * 1000);
+}
 /**
  * The tenant's relayer response is untrusted input — `signedXdr` is handed
  * straight to the submitter — so it gets a schema like any other boundary.
@@ -56,7 +71,6 @@ const RelayerChargeResponseSchema = z.object({
     .optional(),
   signedXdr: z.string().max(65536).optional(),
 });
-
 /** `res.json()` on a non-JSON body throws a SyntaxError carrying a fragment of
  * that body, which must not reach a reported message. */
 async function readJson(res: Response): Promise<unknown> {
@@ -66,7 +80,6 @@ async function readJson(res: Response): Promise<unknown> {
     return null;
   }
 }
-
 /** We deliberately never read a failed relayer response, but an undrained body
  * keeps undici's socket out of the pool until GC, and this loop runs up to
  * MAX_CATCHUP_PER_RUN times per deployment. */
@@ -77,7 +90,6 @@ async function discardBody(res: Response): Promise<void> {
     // Already consumed or errored; nothing to release.
   }
 }
-
 function isExpectedSkipError(message: string): boolean {
   return (
     message.includes("AlreadyCancelled") ||
@@ -89,11 +101,9 @@ function isExpectedSkipError(message: string): boolean {
     message.includes("Insufficient")
   );
 }
-
 export async function POST(req: NextRequest) {
   return withErrorHandler(async () => {
     requireCronSecret(req);
-
     if (!stellarRelayerAddress()) {
       return NextResponse.json({
         data: {
@@ -106,65 +116,112 @@ export async function POST(req: NextRequest) {
         },
       });
     }
-
-    const now = new Date();
-    const deployments = await db.deployment.findMany({
-      where: {
-        status: "CONFIRMED",
-        flow: { templateKind: { not: "PAYROLL" } },
-        chargeRelayerMode: { in: [ChargeRelayerMode.PLATFORM, ChargeRelayerMode.USER] },
-        OR: [{ nextChargeAt: { lte: now } }, { nextChargeAt: null }],
-      },
-      select: {
-        id: true,
-        chargeEndAt: true,
-        chargeRelayerMode: true,
-        chargeRelayerAddress: true,
-        chargeRelayerUrl: true,
-        chargeRelayerToken: true,
-        nextChargeAt: true,
-        pipelineSnapshot: true,
-      },
-    });
-
-    const results: ResultDetail[] = [];
-    let platformCharged = 0;
-    let userCharged = 0;
-
-    const readCache = createContractReadCache();
-    // Only cache reads with no on-chain setters. NOTE: SUBSCRIPTION_DEV exposes
-    // set_amount/update_subscriber, so for dev deployments these cached readers
-    // are bypassed below in favor of fresh reads. Every subscription variant
-    // exposes set_relayer, so the relayer is never cached (a stale value would
-    // defeat the relayer-mismatch safety check right after a rotation).
-    const readSubscriptionAmountPerPeriodCached = readCache(
-      "subscription:amountPerPeriod",
-      readSubscriptionAmountPerPeriod,
-      (addr) => addr,
+    const lease = await withCronLease(
+      "auto-charge-subscriptions",
+      CRON_LIMITS.autoChargeSubscriptions.ttlMs,
+      runSubscriptionCharges,
     );
-    const readSubscriptionSubscriberCached = readCache(
-      "subscription:subscriber",
-      readSubscriptionSubscriber,
-      (addr) => addr,
-    );
-    const readSubscriptionAssetCached = readCache(
-      "subscription:asset",
-      readSubscriptionAsset,
-      (addr) => addr,
-    );
-
-    for (const d of deployments) {
+    if (!lease.acquired) {
+      log.info("auto-charge-subscriptions cron skipped: previous run still active");
+      return NextResponse.json({
+        data: {
+          platformCharged: 0,
+          userCharged: 0,
+          skipped: 0,
+          failed: 0,
+          details: [],
+          truncated: false,
+          leaseHeld: true,
+        },
+      });
+    }
+    return NextResponse.json({ data: lease.value });
+  });
+}
+async function runSubscriptionCharges() {
+  const now = new Date();
+  const deadline = cronDeadline(CRON_LIMITS.autoChargeSubscriptions.budgetMs);
+  let truncated = false;
+  let attempted = 0;
+  const deployments = await db.deployment.findMany({
+    where: {
+      status: "CONFIRMED",
+      flow: { templateKind: { not: "PAYROLL" } },
+      serviceState: "ACTIVE",
+      chargeRelayerMode: { in: [ChargeRelayerMode.PLATFORM, ChargeRelayerMode.USER] },
+      OR: [{ nextChargeAt: { lte: now } }, { nextChargeAt: null }],
+    },
+    select: {
+      id: true,
+      flow: { select: { templateKind: true } },
+      chargeEndAt: true,
+      chargeRelayerMode: true,
+      chargeRelayerAddress: true,
+      chargeRelayerUrl: true,
+      chargeRelayerToken: true,
+      nextChargeAt: true,
+      chargeScheduleRevision: true,
+      pipelineSnapshot: true,
+      graphSnapshot: true,
+      paramsSnapshot: true,
+    },
+    // Most overdue first, so a backlog drains
+    // oldest-first. Rows with no date (stopped or never automated, written as
+    // MANUAL + null) sort last so they cannot fill the batch ahead of due ones.
+    orderBy: [{ nextChargeAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+    take: CRON_LIMITS.autoChargeSubscriptions.batch,
+  });
+  const results: ResultDetail[] = [];
+  let platformCharged = 0;
+  let userCharged = 0;
+  const readCache = createContractReadCache();
+  const readSubscriptionState = createSubscriptionStateReader();
+  const readSubscriptionAmountPerPeriodCached = readCache(
+    "subscription:amountPerPeriod",
+    readSubscriptionAmountPerPeriod,
+    (addr) => addr,
+  );
+  const readSubscriptionSubscriberCached = readCache(
+    "subscription:subscriber",
+    readSubscriptionSubscriber,
+    (addr) => addr,
+  );
+  const readSubscriptionAssetCached = readCache(
+    "subscription:asset",
+    readSubscriptionAsset,
+    (addr) => addr,
+  );
+  for (const d of deployments) {
+    if (deadline.expired()) {
+      truncated = true;
+      break;
+    }
+    if (hasRetiredPayrollInput(d)) {
+      results.push({
+        deploymentId: d.id,
+        contractAddress: "",
+        status: "skipped",
+        error: "Retired payroll instructions",
+      });
+      continue;
+    }
+    await runDeploymentWork(d.id, "auto-charge-subscriptions", async () => {
+      // Unattempted deployments keep their nextChargeAt, so the next run finds them still due.
+      if (deadline.expired()) {
+        truncated = true;
+        log.warn(
+          { budgetMs: deadline.budgetMs, attempted, deploymentCount: deployments.length },
+          "auto-charge-subscriptions cron out of time; the rest waits for the next run",
+        );
+        return;
+      }
+      attempted += 1;
       const pipeline = d.pipelineSnapshot as Array<{
         nodeId: string;
         contractAddress: string;
         templateKind: string;
       }> | null;
-      // Match the immutable SUBSCRIPTION trigger and the mutable
-      // SUBSCRIPTION_DEV variant used by dev-mode subscriptions. PAYROLL flows
-      // are handled exclusively by the auto-charge-payroll cron.
-      const node = pipeline?.find(
-        (n) => n.templateKind === "SUBSCRIPTION" || n.templateKind === "SUBSCRIPTION_DEV",
-      );
+      const node = pipeline?.find((n) => n.templateKind === "SUBSCRIPTION");
       const contractAddress = node?.contractAddress;
       if (!contractAddress) {
         results.push({
@@ -173,60 +230,54 @@ export async function POST(req: NextRequest) {
           status: "skipped",
           error: "No subscription contract in pipeline",
         });
-        continue;
+        return;
       }
-
+      let chargedCount = 0;
       try {
+        const state =
+          node.templateKind === "SUBSCRIPTION"
+            ? await readSubscriptionState(contractAddress)
+            : null;
         // Stop scheduling cancelled or expired subscriptions.
-        const [cancelled, nextChargeAt] = await Promise.all([
-          readSubscriptionIsCancelled(contractAddress),
-          readSubscriptionNextChargeAt(contractAddress),
-        ]);
-
+        const [cancelled, nextChargeAt] = state
+          ? ([state.isCancelled, state.nextChargeAt] as const)
+          : await Promise.all([
+              readSubscriptionIsCancelled(contractAddress),
+              readSubscriptionNextChargeAt(contractAddress),
+            ]);
         if (cancelled) {
-          await db.deployment.update({
-            where: { id: d.id },
-            data: { chargeRelayerMode: ChargeRelayerMode.MANUAL, nextChargeAt: null },
+          await refreshSubscriptionSchedule(d.id, d.chargeScheduleRevision, {
+            chargeRelayerMode: ChargeRelayerMode.MANUAL,
+            nextChargeAt: null,
           });
           results.push({ deploymentId: d.id, contractAddress, status: "skipped" });
-          continue;
+          return;
         }
-
         if (d.chargeEndAt && d.chargeEndAt <= now) {
-          await db.deployment.update({
-            where: { id: d.id },
-            data: { chargeRelayerMode: ChargeRelayerMode.MANUAL, nextChargeAt: null },
+          await refreshSubscriptionSchedule(d.id, d.chargeScheduleRevision, {
+            chargeRelayerMode: ChargeRelayerMode.MANUAL,
+            nextChargeAt: null,
           });
           results.push({ deploymentId: d.id, contractAddress, status: "skipped" });
-          continue;
+          return;
         }
-
         // Verify the on-chain schedule is actually due.
-        const nextChargeDate = new Date(Number(nextChargeAt) * 1000);
+        const nextChargeDate = chargeDate(nextChargeAt);
         if (nextChargeDate > now) {
-          await db.deployment.update({
-            where: { id: d.id },
-            data: { nextChargeAt: nextChargeDate },
+          await refreshSubscriptionSchedule(d.id, d.chargeScheduleRevision, {
+            nextChargeAt: nextChargeDate,
           });
           results.push({ deploymentId: d.id, contractAddress, status: "skipped" });
-          continue;
+          return;
         }
-
-        // SUBSCRIPTION_DEV amount/subscriber are admin-mutable on-chain, so
-        // read them fresh for dev deployments; the immutable SUBSCRIPTION
-        // variant can use the cached readers.
-        const isDevSubscription = node.templateKind === "SUBSCRIPTION_DEV";
-        const [amountPerPeriod, subscriber, asset, onChainRelayer] = await Promise.all([
-          isDevSubscription
-            ? readSubscriptionAmountPerPeriod(contractAddress)
-            : readSubscriptionAmountPerPeriodCached(contractAddress),
-          isDevSubscription
-            ? readSubscriptionSubscriber(contractAddress)
-            : readSubscriptionSubscriberCached(contractAddress),
-          readSubscriptionAssetCached(contractAddress),
-          readSubscriptionRelayer(contractAddress),
-        ]);
-
+        const [amountPerPeriod, subscriber, asset, onChainRelayer] = state
+          ? ([BigInt(state.amountPerPeriod), state.subscriber, state.asset, state.relayer] as const)
+          : await Promise.all([
+              readSubscriptionAmountPerPeriodCached(contractAddress),
+              readSubscriptionSubscriberCached(contractAddress),
+              readSubscriptionAssetCached(contractAddress),
+              readSubscriptionRelayer(contractAddress),
+            ]);
         const allowance = await readTokenAllowance({
           tokenContractAddress: asset,
           owner: subscriber,
@@ -239,9 +290,8 @@ export async function POST(req: NextRequest) {
             status: "skipped",
             error: "Insufficient allowance",
           });
-          continue;
+          return;
         }
-
         // Verify the configured relayer matches the on-chain relayer so we
         // don't waste fees on transactions that will fail auth.
         const expectedRelayer =
@@ -255,26 +305,23 @@ export async function POST(req: NextRequest) {
             status: "skipped",
             error: `Relayer mismatch: on-chain ${onChainRelayer}, configured ${expectedRelayer}`,
           });
-          continue;
+          return;
         }
-
-        let chargedCount = 0;
         if (d.chargeRelayerMode === ChargeRelayerMode.PLATFORM) {
           for (let i = 0; i < MAX_CATCHUP_PER_RUN; i++) {
-            const submit = await withRelayerLock(async () => {
-              const { xdr } = await prepareSubscriptionChargeByRelayerTx(contractAddress);
+            const submit = await withRelayerChannel(async (channel) => {
+              const { xdr } = await prepareSubscriptionChargeByRelayerTx(contractAddress, channel);
               return submitSubscriptionChargeByRelayerTx(xdr);
             });
-
             if (submit.status === "SUCCESS") {
               chargedCount++;
+              platformCharged++;
               const next = await readSubscriptionNextChargeAt(contractAddress);
-              if (new Date(Number(next) * 1000) > new Date()) break;
+              if (chargeDate(next) > new Date()) break;
             } else {
               throw new Error(submit.errorMessage ?? "Platform charge submission failed");
             }
           }
-          platformCharged += chargedCount;
         } else {
           // USER relayer mode
           if (!d.chargeRelayerUrl || !d.chargeRelayerAddress) {
@@ -284,9 +331,8 @@ export async function POST(req: NextRequest) {
               status: "failed",
               error: "User relayer URL or address not configured",
             });
-            continue;
+            return;
           }
-
           // Check the stored URL again here, not just where it was saved: DNS
           // can change under us, and rows predate this check (#581). Once per
           // deployment rather than once per iteration, because undici pools the
@@ -305,9 +351,9 @@ export async function POST(req: NextRequest) {
               // `nextChargeAt` is already in the past, so this deployment would
               // otherwise come back every tick. Only for a deterministic
               // refusal: one EAI_AGAIN must not switch off a tenant.
-              await db.deployment.update({
-                where: { id: d.id },
-                data: { chargeRelayerMode: ChargeRelayerMode.MANUAL, nextChargeAt: null },
+              await refreshSubscriptionSchedule(d.id, d.chargeScheduleRevision, {
+                chargeRelayerMode: ChargeRelayerMode.MANUAL,
+                nextChargeAt: null,
               });
             }
             log.warn(
@@ -319,25 +365,29 @@ export async function POST(req: NextRequest) {
               },
               "Tenant relayer URL refused",
             );
-            results.push({ deploymentId: d.id, contractAddress, status: "failed", error: message });
-            continue;
+            results.push({
+              deploymentId: d.id,
+              contractAddress,
+              status: "failed",
+              error: message,
+            });
+            return;
           }
-
           for (let i = 0; i < MAX_CATCHUP_PER_RUN; i++) {
             const { xdr: unsignedXdr } = await prepareSubscriptionChargeByRelayerUnsigned({
               contractAddress,
               relayerAddress: d.chargeRelayerAddress,
             });
-
             const headers: Record<string, string> = {
               "Content-Type": "application/json",
+              "Accept-Encoding": "identity",
             };
             if (d.chargeRelayerToken) {
               headers["Authorization"] = `Bearer ${d.chargeRelayerToken}`;
             }
-
             let response: Response;
             try {
+              await beforeExternalRelayer();
               response = await fetch(relayerUrl, {
                 method: "POST",
                 headers,
@@ -369,9 +419,17 @@ export async function POST(req: NextRequest) {
                   : "User relayer could not be reached",
               );
             }
-
+            // Node fetch can start decompressing before returning headers; this
+            // protocol check requires the patched runtime and cannot replace it (#1109).
+            const encoding = response.headers.get("content-encoding")?.trim().toLowerCase();
+            if (encoding && encoding !== "identity") {
+              await discardBody(response);
+              throw new RelayerResponseError(
+                "User relayer returned an unsupported response encoding",
+              );
+            }
             // Nothing upstream-controlled may reach an Error message: it is
-            // reported and logged, and on the payroll side persisted for the
+            // reported and logged for the
             // owner to read back, which is what made this a read-capable SSRF
             // (#581). A status code is a number; a body is not.
             if (response.status >= 300 && response.status < 400) {
@@ -388,40 +446,36 @@ export async function POST(req: NextRequest) {
               );
               throw new RelayerResponseError(`User relayer returned ${response.status}`);
             }
-
             const parsed = RelayerChargeResponseSchema.safeParse(await readJson(response));
             if (!parsed.success) {
               throw new RelayerResponseError("User relayer returned an unrecognised payload");
             }
             const body = parsed.data;
-
             if (body.status === "SUCCESS" && body.txHash) {
+              await observeExternalRelayer(body.txHash);
               chargedCount++;
+              userCharged++;
             } else if (body.status === "PENDING" && body.signedXdr) {
               const submit = await submitSubscriptionChargeByRelayerTx(body.signedXdr);
               if (submit.status === "SUCCESS") {
                 chargedCount++;
+                userCharged++;
               } else {
                 throw new Error(submit.errorMessage ?? "User relayer signed tx submission failed");
               }
             } else {
               throw new RelayerResponseError("User relayer did not return a success payload");
             }
-
             const next = await readSubscriptionNextChargeAt(contractAddress);
-            if (new Date(Number(next) * 1000) > new Date()) break;
+            if (chargeDate(next) > new Date()) break;
           }
-          userCharged += chargedCount;
         }
-
         if (chargedCount > 0) {
           const next = await readSubscriptionNextChargeAt(contractAddress);
-          await db.deployment.update({
-            where: { id: d.id },
-            data: {
-              lastChargedAt: new Date(),
-              nextChargeAt: new Date(Number(next) * 1000),
-            },
+          // Historical charge time is projected from committed charge events by
+          // event polling, even if this read or a later catch-up attempt fails.
+          await refreshSubscriptionSchedule(d.id, d.chargeScheduleRevision, {
+            nextChargeAt: chargeDate(next),
           });
           results.push({
             deploymentId: d.id,
@@ -438,6 +492,20 @@ export async function POST(req: NextRequest) {
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        if (chargedCount > 0) {
+          log.warn(
+            { deploymentId: d.id, contractAddress, chargedCount, error: message },
+            "Subscription charge completed before a later automation error",
+          );
+          results.push({
+            deploymentId: d.id,
+            contractAddress,
+            status: "charged",
+            chargedCount,
+            error: message,
+          });
+          return;
+        }
         if (err instanceof RelayerResponseError) {
           // Never `skipped`: a tenant must not be able to pick a status code or
           // payload that reclassifies its own failed charge.
@@ -471,18 +539,16 @@ export async function POST(req: NextRequest) {
           });
         }
       }
-    }
-
-    return NextResponse.json({
-      data: {
-        platformCharged,
-        userCharged,
-        skipped: results.filter((r) => r.status === "skipped").length,
-        failed: results.filter((r) => r.status === "failed").length,
-        details: results,
-      },
     });
-  });
+  }
+  return {
+    platformCharged,
+    userCharged,
+    skipped: results.filter((r) => r.status === "skipped").length,
+    failed: results.filter((r) => r.status === "failed" || (r.status === "charged" && r.error))
+      .length,
+    details: results,
+    truncated,
+  };
 }
-
 export const GET = POST;

@@ -8,38 +8,32 @@
  * The contract error tables mirror the #[contracterror] enums in contracts/.
  * When a contract's error enum changes, update the matching table here.
  */
-
 export type ContractErrorKey =
   | "streamer"
   | "splitter"
-  | "splitter_dev"
   | "swapper"
   | "soroswap_router"
   | "soroswap_factory"
   | "stellar_asset"
   | "yield"
   | "payer"
-  | "payer_dev"
-  | "payroll"
-  | "cash_out"
-  | "cash_out_dev"
   | "conditional"
   | "router"
   | "timelock"
+  | "timelock_branch"
   | "multisig"
   | "deposit_trigger"
   | "webhook"
   | "subscription"
-  | "subscription_dev"
   | "oracle";
-
-type ContractErrorEntry = { name: string; friendly: string };
-
+type ContractErrorEntry = {
+  name: string;
+  friendly: string;
+};
 const ALREADY_INITIALIZED: ContractErrorEntry = {
   name: "AlreadyInitialized",
   friendly: "This contract has already been initialized.",
 };
-
 /**
  * Error code → friendly message, per contract. Codes come from each
  * contract's #[contracterror] enum (see contracts/<name>/src/lib.rs).
@@ -85,6 +79,11 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
       name: "NothingToRetrieve",
       friendly: "There are no unvested funds to retrieve.",
     },
+    13: {
+      name: "InvalidAccountingState",
+      friendly:
+        "This stream has inconsistent vesting accounting. Stop and reconcile its history before moving funds.",
+    },
   },
   splitter: {
     1: ALREADY_INITIALIZED,
@@ -108,34 +107,6 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
     7: {
       name: "MixedModeNotAllowed",
       friendly: "Recipients can't mix percentage and fixed-amount modes.",
-    },
-  },
-  splitter_dev: {
-    1: ALREADY_INITIALIZED,
-    2: {
-      name: "BpsSumInvalid",
-      friendly: "Recipient percentages must add up to exactly 100%.",
-    },
-    3: {
-      name: "NoRecipients",
-      friendly: "The split needs at least one recipient.",
-    },
-    4: { name: "Paused", friendly: "This split contract is paused." },
-    5: {
-      name: "Unauthorized",
-      friendly: "This action requires the admin or relayer, or the asset doesn't match.",
-    },
-    6: {
-      name: "InvalidAmount",
-      friendly: "The amount is invalid — it must be positive and above the configured minimum.",
-    },
-    7: {
-      name: "MixedModeNotAllowed",
-      friendly: "Recipients can't mix percentage and fixed-amount modes.",
-    },
-    8: {
-      name: "NotConfigured",
-      friendly: "This contract hasn't been configured yet — fill in the recipients first.",
     },
   },
   swapper: {
@@ -239,7 +210,7 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
     13: {
       name: "TrustlineMissingError",
       friendly:
-        "The payout recipient has no trustline for {asset}. The recipient must add a trustline for {asset} before this flow can pay them.",
+        "An account involved in this transfer has no trustline for {asset}. Add the missing trustline before trying again.",
     },
   },
   yield: {
@@ -262,79 +233,6 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
     3: {
       name: "InvalidAmount",
       friendly: "The payment amount must be positive (or a percentage must be configured).",
-    },
-  },
-  payer_dev: {
-    1: ALREADY_INITIALIZED,
-    2: {
-      name: "Unauthorized",
-      friendly: "This action requires the admin or relayer, or the asset doesn't match.",
-    },
-    3: {
-      name: "InvalidAmount",
-      friendly: "The payment amount must be positive (or a percentage must be configured).",
-    },
-    4: {
-      name: "NotConfigured",
-      friendly: "This contract hasn't been configured yet — fill in the payment details first.",
-    },
-  },
-  payroll: {
-    1: ALREADY_INITIALIZED,
-    2: { name: "Unauthorized", friendly: "This action isn't authorized." },
-    3: {
-      name: "InvalidAmount",
-      friendly:
-        "The payroll configuration is invalid: the end time must be after the start time and recipient amounts must be positive.",
-    },
-    4: {
-      name: "AlreadyCancelled",
-      friendly: "This payroll has already been cancelled.",
-    },
-    5: {
-      name: "NotYetDue",
-      friendly: "The next payroll charge isn't due yet.",
-    },
-    6: { name: "PayrollEnded", friendly: "This payroll has ended." },
-    7: { name: "NotCancelled", friendly: "This payroll isn't cancelled." },
-    8: {
-      name: "NoRecipients",
-      friendly: "The payroll needs at least one recipient.",
-    },
-  },
-  cash_out: {
-    1: ALREADY_INITIALIZED,
-    2: { name: "Paused", friendly: "This cash-out contract is paused." },
-    3: { name: "Unauthorized", friendly: "This action isn't authorized." },
-    4: {
-      name: "InvalidAmount",
-      friendly: "The amount must be positive and the asset must match the configured one.",
-    },
-    5: {
-      name: "InvalidBank",
-      friendly:
-        "The bank details are incomplete — account name, account number, and bank are all required.",
-    },
-  },
-  cash_out_dev: {
-    1: ALREADY_INITIALIZED,
-    2: { name: "Paused", friendly: "This cash-out contract is paused." },
-    3: {
-      name: "Unauthorized",
-      friendly: "This action requires the admin or relayer, or the asset doesn't match.",
-    },
-    4: {
-      name: "InvalidAmount",
-      friendly: "The amount must be positive.",
-    },
-    5: {
-      name: "InvalidBank",
-      friendly:
-        "The bank details are incomplete — account name, account number, and bank are all required.",
-    },
-    6: {
-      name: "NotConfigured",
-      friendly: "This contract hasn't been configured yet — fill in the bank details first.",
     },
   },
   conditional: {
@@ -389,6 +287,27 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
     5: {
       name: "Overflow",
       friendly: "The amount overflowed — try a smaller amount.",
+    },
+  },
+  timelock_branch: {
+    1: ALREADY_INITIALIZED,
+    2: { name: "Unauthorized", friendly: "This action isn't authorized." },
+    3: {
+      name: "ConditionNotMet",
+      friendly:
+        "That side isn't open at this time: before the deadline only the before side is, from it on only the after side.",
+    },
+    4: {
+      name: "NothingToRelease",
+      friendly: "There's no balance to release.",
+    },
+    5: {
+      name: "Overflow",
+      friendly: "The amount overflowed — try a smaller amount.",
+    },
+    6: {
+      name: "InvalidBranch",
+      friendly: "Each side of a time condition needs exactly one step connected.",
     },
   },
   multisig: {
@@ -461,32 +380,6 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
     6: { name: "SubscriptionEnded", friendly: "This subscription has ended." },
     7: { name: "NotCancelled", friendly: "This subscription isn't cancelled." },
   },
-  subscription_dev: {
-    1: ALREADY_INITIALIZED,
-    2: {
-      name: "Unauthorized",
-      friendly: "This action requires the admin or relayer.",
-    },
-    3: {
-      name: "InvalidAmount",
-      friendly:
-        "The subscription configuration is invalid: the end time must be after the start time and the amount must be positive.",
-    },
-    4: {
-      name: "AlreadyCancelled",
-      friendly: "This subscription has already been cancelled.",
-    },
-    5: {
-      name: "NotYetDue",
-      friendly: "The next subscription charge isn't due yet.",
-    },
-    6: { name: "SubscriptionEnded", friendly: "This subscription has ended." },
-    7: { name: "NotCancelled", friendly: "This subscription isn't cancelled." },
-    8: {
-      name: "NotConfigured",
-      friendly: "This subscription hasn't been configured yet — fill in the details first.",
-    },
-  },
   oracle: {
     1: ALREADY_INITIALIZED,
     2: { name: "Unauthorized", friendly: "This action isn't authorized." },
@@ -500,7 +393,6 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
     },
   },
 };
-
 /** Prisma TemplateKind enum value → contract error table key. */
 export function contractKeyForTemplate(templateKind: string): ContractErrorKey | undefined {
   switch (templateKind) {
@@ -514,6 +406,8 @@ export function contractKeyForTemplate(templateKind: string): ContractErrorKey |
       return "deposit_trigger";
     case "ROUTER":
       return "router";
+    case "TIMELOCK_BRANCH":
+      return "timelock_branch";
     case "TIMELOCK":
       return "timelock";
     case "WEBHOOK":
@@ -530,23 +424,10 @@ export function contractKeyForTemplate(templateKind: string): ContractErrorKey |
       return "yield";
     case "PAYER":
       return "payer";
-    case "PAYROLL":
-      return "payroll";
-    case "PAYER_DEV":
-      return "payer_dev";
-    case "SPLITTER_DEV":
-      return "splitter_dev";
-    case "SUBSCRIPTION_DEV":
-      return "subscription_dev";
-    case "CASH_OUT_DEV":
-      return "cash_out_dev";
-    case "CASH_OUT":
-      return "cash_out";
     default:
       return undefined; // FACTORY has no error enum
   }
 }
-
 /** PipelineNodeParams["kind"] (snake_case) → contract error table key. */
 export function contractKeyForParamsKind(kind: string): ContractErrorKey | undefined {
   switch (kind) {
@@ -554,17 +435,12 @@ export function contractKeyForParamsKind(kind: string): ContractErrorKey | undef
       return "webhook";
     case "subscription_trigger":
       return "subscription";
-    case "subscription_dev_trigger":
-      return "subscription_dev";
-    case "payroll_trigger":
-      return "payroll";
     case "oracle_trigger":
       return "oracle";
     default:
       return CONTRACT_ERRORS[kind as ContractErrorKey] ? (kind as ContractErrorKey) : undefined;
   }
 }
-
 export type SorobanErrorHint = {
   /** The known contract being invoked/deployed (when unambiguous). */
   contract?: ContractErrorKey;
@@ -573,7 +449,6 @@ export type SorobanErrorHint = {
   /** Asset contract address → how to name the asset, e.g. "USDC issued by G…". */
   assetLabels?: Record<string, string>;
 };
-
 export type SorobanErrorTranslation = {
   friendly: string;
   /** true when a specific contract/host error was identified. */
@@ -581,28 +456,41 @@ export type SorobanErrorTranslation = {
   /** Contract error variant name (e.g. "BadWindow"), when identified. */
   errorName?: string;
 };
-
-/**
- * Diagnostic events are logged newest-first, so the first Error(Contract, N)
- * belongs to the innermost (most relevant) failure. The address on the same
- * event identifies which contract in a pipeline rejected.
- */
 /**
  * Every diagnostic entry whose topics carry a contract error, in log order.
  * The simulate log is newest-first: when a contract error escalates through
  * a pipeline (deposit trigger → swapper → Soroswap router), the outermost
  * frame comes first and the frame that originated the error comes last.
  */
-function findContractErrors(raw: string): Array<{ address: string; code: number }> {
-  const out: Array<{ address: string; code: number }> = [];
+function findContractErrors(raw: string): Array<{
+  address: string;
+  code: number;
+}> {
+  const out: Array<{
+    address: string;
+    code: number;
+  }> = [];
   const re = /contract:(C[A-Z0-9]{55}),\s*topics:\[error,\s*Error\(Contract,\s*#?(\d+)\)\]/g;
   for (const m of raw.matchAll(re)) {
     out.push({ address: m[1]!, code: Number(m[2]) });
   }
   return out;
 }
-
-function findContractError(raw: string): { address?: string; code: number } | undefined {
+/** Require the innermost diagnostic frame; outer frames can re-raise another contract's code. */
+export function isOriginatingContractError(raw: string, address: string, code: number): boolean {
+  const topLevel = /^(?:Soroban simulate failed: )?HostError: Error\(Contract,\s*#?(\d+)\)/.exec(
+    raw,
+  );
+  if (!topLevel || Number(topLevel[1]) !== code) return false;
+  const origin = findContractErrors(raw).at(-1);
+  return origin?.address === address && origin.code === code;
+}
+function findContractError(raw: string):
+  | {
+      address?: string;
+      code: number;
+    }
+  | undefined {
   const withAddress = /contract:(C[A-Z0-9]{55})[\s\S]{0,500}?Error\(Contract,\s*#?(\d+)\)/.exec(
     raw,
   );
@@ -615,7 +503,6 @@ function findContractError(raw: string): { address?: string; code: number } | un
   }
   return undefined;
 }
-
 /** Host-level failure signatures, most specific first. */
 const HOST_PATTERNS: Array<[RegExp, string]> = [
   [
@@ -643,7 +530,6 @@ const HOST_PATTERNS: Array<[RegExp, string]> = [
   [/UnexpectedType/, "The contract received a value of an unexpected type."],
   [/expired/i, "Some on-chain state has expired. Please try again."],
 ];
-
 function translated(
   entry: ContractErrorEntry,
   address: string | undefined,
@@ -656,10 +542,8 @@ function translated(
     errorName: entry.name,
   };
 }
-
 const GENERIC_FRIENDLY =
   "The Stellar network rejected this transaction during pre-flight simulation. Expand the details for the technical error.";
-
 /**
  * Translate a raw Soroban error string (simulation error, HostError dump,
  * diagnostic event log) into user-friendly text.
@@ -691,7 +575,10 @@ export function translateSorobanError(
   if (contractError) {
     const key =
       (contractError.address && hint?.addressMap?.[contractError.address]) ?? hint?.contract;
-    const entry = key ? CONTRACT_ERRORS[key][contractError.code] : undefined;
+    // Parsed frames were already checked from the origin outward. Retrying
+    // the outermost regex match would undo the rejected-origin protection.
+    const entry =
+      rejected === undefined && key ? CONTRACT_ERRORS[key][contractError.code] : undefined;
     if (entry) return translated(entry, contractError.address, hint);
     if (contractError.code) {
       return {
