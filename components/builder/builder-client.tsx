@@ -88,6 +88,8 @@ const IN_SCOPE_TYPES: ReadonlySet<string> = new Set(IN_SCOPE_NODE_TYPES);
 const MINIMAP_NODE_LABELS = NODE_TYPE_LABELS;
 type BuilderProps = {
   sandbox?: boolean;
+  /** `FEATURE_PRIVATE_TEMPLATES_UI_ENABLED`; off hides "Create private template". */
+  privateTemplates?: boolean;
   accountEmail?: string | null;
   flowId: string;
   initialName: string;
@@ -226,6 +228,7 @@ export default function BuilderClient(props: BuilderProps) {
 }
 function Builder({
   sandbox = false,
+  privateTemplates = true,
   accountEmail,
   flowId,
   initialName,
@@ -936,7 +939,7 @@ function Builder({
                     }}
                   />
                 )}
-                {!sandbox && !conditional && (
+                {!sandbox && !conditional && privateTemplates && (
                   <button
                     type="button"
                     className="text-primary min-h-11 text-xs underline"

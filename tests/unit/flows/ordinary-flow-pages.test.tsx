@@ -23,6 +23,7 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/features", () => ({
   serverFeatures: () => ({ aiAssistant: true, oracleCondition: true }),
+  privateTemplatesUiEnabled: () => true,
 }));
 vi.mock("@/lib/stellar/config", () => ({ getWasmHash: mocks.hash }));
 vi.mock("@/lib/stellar/conditional-artifact-config", () => ({

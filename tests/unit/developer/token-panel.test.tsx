@@ -201,6 +201,25 @@ describe("developer token management", () => {
       }),
     );
   });
+  it("hides template pickers and details when the private templates UI is off, keeping grants", async () => {
+    rows = [token({ templateIds: [C] })];
+    const user = userEvent.setup();
+    render(<DeveloperTokenPanel privateTemplates={false} />);
+    await ready();
+    await user.click(screen.getByText("View details for Campus backend"));
+    expect(screen.queryByText("Selected templates")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit deployments" }));
+    await user.click(await screen.findByRole("button", { name: "Save selection" }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({
+        deploymentIds: [A],
+        templateIds: [C],
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Create token" }));
+    expect(screen.queryByRole("heading", { name: "4. Private templates" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Private agreements/ })).toBeNull();
+  });
   it("starts with token management, keeps details collapsed and opens creation on demand", async () => {
     rows = [token()];
     const user = userEvent.setup();

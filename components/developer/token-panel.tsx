@@ -39,6 +39,7 @@ function SelectionEditor({
   startRequest,
   finishRequest,
   disabled,
+  privateTemplates,
 }: {
   token: DeveloperToken;
   onSaved: (token: DeveloperToken) => void;
@@ -46,6 +47,7 @@ function SelectionEditor({
   startRequest: () => boolean;
   finishRequest: () => void;
   disabled: boolean;
+  privateTemplates: boolean;
 }) {
   const [selected, setSelected] = useState(token.deploymentIds);
   const [templates, setTemplates] = useState(token.templateIds ?? []);
@@ -103,13 +105,16 @@ function SelectionEditor({
         disabled={busy || disabled}
         error={fields.deploymentIds?.join(" ")}
       />
-      <TemplatePicker
-        selected={templates}
-        onChange={setTemplates}
-        disabled={busy || disabled}
-        otherCount={selected.length}
-        error={fields.templateIds?.join(" ")}
-      />
+      {/* Hidden, the existing template selection is kept and saved unchanged. */}
+      {privateTemplates ? (
+        <TemplatePicker
+          selected={templates}
+          onChange={setTemplates}
+          disabled={busy || disabled}
+          otherCount={selected.length}
+          error={fields.templateIds?.join(" ")}
+        />
+      ) : null}
       {!selected.length ? <p role="status">This token will have no deployment access.</p> : null}
       {!selected.length && !templates.length ? (
         <p role="status">This token will have no resource access.</p>
@@ -131,7 +136,12 @@ function SelectionEditor({
   );
 }
 
-export default function DeveloperTokenPanel() {
+export default function DeveloperTokenPanel({
+  privateTemplates = true,
+}: {
+  /** `FEATURE_PRIVATE_TEMPLATES_UI_ENABLED`; off hides the template pickers. */
+  privateTemplates?: boolean;
+} = {}) {
   const [tab, setTab] = useState<"tokens" | "quickstart">("tokens");
   const [createOpen, setCreateOpen] = useState(false);
   const createRef = useRef<HTMLElement>(null);
@@ -581,14 +591,18 @@ export default function DeveloperTokenPanel() {
                 disabled={requestPending || !!revealed}
                 error={fields.deploymentIds?.join(" ")}
               />
-              <h3 className="font-semibold">4. Private templates</h3>
-              <TemplatePicker
-                selected={templates}
-                onChange={setTemplates}
-                disabled={requestPending || !!revealed}
-                otherCount={selected.length}
-                error={fields.templateIds?.join(" ")}
-              />
+              {privateTemplates ? (
+                <>
+                  <h3 className="font-semibold">4. Private templates</h3>
+                  <TemplatePicker
+                    selected={templates}
+                    onChange={setTemplates}
+                    disabled={requestPending || !!revealed}
+                    otherCount={selected.length}
+                    error={fields.templateIds?.join(" ")}
+                  />
+                </>
+              ) : null}
               <button type="submit" className={primaryClass}>
                 {busy ? "Creating…" : "Generate token"}
               </button>
@@ -715,10 +729,14 @@ export default function DeveloperTokenPanel() {
                   </summary>
                   <div className="border-outline-variant/20 mx-4 border-t py-4">
                     <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                      <dt>Selected templates</dt>
-                      <dd className="font-mono text-xs break-all">
-                        {token.templateIds?.join(", ") || "No template access"}
-                      </dd>
+                      {privateTemplates ? (
+                        <>
+                          <dt>Selected templates</dt>
+                          <dd className="font-mono text-xs break-all">
+                            {token.templateIds?.join(", ") || "No template access"}
+                          </dd>
+                        </>
+                      ) : null}
                       <dt>Created</dt>
                       <dd className="font-mono break-words">{date(token.createdAt, "—")}</dd>
                       <dt>Last used</dt>
@@ -807,6 +825,7 @@ export default function DeveloperTokenPanel() {
                         startRequest={startRequest}
                         finishRequest={finishRequest}
                         disabled={requestPending}
+                        privateTemplates={privateTemplates}
                         onClose={() => setEditing(null)}
                         onSaved={(updated) => {
                           update(updated);
