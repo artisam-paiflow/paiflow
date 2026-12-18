@@ -100,8 +100,10 @@ network that new deployments and new flow-template publications use, and NULL on
 check of published flow-template versions: a version that pinned the build prepares again if
 its pinned ABI digest equals the retained row's, and every policy check still applies. TTL
 maintenance keeps a retained build's code alive. A retained build is **never made active
-again** by the tools: `setWasmHash`, `switchWasmHashes`, `contracts:update-hashes` and
-`contracts:upload` refuse its hash.
+again** by the tools: `setWasmHash`, `switchWasmHashes` and `prisma/seed.ts` refuse its hash,
+`contracts:update-hashes` before its first write. `contracts:upload` refuses only at its
+registry write, after the upload and after earlier kinds' rows, so never point it at a
+retained build.
 
 1. **Release the app with the migration** `20261218090000_registry_retained_builds` (it runs
    on start, `scripts/start-railway.sh`). Existing rows become active; nothing else changes.
