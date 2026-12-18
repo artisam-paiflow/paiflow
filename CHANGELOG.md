@@ -5,6 +5,16 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The deposit trigger contract gains `execute_swap_v1`, the payer-signed
+  protected swap (Sprint 2 D1). The payer's signature covers every argument:
+  input token and amount, a single-use nonce, the quote-expiry ledger (at most
+  720 ledgers ahead), the output token and the minimum output. It reuses
+  execute-v1's wallet-only payer, nonce and expiry checks, moves the funds to
+  the single next step and calls its `execute_step_protected`; any failure
+  reverts the whole transaction. It is refused on a policy-configured trigger
+  or one without exactly one next step. Existing entry points are unchanged;
+  deployed triggers are not upgraded (#1278).
+
 - The swapper contract gains `execute_step_protected`, the payer-approved
   protected swap (Sprint 2 D1), taking the asset, amount, output token,
   minimum output and quote-expiry ledger. Only the stored parent may call it;
