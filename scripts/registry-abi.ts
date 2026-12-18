@@ -53,7 +53,7 @@ export function readAbiRepair(repair: AbiRepair) {
 export async function inspectOrRepairAbi(repair: AbiRepair, network: string) {
   const abiJson = readAbiRepair(repair);
   const row = await db.contractTemplate.findUnique({
-    where: { kind_network: { kind: repair.kind, network } },
+    where: { active_build: { kind: repair.kind, network, active: true } },
   });
   if (row?.wasmHash !== repair.wasmHash)
     throw new Error("ABI repair requires the expected hash in the existing registry row");
@@ -70,8 +70,20 @@ export async function inspectOrRepairAbi(repair: AbiRepair, network: string) {
 export async function planBuiltWasm(kind: TemplateKind, network: string, wasmHash: string) {
   assertLegacyArtifactRegistryHash(wasmHash);
   const current = await db.contractTemplate.findUnique({
-    where: { kind_network: { kind, network } },
+    where: { active_build: { kind, network, active: true } },
   });
+  if (current?.wasmHash !== wasmHash) {
+    // Preflight `setWasmHash`'s own refusal, so a multi-kind sync stops before
+    // its first write: a retained build (#1307) is never made active again.
+    const registered = await db.contractTemplate.findUnique({
+      where: { registered_build: { kind, network, wasmHash } },
+    });
+    if (registered?.active === null)
+      throw new Error(
+        `${kind}@${network}: ${wasmHash} is registered as a retained build; ` +
+          "making it active again is not supported",
+      );
+  }
   const abiJson = current?.wasmHash === wasmHash ? undefined : readBuiltWasmAbi(kind, wasmHash);
   assertLegacyArtifactRegistryHash(wasmHash, abiJson ?? current?.abiJson);
   return { kind, network, wasmHash, abiJson };

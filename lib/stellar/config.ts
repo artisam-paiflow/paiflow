@@ -57,8 +57,10 @@ function warnEnvFallback(key: string): void {
 }
 
 /**
- * Load every known WASM hash for a network from the DB, falling back to env
- * vars only when a row is missing. Results are cached for the process lifetime.
+ * Load every known WASM hash for a network from the DB (each kind's active
+ * row; retained builds, #1307, are never deployed anew), falling back to env
+ * vars only when a kind has no active row. Results are cached for the process
+ * lifetime.
  */
 export async function getWasmHashes(
   network?: "testnet" | "mainnet",

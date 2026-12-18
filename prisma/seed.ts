@@ -174,7 +174,7 @@ async function main() {
       continue;
     }
     await db.contractTemplate.upsert({
-      where: { kind_network: { kind: t.kind, network } },
+      where: { active_build: { kind: t.kind, network, active: true } },
       update: { wasmHash: hash, abiJson: t.abi },
       create: { kind: t.kind, network, wasmHash: hash, abiJson: t.abi },
     });

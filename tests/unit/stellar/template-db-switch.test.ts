@@ -113,7 +113,9 @@ describe("switchWasmHashes (real database)", () => {
 
   it("refuses rows that are partly switched", async () => {
     await client.contractTemplate.update({
-      where: { kind_network: { kind: TemplateKind.DEPOSIT_TRIGGER, network: NETWORK } },
+      where: {
+        active_build: { kind: TemplateKind.DEPOSIT_TRIGGER, network: NETWORK, active: true },
+      },
       data: { wasmHash: NEW_TRIGGER },
     });
     const before = await registry();

@@ -8,7 +8,13 @@ export const dynamic = "force-dynamic";
 export default async function AdminTemplates() {
   const user = await requirePageSession({ role: Role.ADMIN });
   const templates = await db.contractTemplate.findMany({
-    orderBy: [{ network: "asc" }, { kind: "asc" }],
+    // Per kind, the active build first, then builds retained alongside it (#1307).
+    orderBy: [
+      { network: "asc" },
+      { kind: "asc" },
+      { active: { sort: "desc", nulls: "last" } },
+      { uploadedAt: "desc" },
+    ],
   });
   return (
     <>
@@ -25,13 +31,16 @@ export default async function AdminTemplates() {
           <code className="border-outline-variant/30 bg-surface-container-low/40 text-label-sm text-on-surface rounded border px-1.5 py-0.5 font-mono">
             pnpm contracts:upload
           </code>
-          .
+          . Each kind has one active build, which new deployments and new template versions use. A
+          retained build is a replaced build kept registered so template versions that pinned it
+          still deploy it.
         </p>
 
         <div className="glass-panel mt-md overflow-hidden rounded-xl">
-          <div className="gap-md bg-surface-container/60 px-md text-label-sm text-on-surface-variant grid grid-cols-[1fr_1fr_2fr_1fr] py-2.5 font-mono">
+          <div className="gap-md bg-surface-container/60 px-md text-label-sm text-on-surface-variant grid grid-cols-[1fr_1fr_1fr_2fr_1fr] py-2.5 font-mono">
             <span>KIND</span>
             <span>NETWORK</span>
+            <span>STATUS</span>
             <span>WASM HASH</span>
             <span className="text-right">UPLOADED</span>
           </div>
@@ -39,11 +48,17 @@ export default async function AdminTemplates() {
             {templates.map((t) => (
               <div
                 key={t.id}
-                className="gap-md px-md text-body-md hover:bg-surface-container-high/40 grid grid-cols-[1fr_1fr_2fr_1fr] py-2.5 transition-colors"
+                className="gap-md px-md text-body-md hover:bg-surface-container-high/40 grid grid-cols-[1fr_1fr_1fr_2fr_1fr] py-2.5 transition-colors"
               >
                 <span className="text-on-surface">{t.kind}</span>
                 <span className="text-label-sm text-on-surface-variant font-mono">
                   {t.network?.toUpperCase()}
+                </span>
+                {/* `active` is TRUE or NULL (retained), never false. */}
+                <span
+                  className={`text-label-sm font-mono ${t.active ? "text-on-surface" : "text-on-surface-variant"}`}
+                >
+                  {t.active ? "ACTIVE" : "RETAINED"}
                 </span>
                 <span className="text-label-sm text-on-surface truncate font-mono">
                   {t.wasmHash}
