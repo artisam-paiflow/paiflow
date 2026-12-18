@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   writeLimit: vi.fn(),
   audit: vi.fn(),
   complete: vi.fn(),
+  discard: vi.fn(),
   save: vi.fn(),
   create: vi.fn(),
   list: vi.fn(),
@@ -16,7 +17,12 @@ vi.mock("@/lib/auth", () => ({ requireSession: h.require, getSessionUser: h.sess
 vi.mock("@/lib/db", () => ({ db: { googleSignupCode: { findMany: h.list, update: h.disable } } }));
 vi.mock("@/lib/auth/google-signup", async (original) => {
   const module = await original<typeof import("@/lib/auth/google-signup")>();
-  return { ...module, completeGoogleSignup: h.complete, createGoogleSignupCode: h.create };
+  return {
+    ...module,
+    completeGoogleSignup: h.complete,
+    discardGooglePendingSignup: h.discard,
+    createGoogleSignupCode: h.create,
+  };
 });
 vi.mock("@/lib/passkey/challenges", () => ({ saveChallenge: h.save }));
 vi.mock("@/lib/rate-limit", () => ({ clientIp: () => "192.0.2.1", enforceRateLimit: h.limit }));
@@ -122,6 +128,15 @@ describe("Complete your signup API (#1293)", () => {
     h.complete.mockRejectedValue(new AppError("NOT_FOUND", "Your Google sign-in has expired."));
     const response = await complete(request(SIGNUP, undefined, PENDING, FORM));
     expect(response.status).toBe(404);
+    expect(response.cookies.get(GOOGLE_PENDING_COOKIE)?.value).toBe("");
+  });
+  it("ends the pending sign-up on a conflict that will not change", async () => {
+    h.complete.mockRejectedValue(
+      new AppError("CONFLICT", "This Google account already has a Paiflow account."),
+    );
+    const response = await complete(request(SIGNUP, undefined, PENDING, FORM));
+    expect(response.status).toBe(409);
+    expect(h.discard).toHaveBeenCalledWith("pending-raw");
     expect(response.cookies.get(GOOGLE_PENDING_COOKIE)?.value).toBe("");
   });
   it("does nothing when rate limited", async () => {

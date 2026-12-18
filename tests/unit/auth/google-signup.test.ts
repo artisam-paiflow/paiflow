@@ -34,6 +34,7 @@ import {
   completeGoogleSignup,
   createGooglePendingSignup,
   createGoogleSignupCode,
+  discardGooglePendingSignup,
   pendingGoogleSignup,
   signupCodeStatus,
   signupHash,
@@ -143,6 +144,19 @@ describe("recording a pending sign-up", () => {
     expect(h.tx.googlePendingSignup.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
       h.tx.googlePendingSignup.create.mock.invocationCallOrder[0]!,
     );
+  });
+});
+
+describe("ending a pending sign-up", () => {
+  it("deletes it by the hash of the browser's token", async () => {
+    await discardGooglePendingSignup("raw");
+    expect(h.tx.googlePendingSignup.deleteMany).toHaveBeenCalledWith({
+      where: { tokenHash: signupHash("raw") },
+    });
+  });
+  it("does nothing without a token", async () => {
+    await discardGooglePendingSignup(undefined);
+    expect(h.tx.googlePendingSignup.deleteMany).not.toHaveBeenCalled();
   });
 });
 

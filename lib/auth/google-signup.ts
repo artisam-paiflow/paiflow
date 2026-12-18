@@ -105,6 +105,14 @@ export async function createGooglePendingSignup(profile: { sub: string; email: s
   return raw;
 }
 
+/** Deletes this browser's pending sign-up, if any. Called when the browser
+ * signs in or out some other way, so a Google identity confirmed on a shared
+ * computer cannot be turned into an account by the next person (#1293). */
+export async function discardGooglePendingSignup(raw: string | undefined) {
+  if (!raw) return;
+  await db.googlePendingSignup.deleteMany({ where: { tokenHash: signupHash(raw) } });
+}
+
 /** For the Complete your signup page: the suggested username, or null when this
  * browser has no live pending sign-up and must continue with Google first. */
 export async function pendingGoogleSignup(
@@ -138,6 +146,9 @@ export async function completeGoogleSignup(raw: string | undefined, input: unkno
           });
           if (!pending || pending.expiresAt <= new Date())
             throw new AppError("NOT_FOUND", PENDING_EXPIRED);
+          // Any later error rolls this deletion back, so on its own it guards
+          // nothing: serializable isolation plus the identity check below are
+          // what stop two submissions creating two accounts. Keep both.
           const consumed = await tx.googlePendingSignup.deleteMany({
             where: { id: pending.id, expiresAt: { gt: new Date() } },
           });

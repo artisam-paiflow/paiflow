@@ -160,6 +160,43 @@ describe("Complete your signup form (#1293)", () => {
     expect(screen.getByRole("button", { name: "CREATE ACCOUNT" })).toBeTruthy();
     expect(signIn).not.toHaveBeenCalled();
   });
+  it("grows the code field when codes were switched on after the page loaded", async () => {
+    respond(422, {
+      error: {
+        code: "VALIDATION",
+        message: "Enter the access code from your organizer.",
+        fields: { code: ["Enter the access code from your organizer."] },
+      },
+    });
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    const codeField = screen.getByLabelText("Access code");
+    expect(screen.getByText("Enter the access code from your organizer.")).toBeTruthy();
+    expect(document.activeElement).toBe(codeField);
+    const fetchMock = respond(201, { data: { ticket: "t" } });
+    signIn.mockResolvedValueOnce({});
+    stubLocation();
+    await userEvent.type(codeField, "event-code");
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(sent(fetchMock)).toMatchObject({ code: "event-code" });
+  });
+  it("moves focus to the field the server refused, so its error is announced", async () => {
+    respond(422, {
+      error: {
+        code: "VALIDATION",
+        message: "This username is taken. Choose another.",
+        fields: { username: ["This username is taken. Choose another."] },
+      },
+    });
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    const username = screen.getByLabelText("Username");
+    expect(document.activeElement).toBe(username);
+    expect(username.getAttribute("aria-describedby")).toBe("google-username-error");
+  });
   it.each([404, 409])(
     "offers Continue with Google again when the pending sign-up cannot continue (%i)",
     async (status) => {

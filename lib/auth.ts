@@ -17,6 +17,7 @@ import {
 } from "@/lib/auth/google";
 import {
   createGooglePendingSignup,
+  discardGooglePendingSignup,
   GOOGLE_PENDING_COOKIE,
   GOOGLE_PENDING_SIGNUP_MS,
 } from "@/lib/auth/google-signup";
@@ -144,6 +145,23 @@ async function authorizeUser(input: unknown): Promise<{
   };
 }
 
+/** A pending Google sign-up (#1293) belongs to whoever was at the browser when
+ * Google confirmed them. Any other sign-in or a sign-out ends it, so the next
+ * person at a shared computer cannot finish it as theirs. */
+async function endPendingGoogleSignup() {
+  const jar = await cookies();
+  const raw = jar.get(GOOGLE_PENDING_COOKIE)?.value;
+  if (!raw) return;
+  await discardGooglePendingSignup(raw);
+  jar.set(GOOGLE_PENDING_COOKIE, "", {
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 0,
+  });
+}
+
 export const fullAuthConfig = {
   ...edgeConfig,
   adapter: googleAdapter,
@@ -160,7 +178,10 @@ export const fullAuthConfig = {
   callbacks: {
     ...edgeConfig.callbacks,
     async signIn({ account, profile }) {
-      if (account?.provider !== "google") return true;
+      if (account?.provider !== "google") {
+        await endPendingGoogleSignup();
+        return true;
+      }
       const current = await auth();
       const user = current?.user as
         | { id?: string; sessionVersion?: number; authenticatedAt?: unknown }
@@ -189,6 +210,7 @@ export const fullAuthConfig = {
         });
       try {
         await resolveGoogleUser(profile, account.providerAccountId, session, intent);
+        await endPendingGoogleSignup();
         return true;
       } catch (error) {
         if (error instanceof GoogleAuthError) {
@@ -237,6 +259,9 @@ export const fullAuthConfig = {
     },
   },
   events: {
+    async signOut() {
+      await endPendingGoogleSignup();
+    },
     async signIn({ user, account }) {
       if (account?.provider !== "google" || !user.id) return;
       const version = (user as { sessionVersion?: number }).sessionVersion;

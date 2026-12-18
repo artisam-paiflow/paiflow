@@ -101,6 +101,11 @@ any registration is open (`newAccountsOpen()`, `lib/auth/registration.ts`).
 4. An expired, replayed or unknown pending sign-up returns 404 and the page offers Continue with
    Google again; starting again replaces any earlier pending row for the same identity. If the
    ticket cannot be issued, the account still exists and Continue with Google signs the person in.
+5. A pending sign-up belongs to whoever was at the browser when Google confirmed them. Any other
+   successful sign-in (Google, password, passkey or sandbox) and any sign-out delete it and its
+   cookie, and a conflict (the identity or email already has an account) ends it too. The
+   remaining exposure is someone using an unattended browser within those ten minutes, the same
+   as an unattended signed-in session.
 
 ### Signing up without a code
 

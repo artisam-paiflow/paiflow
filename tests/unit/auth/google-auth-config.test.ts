@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   logError: vi.fn(),
   logWarn: vi.fn(),
   pending: vi.fn(),
+  discard: vi.fn(),
 }));
 vi.mock("@/lib/passkey/challenges", () => ({ popChallenge: h.ticket }));
 vi.mock("next-auth", () => ({
@@ -48,7 +49,11 @@ vi.mock("@/lib/auth/google", async (original) => {
 });
 vi.mock("@/lib/auth/google-signup", async (original) => {
   const module = await original<typeof import("@/lib/auth/google-signup")>();
-  return { ...module, createGooglePendingSignup: h.pending };
+  return {
+    ...module,
+    createGooglePendingSignup: h.pending,
+    discardGooglePendingSignup: h.discard,
+  };
 });
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/analytics/server", () => ({ captureServer: h.capture }));
@@ -266,6 +271,48 @@ describe("Google Auth.js callback integration", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it.each(["credentials", "google"])(
+    "ends a pending sign-up left in the browser when a %s sign-in succeeds",
+    async (provider) => {
+      h.cookieGet.mockImplementation((name) =>
+        name === GOOGLE_PENDING_COOKIE ? { value: "left-behind" } : undefined,
+      );
+      if (provider === "google") expect(await googleSignIn()).toBe(true);
+      else
+        expect(
+          await fullAuthConfig.callbacks.signIn({
+            account: { provider: "credentials" },
+          } as SignInInput),
+        ).toBe(true);
+      expect(h.discard).toHaveBeenCalledWith("left-behind");
+      expect(h.cookieSet).toHaveBeenCalledWith(
+        GOOGLE_PENDING_COOKIE,
+        "",
+        expect.objectContaining({ maxAge: 0, path: "/", httpOnly: true }),
+      );
+    },
+  );
+
+  it("ends a pending sign-up on sign-out", async () => {
+    h.cookieGet.mockImplementation((name) =>
+      name === GOOGLE_PENDING_COOKIE ? { value: "left-behind" } : undefined,
+    );
+    await fullAuthConfig.events.signOut();
+    expect(h.discard).toHaveBeenCalledWith("left-behind");
+    expect(h.cookieSet).toHaveBeenCalledWith(
+      GOOGLE_PENDING_COOKIE,
+      "",
+      expect.objectContaining({ maxAge: 0 }),
+    );
+  });
+
+  it("keeps the new pending sign-up it just created", async () => {
+    h.pending.mockResolvedValueOnce("fresh");
+    h.resolve.mockRejectedValueOnce(new GoogleAuthError("signup-code-required"));
+    await googleSignIn();
+    expect(h.discard).not.toHaveBeenCalled();
   });
 
   it.each(["registration-closed", "email-conflict", "rate-limited"] as const)(

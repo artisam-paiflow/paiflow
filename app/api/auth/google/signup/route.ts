@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { completeGoogleSignup, signupHash, GOOGLE_PENDING_COOKIE } from "@/lib/auth/google-signup";
+import {
+  completeGoogleSignup,
+  discardGooglePendingSignup,
+  signupHash,
+  GOOGLE_PENDING_COOKIE,
+} from "@/lib/auth/google-signup";
 import { env } from "@/lib/env";
 import { AppError, withErrorHandler } from "@/lib/errors";
 import { log } from "@/lib/log";
@@ -56,9 +61,14 @@ export async function POST(req: NextRequest) {
     try {
       userId = await completeGoogleSignup(req.cookies.get(GOOGLE_PENDING_COOKIE)?.value, input);
     } catch (error) {
-      // An expired or used sign-up cannot be retried: drop the cookie so the
-      // page offers Continue with Google again.
-      if (error instanceof AppError && error.code === "NOT_FOUND") finished = true;
+      // An expired or used sign-up cannot be retried, and a conflict (this
+      // Google account or its email already has an account) will not change:
+      // drop it so the page offers Continue with Google again.
+      if (error instanceof AppError && (error.code === "NOT_FOUND" || error.code === "CONFLICT")) {
+        finished = true;
+        if (error.code === "CONFLICT")
+          await discardGooglePendingSignup(req.cookies.get(GOOGLE_PENDING_COOKIE)?.value);
+      }
       throw error;
     }
     finished = true;

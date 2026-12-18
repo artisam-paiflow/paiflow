@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { GoogleUsernameSchema } from "@/lib/auth/google-username";
 import { PRIVACY_URL, TERMS_REQUIRED_MESSAGE, TERMS_URL } from "@/lib/auth/terms";
@@ -28,6 +28,9 @@ export default function GoogleSignupForm({
   from?: string;
   authOrigin?: string;
 }) {
+  // Codes can be switched on after this page loaded; the server then names the
+  // code field and the form grows it.
+  const [needsCode, setNeedsCode] = useState(codeRequired);
   const [username, setUsername] = useState(suggestedUsername);
   const [code, setCode] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -37,24 +40,44 @@ export default function GoogleSignupForm({
   // The pending sign-up is gone (expired, used, or the account now exists):
   // the only way on is through Google again.
   const [restart, setRestart] = useState(false);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const usernameInput = useRef<HTMLInputElement>(null);
+  const termsInput = useRef<HTMLInputElement>(null);
+  // Bumped on every refused submit so focus moves even when the same field
+  // stays invalid. Focus makes a screen reader read the field and the error it
+  // references through aria-describedby.
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => {
+    if (!refusals) return;
+    const first = fields.code
+      ? codeInput
+      : fields.username
+        ? usernameInput
+        : fields.acceptTerms
+          ? termsInput
+          : null;
+    first?.current?.focus();
+  }, [refusals, fields]);
 
   async function submit() {
     setError(undefined);
     const nextFields: Fields = {};
     if (username.trim() && !GoogleUsernameSchema.safeParse(username).success)
       nextFields.username = USERNAME_HINT;
-    if (codeRequired && !code.trim())
-      nextFields.code = "Enter the access code from your organizer.";
+    if (needsCode && !code.trim()) nextFields.code = "Enter the access code from your organizer.";
     if (!acceptTerms) nextFields.acceptTerms = TERMS_REQUIRED_MESSAGE;
     setFields(nextFields);
-    if (Object.keys(nextFields).length) return;
+    if (Object.keys(nextFields).length) {
+      setRefusals((count) => count + 1);
+      return;
+    }
     setBusy(true);
     try {
       const response = await fetch("/api/auth/google/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          ...(codeRequired ? { code: code.trim() } : {}),
+          ...(needsCode ? { code: code.trim() } : {}),
           ...(username.trim() ? { username: username.trim() } : {}),
           acceptTerms,
         }),
@@ -66,16 +89,15 @@ export default function GoogleSignupForm({
       const ticket = result?.data?.ticket;
       if (!response.ok || !ticket) {
         const serverFields = result?.error?.fields ?? {};
-        setFields({
+        const shown: Fields = {
           username: serverFields.username?.[0],
           code: serverFields.code?.[0],
           acceptTerms: serverFields.acceptTerms?.[0],
-        });
-        const fieldShown = Boolean(
-          serverFields.username?.[0] || serverFields.code?.[0] || serverFields.acceptTerms?.[0],
-        );
-        if (!fieldShown)
-          setError(result?.error?.message ?? "Could not create your account. Please try again.");
+        };
+        if (shown.code) setNeedsCode(true);
+        setFields(shown);
+        if (shown.username || shown.code || shown.acceptTerms) setRefusals((count) => count + 1);
+        else setError(result?.error?.message ?? "Could not create your account. Please try again.");
         // 404: the pending sign-up expired or was used. 409: this Google account
         // or its email already has an account. Either way, Google sorts it out:
         // it signs the person in or explains the conflict.
@@ -117,15 +139,16 @@ export default function GoogleSignupForm({
       className="glass-panel mt-md p-md grid gap-4 rounded-xl"
     >
       <p className="text-on-surface-variant">
-        {codeRequired
+        {needsCode
           ? "Google has confirmed your account. Enter the access code from your organizer, choose a username and accept the terms."
           : "Google has confirmed your account. Choose a username and accept the terms."}
       </p>
-      {codeRequired ? (
+      {needsCode ? (
         <div className="grid gap-2">
           <label htmlFor="google-signup-code">Access code</label>
           <input
             id="google-signup-code"
+            ref={codeInput}
             autoFocus
             maxLength={128}
             autoComplete="off"
@@ -147,7 +170,8 @@ export default function GoogleSignupForm({
         <label htmlFor="google-signup-username">Username</label>
         <input
           id="google-signup-username"
-          autoFocus={!codeRequired}
+          ref={usernameInput}
+          autoFocus={!needsCode}
           maxLength={32}
           autoComplete="username"
           value={username}
@@ -171,6 +195,7 @@ export default function GoogleSignupForm({
         <label className="flex items-start gap-3">
           <input
             type="checkbox"
+            ref={termsInput}
             checked={acceptTerms}
             onChange={(event) => setAcceptTerms(event.target.checked)}
             disabled={busy}
