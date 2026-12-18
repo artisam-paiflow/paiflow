@@ -1,0 +1,32 @@
+# End-to-end trigger -> swapper -> payer/splitter (Rust 1.95.0, 2026-12-18)
+# 1. Native: cargo test -p payer --test protected-swap
+test a_replayed_approval_pays_once_native ... ok
+test fixed_pay_receives_at_least_min_of_fixed_and_the_minimum ... ok
+test full_amount_pay_meets_the_approved_minimum_native ... ok
+test percentage_pay_receives_at_least_its_share_of_the_minimum ... ok
+test percentage_split_gives_each_recipient_at_least_its_share ... ok
+test rejected_payments_pay_nothing_native ... ok
+test shipped_a_replayed_approval_pays_once ... ignored, needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)
+test shipped_full_amount_pay_meets_the_approved_minimum ... ignored, needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)
+test shipped_rejected_payments_pay_nothing ... ignored, needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)
+test shipped_trigger_plain_deposit_into_the_registered_payer ... ignored, needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)
+test result: ok. 6 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+# 2. Shipped bytes: release deposit_trigger.wasm + paiflow_swapper.wasm, registered payer dcfc03ef
+test shipped_a_replayed_approval_pays_once ... deposit_trigger.wasm sha256 9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf
+paiflow_swapper.wasm sha256 0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e
+payer.wasm sha256 dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318
+test shipped_full_amount_pay_meets_the_approved_minimum ... deposit_trigger.wasm sha256 9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf
+paiflow_swapper.wasm sha256 0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e
+payer.wasm sha256 dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318
+test shipped_rejected_payments_pay_nothing ... deposit_trigger.wasm sha256 9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf
+paiflow_swapper.wasm sha256 0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e
+payer.wasm sha256 dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318
+test shipped_trigger_plain_deposit_into_the_registered_payer ... deposit_trigger.wasm sha256 9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf
+payer.wasm sha256 dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.79s
+
+# 3. execute_v1 regression on the shipped trigger: production_xdr_executes_against_reviewed_wasms
+#    (contracts/target/wasm32v1-none/release = new trigger 9404daa6, registered payer dcfc03ef, registered splitter 589df78f)
+test production_xdr_executes_against_reviewed_wasms ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 1.00s

@@ -1092,6 +1092,7 @@ dependencies = [
  "deposit_trigger",
  "paiflow-splitter",
  "paiflow-subscription",
+ "paiflow-swapper",
  "paiflow-webhook",
  "router",
  "soroban-sdk",
