@@ -2,6 +2,15 @@ $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
   title: Paiflow — Instawards Phase 1
   structure:
+    # Listed first so it heads the variant menu; Phase 1 stays the default
+    # (served at the site root, so its links never change).
+    - type: space
+      key: space-1
+      title: Instawards Sprint 2
+      path: sprint-2
+      content:
+        directory: ./docs/instawards/sprint-2
+        language: en
     - type: space
       key: instawards
       title: Instawards Phase 1
@@ -9,12 +18,4 @@ site:
       default: true
       content:
         directory: ./docs
-        language: en
-    - type: space
-      key: space-1
-      title: Instawards Sprint 2
-      path: sprint-2
-      draft: true
-      content:
-        directory: ./docs/instawards/sprint-2
         language: en
