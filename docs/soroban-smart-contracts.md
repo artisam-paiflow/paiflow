@@ -480,6 +480,45 @@ contracts/target/wasm32v1-none/release/
 Artifact names are the crate name with `-` replaced by `_`, e.g.
 `paiflow_splitter.wasm`, `paiflow_factory.wasm`, `payer.wasm`.
 
+#### The deposit trigger's `conditional-v2` feature (#1276)
+
+`contracts/triggers/deposit_trigger` compiles its conditional-v2 code (the `*_v2` methods,
+their types and the tagged constructor) only with the Cargo feature `conditional-v2`, which
+is **off by default**. The default build is the standard trigger registered in the legacy
+DEPOSIT_TRIGGER slot, which refuses any build exporting `*_v2` methods
+(`lib/stellar/conditional-artifact-config-schema.ts`). Conditional deployments use their
+own pinned builds, rebuilt from tag `conditional-v2-artifacts`
+([`docs/conditional-execution-v2.md`](conditional-execution-v2.md)).
+
+The payer's dev-dependency enables the feature, because the payer's conditional tests need
+the trigger's v2 code. The workspace uses Cargo's resolver 2, so dev-dependency features do
+not reach release builds: `pnpm contracts:build` produces the feature-off trigger, the same
+bytes as `cargo build --release --target wasm32v1-none -p deposit_trigger`. CI checks that
+the release trigger contains no `execute_v2`.
+
+#### Reproducible builds
+
+A release `.wasm` embeds the source path and line number of every panic location, and the
+absolute paths of `CARGO_HOME` and the Rust toolchain. So a hash reproduces only with the
+same toolchain directory and `CARGO_HOME`, and any edit to a contract's sources, even a
+comment, changes its hash. The checkout's own location does not matter.
+
+The registered builds reproduce with this recipe, from the `contracts/` directory of the
+pinned commit:
+
+```bash
+# rustup toolchain "stable" = Rust 1.95.0, with the wasm32v1-none target;
+# not "+1.95.0", whose toolchain directory differs. CARGO_HOME = ~/.cargo.
+cargo build --locked --release --target wasm32v1-none --target-dir <empty dir>
+```
+
+| Pin commit                     | Build                                           | Hash                                                               |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------ |
+| `ebe8692e`                     | DEPOSIT_TRIGGER                                 | `2bd7fd8d6251092f49833513f50e3c04b9188f8da47a7cb73e5c84b521dc16ec` |
+| `ebe8692e`                     | PAYER                                           | `dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318` |
+| `e8b0cd42~1`                   | SWAPPER                                         | `e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a` |
+| tag `conditional-v2-artifacts` | conditional DEPOSIT_TRIGGER (recipe in the tag) | `8ad4a9072e7f3bb2e708a0124e764843599badd5d2cef964e47d7e367a0453e9` |
+
 The size/safety `[profile.release]` — size-optimized, `overflow-checks = true` so integer overflow
 traps rather than wraps, `panic = "abort"`, stripped, LTO — is declared **once** on the workspace in
 [`contracts/Cargo.toml`](../contracts/Cargo.toml), not per crate. Don't add one to a crate.
@@ -497,10 +536,14 @@ cd contracts
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --workspace
+# the deposit trigger again with its conditional-v2 feature off (the workspace
+# run above has it on, through the payer's dev-dependency)
+cargo clippy -p deposit_trigger --all-targets -- -D warnings
+cargo test -p deposit_trigger
 ```
 
-CI runs exactly these three commands in its `rust` lane, pinned to the Rust
-toolchain in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+CI runs these commands in its `rust` lane, plus the release-build check above, pinned to
+the Rust toolchain in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 ### 4.3 WASM upload (bootstrap)
 
