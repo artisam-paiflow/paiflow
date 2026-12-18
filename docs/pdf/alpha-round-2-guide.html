@@ -350,41 +350,56 @@ pre.template {
     <p>Freighter shows your recovery phrase during setup, and it must never appear in a video. Do all of Part 1 first.</p>
   </div>
 
-  <h3><span class="tag">1.1</span> Install Freighter and switch it to testnet</h3>
-  <ol class="steps">
-    <li>Install the <a href="https://www.freighter.app/">Freighter wallet extension</a> and pin it to your toolbar.</li>
-    <li>Open Freighter → <strong>Create new wallet</strong>. Write the recovery phrase down somewhere safe and private.</li>
-    <li>Open the network menu at the top of Freighter and choose <strong>Testnet</strong>.</li>
-  </ol>
-  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Freighter shows <strong>Testnet</strong> at the top.</li></ul></div>
+  <div class="callout tip">
+    <span class="label">Video walkthrough</span>
+    <p><a href="https://youtu.be/OBFtQsRe4b0">youtu.be/OBFtQsRe4b0</a> shows every step below. It names its wallets Payer, Shop and Community fund; here they’re <strong>Main</strong>, <strong>Recipient A</strong> and <strong>Recipient B</strong>. You can skip its swap step: Main doesn’t need USDC.</p>
+  </div>
 
-  <h3><span class="tag">1.2</span> Get free testnet XLM</h3>
+  <h3><span class="tag">1.1</span> Install Freighter</h3>
   <ol class="steps">
-    <li>In Freighter, copy your address (it starts with <code>G</code>).</li>
-    <li>Open <code>https://friendbot.stellar.org/?addr=YOUR_ADDRESS</code> in a new tab, replacing <code>YOUR_ADDRESS</code>. Freighter may show a <strong>Fund with Friendbot</strong> button instead — it does the same thing.</li>
+    <li>Go to <a href="https://www.freighter.app/">freighter.app</a>, click <strong>Download</strong>, then <strong>Get extension</strong>.</li>
+    <li>On the extension store page, check the publisher is <strong>Stellar Development Foundation</strong> — copycat extensions exist. Add it to your browser and pin it to the toolbar.</li>
   </ol>
-  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Freighter shows <strong>10,000 XLM</strong>. This account is <strong>Main</strong>: it deploys and pays your flow.</li></ul></div>
 
-  <h3><span class="tag">1.3</span> Add two more accounts</h3>
-  <p>The people on your card — a partner, a supplier, a driver — are played by accounts you own.</p>
+  <h3><span class="tag">1.2</span> Create your wallet</h3>
   <ol class="steps">
-    <li>In Freighter, open the account menu → <strong>Add a new wallet</strong> (or <strong>Create account</strong>). Name it <strong>Recipient A</strong> and fund it with Friendbot as in 1.2.</li>
-    <li>Do the same for <strong>Recipient B</strong>.</li>
+    <li>Open Freighter and click <strong>Create new wallet</strong>.</li>
+    <li>Choose a password (it unlocks Freighter on this computer only), tick <strong>I have read and agree to Terms of Use</strong>, and click <strong>Confirm</strong>.</li>
+    <li>Click <strong>Show recovery phrase</strong> and write every word down, in order, on paper. Don’t screenshot it or paste it anywhere. Then tap the words in order when Freighter asks.</li>
   </ol>
-  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Main, Recipient A and Recipient B each show 10,000 XLM.</li></ul></div>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Freighter shows <strong>You’re all set!</strong></li></ul></div>
 
-  <h3><span class="tag">1.4</span> Let Recipient A and B hold USDC</h3>
-  <p>Some cards convert XLM into <strong>USDC</strong> (a testnet dollar token). An account has to opt in to a token before it can hold it.</p>
+  <h3><span class="tag">1.3</span> Switch to testnet and fund it</h3>
   <ol class="steps">
-    <li>Switch Freighter to <strong>Recipient A</strong>. Open <strong>Manage assets</strong> → <strong>Add an asset</strong> (the wording varies a little between versions).</li>
-    <li>Search for <strong>USDC</strong> and pick the one whose issuer is <code>GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code>. Confirm.</li>
-    <li>Repeat for <strong>Recipient B</strong>, then switch Freighter back to <strong>Main</strong>.</li>
+    <li>Click the <strong>globe icon</strong> and choose <strong>Testnet</strong>. (Freighter starts on Mainnet, the real network.)</li>
+    <li>Click <strong>Fund with Friendbot</strong>. Friendbot is a free testnet faucet.</li>
+    <li>Click the account name at the top (<strong>Account 1</strong>) → <strong>Rename wallet</strong>, type <code>Main</code>, and click <strong>Set name</strong>.</li>
   </ol>
-  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Recipient A and Recipient B both list <strong>USDC</strong> with a balance of 0.</li></ul></div>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Freighter shows <strong>Testnet</strong> and <strong>Stellar Lumens 10,000</strong>. <strong>Main</strong> deploys and pays your flow.</li></ul></div>
 
-  <h3><span class="tag">1.5</span> Ready to record</h3>
+  <h3><span class="tag">1.4</span> Add Recipient A and Recipient B</h3>
+  <p>The people on your card — a partner, a supplier, a driver — are played by wallets you own.</p>
+  <ol class="steps">
+    <li>Click the account name → <strong>Add wallet</strong> → <strong>Create a new wallet</strong>, enter your password, and click <strong>Create New Address</strong>.</li>
+    <li>Click <strong>Fund with Friendbot</strong>, then rename the wallet <strong>Recipient A</strong>.</li>
+    <li>Do the same again for <strong>Recipient B</strong>.</li>
+  </ol>
+  <p>To switch wallets, click the account name and tap a wallet in the list. The name at the top is the active wallet, and it’s the one that signs.</p>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>The wallet list shows <strong>Main</strong>, <strong>Recipient A</strong> and <strong>Recipient B</strong>, each with 10,000 XLM.</li></ul></div>
+
+  <h3><span class="tag">1.5</span> Let Recipient A and B hold USDC</h3>
+  <p>Some cards convert XLM into <strong>USDC</strong> (a testnet dollar token). A wallet has to add a token — a <strong>trustline</strong> — before it can receive it.</p>
+  <ol class="steps">
+    <li>Switch to <strong>Recipient A</strong> and click <strong>Add token</strong>.</li>
+    <li>Many tokens are called USDC, so search by the issuer instead: paste <code>GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code> and pick the row named exactly <strong>USDC</strong> (not USD or usdc).</li>
+    <li>Click <strong>Add</strong>. Open <strong>Transaction details</strong> and check <strong>Token Issuer</strong> starts <code>GBBD</code> and ends <code>FLA5</code>, then click <strong>Confirm</strong>.</li>
+    <li>Repeat for <strong>Recipient B</strong>, then switch back to <strong>Main</strong>.</li>
+  </ol>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Recipient A and Recipient B both show <strong>USDC 0</strong>.</li></ul></div>
+
+  <h3><span class="tag">1.6</span> Ready to record</h3>
   <ul class="checks">
-    <li>The three <code>G…</code> addresses are copied into a note; you’ll paste them into Paiflow.</li>
+    <li>Each wallet’s <code>G…</code> address is copied into a note (account menu <strong>⋯</strong> → <strong>Account details</strong> → <strong>Copy wallet address</strong>); you’ll paste them into Paiflow.</li>
     <li>Private tabs, email and chat windows are closed.</li>
     <li>Your recorder is set to the <strong>whole screen</strong> with the <strong>microphone on</strong>.</li>
   </ul>
@@ -473,8 +488,8 @@ pre.template {
   <h3>If something goes wrong</h3>
   <div class="trouble">
     <div class="item"><div class="see"><span class="k">You see</span>Google sign-in fails or brings you back to the start</div><div class="try"><span class="k">Try</span>Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.</div></div>
-    <div class="item"><div class="see"><span class="k">You see</span>Friendbot shows an error</div><div class="try"><span class="k">Try</span>Wait a minute and try again; it’s a shared free service.</div></div>
-    <div class="item"><div class="see"><span class="k">You see</span>USDC doesn’t appear when adding an asset</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search for the issuer address in 1.4.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails or the balance stays empty</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search by the issuer address in 1.5.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Live events stay empty</div><div class="try"><span class="k">Try</span>Wait a minute and reload; the feed can lag behind the network.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The wallet picker offers other wallets</div><div class="try"><span class="k">Try</span>Use <strong>Freighter</strong> for this round.</div></div>

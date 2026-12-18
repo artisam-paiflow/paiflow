@@ -60,49 +60,70 @@ Every tester has a different one. You'll build a flow that does what your card s
 Do this **before** you start recording. Freighter shows your recovery phrase during setup, and it
 must never appear in a video.
 
-### 1.1 Install Freighter and switch it to testnet
+**Video walkthrough:** [Wallet setup](https://youtu.be/OBFtQsRe4b0) shows every step below. It names
+its wallets Payer, Shop and Community fund; here they're **Main**, **Recipient A** and
+**Recipient B**. You can skip its swap step: Main doesn't need USDC.
 
-1. Install the [Freighter wallet extension](https://www.freighter.app/) and pin it to your toolbar.
-2. Open Freighter → **Create new wallet**. Write the recovery phrase down somewhere safe and
-   private.
-3. Open the network menu at the top of Freighter and choose **Testnet**.
+### 1.1 Install Freighter
 
-- [ ] Freighter shows **Testnet** at the top.
+1. Go to [freighter.app](https://www.freighter.app/), click **Download**, then **Get extension**.
+2. On the extension store page, check the publisher is **Stellar Development Foundation** —
+   copycat extensions exist. Add it to your browser and pin it to the toolbar.
 
-### 1.2 Get free testnet XLM
+### 1.2 Create your wallet
 
-1. In Freighter, copy your address (it starts with `G`).
-2. Open `https://friendbot.stellar.org/?addr=YOUR_ADDRESS` in a new tab, replacing `YOUR_ADDRESS`.
-   (Freighter may show a **Fund with Friendbot** button instead — it does the same thing.)
+1. Open Freighter and click **Create new wallet**.
+2. Choose a password (it unlocks Freighter on this computer only), tick **I have read and agree to
+   Terms of Use**, and click **Confirm**.
+3. Click **Show recovery phrase** and write every word down, in order, on paper. Don't screenshot
+   it or paste it anywhere. Then tap the words in order when Freighter asks.
 
-- [ ] Freighter shows **10,000 XLM**. This account is **Main**: it deploys and pays your flow.
+- [ ] Freighter shows **You're all set!**
 
-### 1.3 Add two more accounts
+### 1.3 Switch to testnet and fund it
 
-Your card's people — a partner, a supplier, a driver — are played by accounts you own.
+1. Click the **globe icon** and choose **Testnet**. (Freighter starts on Mainnet, the real
+   network.)
+2. Click **Fund with Friendbot**. Friendbot is a free testnet faucet.
+3. Click the account name at the top (**Account 1**) → **Rename wallet**, type `Main`, and click
+   **Set name**.
 
-1. In Freighter, open the account menu → **Add a new wallet** (or **Create account**). Name it
-   **Recipient A**, and fund it with Friendbot as in 1.2.
-2. Do the same for **Recipient B**.
+- [ ] Freighter shows **Testnet** and **Stellar Lumens 10,000**. **Main** deploys and pays your
+      flow.
 
-- [ ] Main, Recipient A and Recipient B each show 10,000 XLM.
+### 1.4 Add Recipient A and Recipient B
 
-### 1.4 Let Recipient A and Recipient B hold USDC
+The people on your card — a partner, a supplier, a driver — are played by wallets you own.
 
-Some cards convert XLM into **USDC** (a testnet dollar token). An account has to opt in to a token
-before it can hold it.
+1. Click the account name → **Add wallet** → **Create a new wallet**, enter your password, and click
+   **Create New Address**.
+2. Click **Fund with Friendbot**, then rename the wallet **Recipient A**.
+3. Do the same again for **Recipient B**.
 
-1. Switch Freighter to **Recipient A**. Open **Manage assets** → **Add an asset** (the wording
-   varies a little between Freighter versions).
-2. Search for **USDC** and pick the one whose issuer is
-   `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`. Confirm.
-3. Repeat for **Recipient B**, then switch Freighter back to **Main**.
+To switch wallets, click the account name and tap a wallet in the list. The name at the top is the
+active wallet, and it's the one that signs.
 
-- [ ] Recipient A and Recipient B both list **USDC** with a balance of 0.
+- [ ] The wallet list shows **Main**, **Recipient A** and **Recipient B**, each with 10,000 XLM.
 
-### 1.5 Ready to record
+### 1.5 Let Recipient A and Recipient B hold USDC
 
-- [ ] Copy the three `G…` addresses into a note; you'll paste them into Paiflow.
+Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to add a token — a
+**trustline** — before it can receive it.
+
+1. Switch to **Recipient A** and click **Add token**.
+2. Many tokens are called USDC, so search by the issuer instead: paste
+   `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` and pick the row named exactly
+   **USDC** (not USD or usdc).
+3. Click **Add**. Open **Transaction details** and check **Token Issuer** starts `GBBD` and ends
+   `FLA5`, then click **Confirm**.
+4. Repeat for **Recipient B**, then switch back to **Main**.
+
+- [ ] Recipient A and Recipient B both show **USDC 0**.
+
+### 1.6 Ready to record
+
+- [ ] Copy each wallet's `G…` address into a note (account menu **⋯** → **Account details** →
+      **Copy wallet address**); you'll paste them into Paiflow.
 - [ ] Close private tabs, email and chat windows.
 - [ ] Your recorder is set to the **whole screen** with the **microphone on**.
 
@@ -193,14 +214,14 @@ the message this guide came in.
 
 ## If something goes wrong
 
-| What you see                                         | Try this                                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Google sign-in fails or brings you back to the start | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey. |
-| Friendbot shows an error                             | Wait a minute and try again; it's a shared free service.                                                                      |
-| USDC doesn't appear when adding an asset             | Check Freighter is on **Testnet**, then search for the issuer address in 1.4.                                                 |
-| The trigger page says the payment failed             | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                        |
-| Live events stay empty                               | Wait a minute and reload; the feed can lag behind the network.                                                                |
-| The wallet picker offers other wallets               | Use **Freighter** for this round.                                                                                             |
+| What you see                                             | Try this                                                                                                                      |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Google sign-in fails or brings you back to the start     | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey. |
+| **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                          |
+| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                  |
+| The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                        |
+| Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                |
+| The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                             |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 
