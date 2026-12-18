@@ -2,8 +2,9 @@
 //! the real trigger, swapper and payer/splitter contracts (Sprint 2 D1, #1279).
 //! The payer authorizes as the transaction's source account, exactly as a
 //! wallet signs; every other authorization is the real invoker or
-//! pre-authorization path, nothing is mocked. The guest variant (ignored)
-//! runs the same flows against the shipped `.wasm` files.
+//! pre-authorization path, nothing is mocked. The shipped variants (ignored)
+//! run the same flows against the exact release and registered `.wasm` files,
+//! each hash asserted.
 #[path = "../../../payment-test-token.rs"]
 mod payment_test_token;
 #[path = "../../../soroswap-mock.rs"]
@@ -21,6 +22,18 @@ const RESERVE: i128 = 100_000 * U;
 const PAYER_FUNDS: i128 = 1_000 * U;
 const SWAP_IN: i128 = 10 * U;
 
+type Failure = Option<Result<soroban_sdk::Error, soroban_sdk::InvokeError>>;
+
+/// The contract error a rejected payment must fail with.
+fn failed_with(code: u32) -> Failure {
+    Some(Ok(soroban_sdk::Error::from_contract_error(code)))
+}
+const ROUTER_INSUFFICIENT_OUTPUT: u32 = 507;
+const ROUTER_DEADLINE_EXPIRED: u32 = 503;
+const SWAPPER_INSUFFICIENT_OUTPUT: u32 = 4;
+const EXPIRED: u32 = 107; // ExecutionError::Expired
+const REPLAYED: u32 = 108; // ExecutionError::Replayed
+
 /// What the next step after the swapper is.
 #[derive(Clone, Copy)]
 enum Step {
@@ -30,8 +43,13 @@ enum Step {
     Split { first_bps: u32 },
 }
 
+const FULL_PAY: Step = Step::Pay {
+    percentage_bps: 10_000,
+    amount: 0,
+};
+
 /// Which bytes run: the crates compiled into this test, or the shipped files.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum Code {
     Native,
     Shipped,
@@ -60,16 +78,27 @@ fn wallet(env: &Env, byte: u8) -> Address {
     .unwrap()
 }
 
-/// The shipped file for `name`: `$PROTECTED_SWAP_WASM_DIR/<name>.wasm`, or for
-/// the payer `$PROTECTED_SWAP_PAYER_WASM`, which must be the registered build.
+/// The exact bytes the shipped variants must run: the D1 trigger and swapper
+/// release builds, and the registered PAYER and SPLITTER every factory
+/// deployment uses (both reproduce from ebe8692e).
+fn expected_hash(name: &str) -> &'static str {
+    match name {
+        "deposit_trigger" => "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+        "paiflow_swapper" => "0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
+        "payer" => "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
+        "paiflow_splitter" => "589df78f21dfacceaefb59a2b66b019afb487090c3cd31beaf04d5f540768da9",
+        _ => unreachable!(),
+    }
+}
+
+/// `$PROTECTED_SWAP_WASM_DIR/<name>.wasm` for the D1 builds, or the registered
+/// builds at `$PROTECTED_SWAP_PAYER_WASM` / `$PROTECTED_SWAP_SPLITTER_WASM`.
 fn shipped(name: &str) -> std::vec::Vec<u8> {
-    let path = if name == "payer" {
-        std::env::var("PROTECTED_SWAP_PAYER_WASM").expect("PROTECTED_SWAP_PAYER_WASM")
-    } else {
-        format!(
-            "{}/{name}.wasm",
-            std::env::var("PROTECTED_SWAP_WASM_DIR").expect("PROTECTED_SWAP_WASM_DIR")
-        )
+    let var = |key: &str| std::env::var(key).unwrap_or_else(|_| panic!("{key} is not set"));
+    let path = match name {
+        "payer" => var("PROTECTED_SWAP_PAYER_WASM"),
+        "paiflow_splitter" => var("PROTECTED_SWAP_SPLITTER_WASM"),
+        _ => format!("{}/{name}.wasm", var("PROTECTED_SWAP_WASM_DIR")),
     };
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
@@ -81,9 +110,6 @@ fn sha256_hex(env: &Env, bytes: &[u8]) -> std::string::String {
         .to_array();
     hash.iter().map(|b| format!("{b:02x}")).collect()
 }
-
-/// The registered PAYER build every factory deployment uses.
-const REGISTERED_PAYER: &str = "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318";
 
 fn register(env: &Env, code: Code, at: &Address, name: &str, args: Vec<Val>) {
     match (code, name) {
@@ -101,14 +127,13 @@ fn register(env: &Env, code: Code, at: &Address, name: &str, args: Vec<Val>) {
         }
         (Code::Shipped, _) => {
             let bytes = shipped(name);
-            if name == "payer" {
-                assert_eq!(
-                    sha256_hex(env, &bytes),
-                    REGISTERED_PAYER,
-                    "registered payer build"
-                );
-            }
-            std::println!("{name}.wasm sha256 {}", sha256_hex(env, &bytes));
+            let hash = sha256_hex(env, &bytes);
+            assert_eq!(
+                hash,
+                expected_hash(name),
+                "{name}.wasm is not the expected build"
+            );
+            std::println!("{name}.wasm sha256 {hash} (expected build)");
             env.register_at(at, bytes.as_slice(), args);
         }
         _ => unreachable!(),
@@ -135,13 +160,11 @@ fn world(step: Step, code: Code) -> World {
     let swapper = Address::generate(&env);
     let step_addr = Address::generate(&env);
     let recipients: std::vec::Vec<Address> = (0..2).map(|_| Address::generate(&env)).collect();
-    let target = |address: &Address| deposit_trigger::WorkflowTarget {
-        address: address.clone(),
+    let target = deposit_trigger::WorkflowTarget {
+        address: swapper.clone(),
         data: String::from_str(&env, ""),
     };
-
-    let trigger_args: Vec<Val> =
-        (admin.clone(), xlm.clone(), vec![&env, target(&swapper)]).into_val(&env);
+    let trigger_args: Vec<Val> = (admin.clone(), xlm.clone(), vec![&env, target]).into_val(&env);
     register(&env, code, &trigger, "deposit_trigger", trigger_args);
     let swapper_next = vec![
         &env,
@@ -202,8 +225,7 @@ fn world(step: Step, code: Code) -> World {
                 Vec::<paiflow_splitter::WorkflowTarget>::new(&env),
             )
                 .into_val(&env);
-            // The splitter is not part of the shipped-bytes set (#1279).
-            register(&env, Code::Native, &step_addr, "paiflow_splitter", args);
+            register(&env, code, &step_addr, "paiflow_splitter", args);
         }
     }
     World {
@@ -266,8 +288,8 @@ impl World {
                 .into(),
         }]);
     }
-    /// Signs and submits one protected swap; `true` if it succeeded.
-    fn pay(&self, amount: i128, n: u8, expires: u32, min_out: i128) -> bool {
+    /// Signs and submits one protected swap; `None` if it succeeded, else the error.
+    fn pay(&self, amount: i128, n: u8, expires: u32, min_out: i128) -> Failure {
         self.sign(amount, n, expires, min_out);
         DepositTriggerClient::new(&self.env, &self.trigger)
             .try_execute_swap_v1(
@@ -279,7 +301,7 @@ impl World {
                 &self.usdc,
                 &min_out,
             )
-            .is_ok()
+            .err()
     }
     /// Every balance a rejected payment must leave untouched.
     fn ledger(&self) -> std::vec::Vec<i128> {
@@ -295,182 +317,199 @@ impl World {
         out.extend(self.recipients.iter().map(|r| self.usdc(r)));
         out
     }
-    /// No contract in the flow keeps any funds.
-    fn assert_nothing_held(&self) {
+    /// The trigger and swapper keep nothing; the pool moved by exactly this swap.
+    fn assert_settled(&self, out: i128) {
         assert_eq!(self.xlm(&self.trigger), 0, "trigger XLM");
         assert_eq!(self.xlm(&self.swapper), 0, "swapper XLM");
         assert_eq!(self.usdc(&self.swapper), 0, "swapper USDC");
+        assert_eq!(self.xlm(&self.payer), PAYER_FUNDS - SWAP_IN, "payer XLM");
+        assert_eq!(self.xlm(&self.pair), RESERVE + SWAP_IN);
+        assert_eq!(self.usdc(&self.pair), RESERVE - out);
     }
 }
 
-fn full_amount_pay_meets_the_approved_minimum(code: Code) {
-    let w = world(
-        Step::Pay {
-            percentage_bps: 10_000,
-            amount: 0,
-        },
-        code,
-    );
+/// Full-amount Pay at the tight point: min_out equals the output exactly.
+fn full_amount_pay(code: Code) {
+    let w = world(FULL_PAY, code);
     let out = w.quote(SWAP_IN);
-    let min_out = out - 1_000;
-    assert!(w.pay(SWAP_IN, 1, SEQ + 12, min_out));
-    let received = w.usdc(&w.recipients[0]);
-    assert_eq!(
-        received, out,
-        "the recipient receives the whole swap output"
-    );
-    assert!(received >= min_out, "never less than the approved minimum");
-    assert_eq!(w.xlm(&w.payer), PAYER_FUNDS - SWAP_IN);
-    assert_eq!(w.usdc(&w.step), 0, "the payer contract keeps nothing");
-    assert_nothing_and_balanced(&w, out);
-}
-
-fn assert_nothing_and_balanced(w: &World, out: i128) {
-    w.assert_nothing_held();
-    assert_eq!(w.xlm(&w.pair), RESERVE + SWAP_IN);
-    assert_eq!(w.usdc(&w.pair), RESERVE - out);
-}
-
-fn rejected_payments_pay_nothing(code: Code) {
-    let w = world(
-        Step::Pay {
-            percentage_bps: 10_000,
-            amount: 0,
-        },
-        code,
-    );
-    let out = w.quote(SWAP_IN);
-    let before = w.ledger();
-    // Below the approved minimum: the router refuses (507).
-    assert!(!w.pay(SWAP_IN, 1, SEQ + 12, out + 1), "below minimum");
-    assert_eq!(w.ledger(), before);
-    // Expired quote.
-    assert!(!w.pay(SWAP_IN, 2, SEQ, out / 2), "expired");
-    assert_eq!(w.ledger(), before);
-    // Failed swap: the router's deadline check fails.
-    MockRouterClient::new(&w.env, &w.router).set_skew(&301);
-    assert!(!w.pay(SWAP_IN, 3, SEQ + 12, out / 2), "failed swap");
-    assert_eq!(w.ledger(), before);
-    MockRouterClient::new(&w.env, &w.router).set_skew(&0);
-    // A router that reports enough but delivers less: the swapper's balance
-    // backstop refuses.
-    MockRouterClient::new(&w.env, &w.router).set_shortchange(&1);
-    assert!(!w.pay(SWAP_IN, 4, SEQ + 12, out), "short delivery");
-    assert_eq!(w.ledger(), before);
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, out), None);
     assert_eq!(
         w.usdc(&w.recipients[0]),
-        0,
-        "no USDC paid after a rejected swap"
+        out,
+        "the whole output, = the minimum"
     );
-    w.assert_nothing_held();
+    assert_eq!(w.usdc(&w.step), 0, "the payer contract keeps nothing");
+    w.assert_settled(out);
 }
 
-fn a_replayed_approval_pays_once(code: Code) {
-    let w = world(
-        Step::Pay {
-            percentage_bps: 10_000,
-            amount: 0,
-        },
-        code,
-    );
-    let out = w.quote(SWAP_IN);
-    assert!(w.pay(SWAP_IN, 1, SEQ + 12, out / 2));
-    let after_first = w.ledger();
-    assert!(!w.pay(SWAP_IN, 1, SEQ + 12, out / 2), "replay");
-    assert_eq!(w.ledger(), after_first, "no second payment");
-}
-
-#[test]
-fn full_amount_pay_meets_the_approved_minimum_native() {
-    full_amount_pay_meets_the_approved_minimum(Code::Native);
-}
-
-#[test]
-fn rejected_payments_pay_nothing_native() {
-    rejected_payments_pay_nothing(Code::Native);
-}
-
-#[test]
-fn a_replayed_approval_pays_once_native() {
-    a_replayed_approval_pays_once(Code::Native);
-}
-
-#[test]
-fn percentage_pay_receives_at_least_its_share_of_the_minimum() {
+/// Percentage Pay: exactly floor(out * bps / 10_000), so at least that share of
+/// the minimum; the payer contract keeps the rest (no next step).
+fn percentage_pay(code: Code) {
     let w = world(
         Step::Pay {
             percentage_bps: 2_500,
             amount: 0,
         },
-        Code::Native,
+        code,
     );
-    let min_out = w.quote(SWAP_IN) - 1_000;
-    assert!(w.pay(SWAP_IN, 1, SEQ + 12, min_out));
-    assert!(w.usdc(&w.recipients[0]) >= min_out * 2_500 / 10_000);
-    w.assert_nothing_held();
+    let out = w.quote(SWAP_IN);
+    let min_out = out;
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, min_out), None);
+    let paid = w.usdc(&w.recipients[0]);
+    assert_eq!(paid, out * 2_500 / 10_000);
+    assert!(paid >= min_out * 2_500 / 10_000);
+    assert_eq!(w.usdc(&w.step), out - paid);
+    w.assert_settled(out);
 }
 
-#[test]
-fn fixed_pay_receives_at_least_min_of_fixed_and_the_minimum() {
+/// Fixed Pay: exactly min(fixed, out), so at least min(fixed, min_out).
+fn fixed_pay(code: Code) {
     for fixed in [3 * U, 50 * U] {
         let w = world(
             Step::Pay {
                 percentage_bps: 0,
                 amount: fixed,
             },
-            Code::Native,
+            code,
         );
-        let min_out = w.quote(SWAP_IN) - 1_000;
-        assert!(w.pay(SWAP_IN, 1, SEQ + 12, min_out));
-        assert!(
-            w.usdc(&w.recipients[0]) >= fixed.min(min_out),
-            "fixed = {fixed}"
-        );
-        w.assert_nothing_held();
+        let out = w.quote(SWAP_IN);
+        assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, out), None);
+        let paid = w.usdc(&w.recipients[0]);
+        assert_eq!(paid, fixed.min(out), "fixed = {fixed}");
+        assert_eq!(w.usdc(&w.step), out - paid);
+        w.assert_settled(out);
     }
 }
 
-#[test]
-fn percentage_split_gives_each_recipient_at_least_its_share() {
-    let w = world(Step::Split { first_bps: 6_000 }, Code::Native);
+/// Percentage Split 60/40: the first gets floor(out * 60%), the last the rest.
+fn percentage_split(code: Code) {
+    let w = world(Step::Split { first_bps: 6_000 }, code);
     let out = w.quote(SWAP_IN);
-    let min_out = out - 1_000;
-    assert!(w.pay(SWAP_IN, 1, SEQ + 12, min_out));
+    let min_out = out;
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, min_out), None);
     let (a, b) = (w.usdc(&w.recipients[0]), w.usdc(&w.recipients[1]));
-    assert!(a >= min_out * 6_000 / 10_000);
-    assert!(b >= min_out * 4_000 / 10_000);
-    assert_eq!(a + b, out, "the whole output is split");
-    w.assert_nothing_held();
+    assert_eq!(a, out * 6_000 / 10_000);
+    assert_eq!(b, out - a);
+    assert!(a >= min_out * 6_000 / 10_000 && b >= min_out * 4_000 / 10_000);
+    assert_eq!(w.usdc(&w.step), 0, "the splitter keeps nothing");
+    w.assert_settled(out);
 }
 
-// --- Shipped bytes. Run explicitly with the release files: ------------------
-// PROTECTED_SWAP_WASM_DIR=<dir with deposit_trigger.wasm, paiflow_swapper.wasm>
+/// Every rejection pays no USDC and moves nothing, each for its own reason,
+/// and leaves the approval's nonce unused: the same nonce then succeeds.
+fn rejected_payments_pay_nothing(code: Code) {
+    let w = world(FULL_PAY, code);
+    let out = w.quote(SWAP_IN);
+    let before = w.ledger();
+    let router = MockRouterClient::new(&w.env, &w.router);
+    // Below the approved minimum: the router refuses.
+    assert_eq!(
+        w.pay(SWAP_IN, 1, SEQ + 12, out + 1),
+        failed_with(ROUTER_INSUFFICIENT_OUTPUT)
+    );
+    assert_eq!(w.ledger(), before);
+    // Expired quote: the trigger refuses before any funds move.
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ, out), failed_with(EXPIRED));
+    assert_eq!(w.ledger(), before);
+    // Failed swap: the router's deadline check fails.
+    router.set_skew(&301);
+    assert_eq!(
+        w.pay(SWAP_IN, 1, SEQ + 12, out),
+        failed_with(ROUTER_DEADLINE_EXPIRED)
+    );
+    assert_eq!(w.ledger(), before);
+    router.set_skew(&0);
+    // The router reports enough but delivers less: the swapper's backstop.
+    router.set_shortchange(&1);
+    assert_eq!(
+        w.pay(SWAP_IN, 1, SEQ + 12, out),
+        failed_with(SWAPPER_INSUFFICIENT_OUTPUT)
+    );
+    assert_eq!(w.ledger(), before);
+    router.set_shortchange(&0);
+    // USDC payments made after a rejected or failed swap: 0.
+    assert_eq!(w.usdc(&w.recipients[0]), 0);
+    // None of the rejections consumed the approval.
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, out), None);
+    assert_eq!(w.usdc(&w.recipients[0]), out);
+}
+
+fn a_replayed_approval_pays_once(code: Code) {
+    let w = world(FULL_PAY, code);
+    let out = w.quote(SWAP_IN);
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, out), None);
+    let after_first = w.ledger();
+    assert_eq!(w.pay(SWAP_IN, 1, SEQ + 12, out), failed_with(REPLAYED));
+    assert_eq!(w.ledger(), after_first, "no second payment");
+}
+
+#[test]
+fn full_amount_pay_native() {
+    full_amount_pay(Code::Native);
+}
+#[test]
+fn percentage_pay_native() {
+    percentage_pay(Code::Native);
+}
+#[test]
+fn fixed_pay_native() {
+    fixed_pay(Code::Native);
+}
+#[test]
+fn percentage_split_native() {
+    percentage_split(Code::Native);
+}
+#[test]
+fn rejected_payments_pay_nothing_native() {
+    rejected_payments_pay_nothing(Code::Native);
+}
+#[test]
+fn a_replayed_approval_pays_once_native() {
+    a_replayed_approval_pays_once(Code::Native);
+}
+
+// --- Shipped bytes. Run explicitly; every file's hash is asserted: ----------
+// PROTECTED_SWAP_WASM_DIR=<dir with the D1 deposit_trigger.wasm, paiflow_swapper.wasm>
 // PROTECTED_SWAP_PAYER_WASM=<registered payer dcfc03ef…>
+// PROTECTED_SWAP_SPLITTER_WASM=<registered splitter 589df78f…>
 // cargo test -p payer --test protected-swap -- --ignored --nocapture
 
 #[test]
-#[ignore = "needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)"]
-fn shipped_full_amount_pay_meets_the_approved_minimum() {
-    full_amount_pay_meets_the_approved_minimum(Code::Shipped);
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn full_amount_pay_shipped() {
+    full_amount_pay(Code::Shipped);
 }
-
 #[test]
-#[ignore = "needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)"]
-fn shipped_rejected_payments_pay_nothing() {
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn percentage_pay_shipped() {
+    percentage_pay(Code::Shipped);
+}
+#[test]
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn fixed_pay_shipped() {
+    fixed_pay(Code::Shipped);
+}
+#[test]
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn percentage_split_shipped() {
+    percentage_split(Code::Shipped);
+}
+#[test]
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn rejected_payments_pay_nothing_shipped() {
     rejected_payments_pay_nothing(Code::Shipped);
 }
-
 #[test]
-#[ignore = "needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)"]
-fn shipped_a_replayed_approval_pays_once() {
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn a_replayed_approval_pays_once_shipped() {
     a_replayed_approval_pays_once(Code::Shipped);
 }
 
 /// Regression on the shipped trigger: a plain Receive -> Pay `deposit` into the
 /// registered payer behaves as before.
 #[test]
-#[ignore = "needs the release .wasm files (PROTECTED_SWAP_WASM_DIR, PROTECTED_SWAP_PAYER_WASM)"]
-fn shipped_trigger_plain_deposit_into_the_registered_payer() {
+#[ignore = "needs the shipped .wasm files (PROTECTED_SWAP_* paths)"]
+fn plain_deposit_into_the_registered_payer_shipped() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
     let admin = Address::generate(&env);
@@ -528,6 +567,9 @@ fn shipped_trigger_plain_deposit_into_the_registered_payer() {
             .into(),
     }]);
     DepositTriggerClient::new(&env, &trigger).deposit(&payer, &111);
-    assert_eq!(WideTokenClient::new(&env, &xlm).balance(&recipient), 111);
-    assert_eq!(WideTokenClient::new(&env, &xlm).balance(&trigger), 0);
+    let token = WideTokenClient::new(&env, &xlm);
+    assert_eq!(token.balance(&recipient), 111);
+    assert_eq!(token.balance(&payer), PAYER_FUNDS - 111);
+    assert_eq!(token.balance(&trigger), 0);
+    assert_eq!(token.balance(&pay), 0);
 }
