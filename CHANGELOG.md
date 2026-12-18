@@ -5,6 +5,14 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The deposit trigger's conditional-v2 code now compiles only with the
+  `conditional-v2` Cargo feature, which is off by default, so `pnpm
+contracts:build` produces the standard trigger the legacy DEPOSIT_TRIGGER
+  registry slot accepts. Its exported interface is identical to the registered
+  build's. Conditional deployments keep their pinned builds (tag
+  `conditional-v2-artifacts`); the conditional acceptance build now passes
+  `--features deposit_trigger/conditional-v2` (#1276).
+
 - `pnpm instawards:metrics` and `pnpm instawards:transactions` take
   `--sprint=1|2` from a shared `scripts/instawards-sprint.ts` config. The
   default stays Sprint 1, so existing runs and outputs are unchanged; Sprint 2

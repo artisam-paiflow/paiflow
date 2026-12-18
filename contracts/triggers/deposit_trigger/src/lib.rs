@@ -1,6 +1,7 @@
 #![no_std]
 // The explicit execute_v2 ABI has eight wire arguments, including the bound route.
-#![allow(clippy::too_many_arguments)]
+#![cfg_attr(feature = "conditional-v2", allow(clippy::too_many_arguments))]
+#[cfg(feature = "conditional-v2")]
 #[path = "../../../conditional-v2.rs"]
 pub mod conditional_v2;
 #[path = "../../../execution-v1.rs"]
@@ -13,6 +14,20 @@ use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, token,
     vec, Address, BytesN, Env, IntoVal, String, TryFromVal, Val, Vec,
 };
+
+// Conditional v2 is compiled in only with the `conditional-v2` feature. The
+// standard build, registered in the legacy DEPOSIT_TRIGGER slot, leaves it out
+// (the slot refuses builds exporting `*_v2`), so there these guards are no-ops:
+// an instance of that build can never hold v2 state. Conditional deployments
+// use their own pinned builds (tag `conditional-v2-artifacts`).
+#[cfg(feature = "conditional-v2")]
+use conditional_v2::{has_v2, require_not_v2};
+#[cfg(not(feature = "conditional-v2"))]
+fn has_v2(_env: &Env) -> bool {
+    false
+}
+#[cfg(not(feature = "conditional-v2"))]
+fn require_not_v2(_env: &Env) {}
 
 #[contracttype]
 #[derive(Clone)]
@@ -47,9 +62,10 @@ pub struct DepositTrigger;
 #[contractimpl]
 impl DepositTrigger {
     pub fn __constructor(env: Env, admin: Address, asset: Address, next_steps: Val) {
-        if env.storage().instance().has(&Key::Admin) || conditional_v2::has_v2(&env) {
+        if env.storage().instance().has(&Key::Admin) || has_v2(&env) {
             panic_with_error!(&env, Error::AlreadyInitialized);
         }
+        #[cfg(feature = "conditional-v2")]
         if let Some(init) = conditional_v2::tagged_init(&env, &next_steps) {
             conditional_v2::install(&env, &init, &admin, &asset, 0);
             return;
@@ -88,7 +104,7 @@ impl DepositTrigger {
     }
 
     pub fn deposit(env: Env, from: Address, amount: i128) {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         execution_v1::require_legacy(&env);
         from.require_auth();
         if amount <= 0 {
@@ -127,7 +143,7 @@ impl DepositTrigger {
         bindings: Vec<Binding>,
         inputs: Vec<NodeInput>,
     ) {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         let config: RootConfig = env
             .storage()
             .instance()
@@ -206,13 +222,13 @@ impl DepositTrigger {
     }
 
     pub fn capabilities(env: Env) -> Capabilities {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         execution_v1::capabilities(&env)
     }
     /// One atomic admin-authorized update of the complete conserved path.
     /// Every accepted obligation is checked before any stored term is changed.
     pub fn mutate_v1(env: Env, bindings: Vec<Binding>, changes: Vec<NodeMutation>) {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         let config = Self::field_policy(env.clone());
         let admin: Address = env.storage().instance().get(&Key::Admin).unwrap();
         admin.require_auth();
@@ -234,18 +250,18 @@ impl DepositTrigger {
         bump_ttl(&env);
     }
     pub fn config_revision(env: Env) -> u64 {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         execution_v1::revision(&env)
     }
     pub fn field_policy(env: Env) -> RootConfig {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         env.storage()
             .instance()
             .get(&PolicyKey::Root)
             .unwrap_or_else(|| execution_v1::fail(&env, ExecutionError::Unsupported))
     }
     pub fn current_config(env: Env) -> RootState {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         RootState {
             policy: Self::field_policy(env.clone()),
             revision: execution_v1::revision(&env),
@@ -254,14 +270,19 @@ impl DepositTrigger {
     }
 
     pub fn next_steps(env: Env) -> Vec<WorkflowTarget> {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         env.storage().instance().get(&Key::NextSteps).unwrap()
     }
 
     pub fn asset(env: Env) -> Address {
-        conditional_v2::require_not_v2(&env);
+        require_not_v2(&env);
         env.storage().instance().get(&Key::Asset).unwrap()
     }
+}
+
+#[cfg(feature = "conditional-v2")]
+#[contractimpl]
+impl DepositTrigger {
     pub fn mutate_v2(
         env: Env,
         bindings: Vec<conditional_v2::GraphBindingV2>,
@@ -380,5 +401,33 @@ mod test {
         assert_eq!(tok.balance(&user), 500);
         assert_eq!(tok.balance(&contract_id), 0);
         assert_eq!(tok.balance(&next), 500);
+    }
+
+    // The feature-off `has_v2` / `require_not_v2` stand-ins are no-ops. That is
+    // safe only because this build can never install v2 state: a conditional-v2
+    // tagged constructor argument ({version: 2, manifest, node_id}) is neither a
+    // legacy next-step list nor a RootConfig, so the constructor fails (the host
+    // cannot decode the map as a RootConfig and traps) and no instance is created.
+    // Legacy construction is covered by `deposit_forwards_to_next`.
+    #[cfg(not(feature = "conditional-v2"))]
+    #[test]
+    #[should_panic(expected = "constructor invocation has failed")]
+    fn conditional_v2_init_is_refused_without_the_feature() {
+        use soroban_sdk::{Map, Symbol};
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let asset = env.register_stellar_asset_contract_v2(admin.clone());
+        let mut tagged: Map<Symbol, Val> = Map::new(&env);
+        tagged.set(Symbol::new(&env, "version"), 2u32.into_val(&env));
+        tagged.set(
+            Symbol::new(&env, "manifest"),
+            Map::<Symbol, Val>::new(&env).into_val(&env),
+        );
+        tagged.set(
+            Symbol::new(&env, "node_id"),
+            String::from_str(&env, "root").into_val(&env),
+        );
+        env.register(DepositTrigger, (admin, asset.address(), tagged));
     }
 }
