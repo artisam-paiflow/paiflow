@@ -126,7 +126,7 @@ const FRIENDLY = {
   BRANCH_MERGE: (label: string, noun: BranchNoun) =>
     `${label} is reached from both sides of ${noun === "amount" ? "an amount" : "a time"} condition through different steps. A step only accepts money from the one step before it, so one of the two sides would always fail. Give each side its own step.`,
   SWAP_FIXED_SPLIT:
-    "After a swap, a split must use percentages. A fixed-amount split waits until its total is reached before paying anyone, so it can't guarantee the minimum each payment's payer approves. Switch this split's recipients to percentages.",
+    "After a swap, a split must use percentages. A fixed-amount split waits until its total is reached before paying anyone, so it can't guarantee the minimum the sender approved for each payment. Switch this split's recipients to percentages.",
   YIELD_TERMINAL:
     "A Yield step is the end of the line for now — nothing can come after it except an email notification. Remove the connections coming out of it.",
 } as const;
@@ -724,6 +724,9 @@ function validateFlowStructure(rawGraph: unknown, ignoreOwnerEmail = false): Val
   // and pays only once its fixed total is reached, so no single payment has a
   // minimum to guarantee. Anywhere downstream counts, not just the next step.
   // Existing deployments are unaffected: this runs on validate and prepare.
+  // Field-policy graphs return earlier (above) and never reach this rule; that
+  // is safe while executionPath refuses swaps. If protected swaps ever join the
+  // field-policy path, apply this rule there too.
   if (swaps.length) {
     const parents = new Map<string, string[]>();
     for (const e of graph.edges) {

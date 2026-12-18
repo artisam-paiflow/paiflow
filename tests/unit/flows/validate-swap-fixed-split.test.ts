@@ -128,19 +128,34 @@ describe("a split after a swap must use percentages", () => {
     expect(fixedSplitErrors(before)).toEqual([]);
   });
 
-  it("ignores email notifications and stops on a cycle", () => {
-    const email = {
-      id: "m",
-      type: "email_notify",
-      config: { recipients: [{ address: A, email: "a@example.com" }], subject: "Paid", body: "" },
+  it("follows the swap through a condition branch", () => {
+    const condition = {
+      id: "c",
+      type: "condition",
+      config: { kind: "amount_gt", amountStroops: "50" },
     };
-    // A swap's email notification is not a path to the split.
-    const sibling = run(
-      [trigger, swap(), pay({ fullAmount: true }), email, fixedSplit("x", XLM)],
-      [...chain("t", "s", "p"), edge("s", "m"), edge("t", "x")],
+    const v = run(
+      [trigger, swap(), condition, fixedSplit(), pay({ fullAmount: true })],
+      [
+        ...chain("t", "s", "c"),
+        { id: "c-x", source: "c", target: "x", sourceHandle: "true" },
+        { id: "c-p", source: "c", target: "p", sourceHandle: "false" },
+      ],
     );
-    expect(fixedSplitErrors(sibling)).toEqual([]);
-    // A loop through the swap terminates, and the loop itself is refused.
+    expect(fixedSplitErrors(v).map((e) => e.nodeId)).toEqual(["x"]);
+  });
+
+  it("terminates on a loop that never reaches the swap, with no false refusal", () => {
+    // A swap exists, but the fixed split sits in its own x <-> y loop.
+    const v = run(
+      [trigger, swap(), pay({ fullAmount: true }), fixedSplit("x", XLM), percentageSplit("y", XLM)],
+      [...chain("t", "s", "p"), edge("x", "y"), edge("y", "x")],
+    );
+    expect(v.ok).toBe(false); // the loop itself is refused
+    expect(fixedSplitErrors(v)).toEqual([]);
+  });
+
+  it("terminates on a loop through the swap and still refuses the split", () => {
     const loop = run([trigger, swap(), fixedSplit()], [...chain("t", "s", "x"), edge("x", "s")]);
     expect(loop.ok).toBe(false);
     expect(fixedSplitErrors(loop).map((e) => e.nodeId)).toEqual(["x"]);
