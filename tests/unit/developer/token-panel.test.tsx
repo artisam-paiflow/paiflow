@@ -210,15 +210,97 @@ describe("developer token management", () => {
     expect(screen.queryByText("Selected templates")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Edit deployments" }));
     await user.click(await screen.findByRole("button", { name: "Save selection" }));
+    // templateIds is left out, so the server keeps the key's template grants as they are.
     await waitFor(() =>
-      expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({
-        deploymentIds: [A],
-        templateIds: [C],
-      }),
+      expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({ deploymentIds: [A] }),
     );
     await user.click(screen.getByRole("button", { name: "Create token" }));
     expect(screen.queryByRole("heading", { name: "4. Private templates" })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Private agreements/ })).toBeNull();
+  });
+  it("saves a key whose template grant the server would refuse while the templates UI is off", async () => {
+    // A retired template keeps its grant, but sending it back fails validation.
+    rows = [token({ templateIds: [C] })];
+    const original = vi.mocked(fetch).getMockImplementation();
+    if (!original) throw new Error("Missing fetch mock");
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as { templateIds?: string[] };
+        if (body.templateIds !== undefined) {
+          requests.push({ url: String(input), method: "PATCH", body });
+          return new Response(
+            JSON.stringify({
+              error: {
+                message: "Select only your active private templates",
+                fields: { templateIds: ["One or more templates are unavailable"] },
+              },
+            }),
+            { status: 422 },
+          );
+        }
+        requests.push({ url: String(input), method: "PATCH", body });
+        // The server keeps grants that the request leaves out.
+        const kept = token({ ...rows[0], ...body, templateIds: [C] });
+        rows = [kept];
+        return new Response(JSON.stringify({ data: kept }), { status: 200 });
+      }
+      return original(input, init);
+    });
+    const user = userEvent.setup();
+    render(<DeveloperTokenPanel privateTemplates={false} />);
+    await ready();
+    await user.click(screen.getByText("View details for Campus backend"));
+    await user.click(screen.getByRole("button", { name: "Edit deployments" }));
+    await user.click(await screen.findByRole("button", { name: "Save selection" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Save selection" })).toBeNull(),
+    );
+    expect(screen.queryByText("Select only your active private templates")).toBeNull();
+    expect(requests.filter((r) => r.method === "PATCH").map((r) => r.body)).toEqual([
+      { deploymentIds: [A] },
+    ]);
+    expect(screen.getAllByText("Also grants 1 private template.").length).toBeGreaterThan(0);
+  });
+  it("notes template grants with correct plurals only while the templates UI is off", async () => {
+    rows = [token({ deploymentIds: [], templateIds: [C, B] })];
+    const view = render(<DeveloperTokenPanel privateTemplates={false} />);
+    await screen.findByRole("heading", { name: "Campus backend" });
+    expect(screen.getByText("Also grants 2 private templates.")).toBeTruthy();
+    expect(screen.getByText("Active")).toBeTruthy();
+    view.unmount();
+    rows = [token({ templateIds: [C] })];
+    const shown = render(<DeveloperTokenPanel privateTemplates={false} />);
+    await screen.findByRole("heading", { name: "Campus backend" });
+    expect(screen.getByText("Also grants 1 private template.")).toBeTruthy();
+    shown.unmount();
+    rows = [token()];
+    const none = render(<DeveloperTokenPanel privateTemplates={false} />);
+    await screen.findByRole("heading", { name: "Campus backend" });
+    expect(screen.queryByText(/Also grants/)).toBeNull();
+    none.unmount();
+    rows = [token({ templateIds: [C] })];
+    render(<DeveloperTokenPanel />);
+    await screen.findByRole("heading", { name: "Campus backend" });
+    expect(screen.queryByText(/Also grants/)).toBeNull();
+  });
+  it("keeps template wording out of the token forms while the templates UI is off", async () => {
+    rows = [token()];
+    const user = userEvent.setup();
+    render(<DeveloperTokenPanel privateTemplates={false} />);
+    await ready();
+    const panel = screen.getByRole("region", { name: "Create token panel" });
+    expect(panel.textContent).not.toMatch(/template/i);
+    expect(panel.textContent).toContain("up to 100 selected deployments each");
+    await user.click(form().getByRole("button", { name: "Generate token" }));
+    expect(screen.getByRole("alert").textContent).toBe("Select at least one deployment");
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+    await user.click(screen.getByText("View details for Campus backend"));
+    await user.click(screen.getByRole("button", { name: "Edit deployments" }));
+    const editor = await screen.findByRole("form", { name: "Edit deployments for Campus backend" });
+    expect(editor.textContent).not.toMatch(/template/i);
+    expect(editor.textContent).toContain(
+      "Saving with no deployments selected removes deployment access.",
+    );
   });
   it("starts with token management, keeps details collapsed and opens creation on demand", async () => {
     rows = [token()];

@@ -8,9 +8,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 - `FEATURE_PRIVATE_TEMPLATES_UI_ENABLED` (on unless set; UI only) hides the
   private templates page (not found), its account-menu and Developer API
   links, the builder's "Create private template from saved flow" button and the
-  Developer API key template pickers. Existing template grants on keys are kept
-  when hidden. The `/api/flow-templates` and `/api/v1` template routes are not
-  affected.
+  Developer API key template pickers. When hidden, editing a key's deployments
+  leaves its template grants untouched, and the key list notes how many private
+  templates a key also grants. The `/api/flow-templates` and `/api/v1` template
+  routes are not affected.
 
 - Create account shows the Google sign-up form (username, Terms box, one
   Continue with Google button) on the page instead of behind a second button

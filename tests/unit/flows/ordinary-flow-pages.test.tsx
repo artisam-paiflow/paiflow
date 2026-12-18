@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   builder: vi.fn(),
   hash: vi.fn(),
   conditionalHash: vi.fn(),
+  privateTemplates: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -23,7 +24,7 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/features", () => ({
   serverFeatures: () => ({ aiAssistant: true, oracleCondition: true }),
-  privateTemplatesUiEnabled: () => true,
+  privateTemplatesUiEnabled: mocks.privateTemplates,
 }));
 vi.mock("@/lib/stellar/config", () => ({ getWasmHash: mocks.hash }));
 vi.mock("@/lib/stellar/conditional-artifact-config", () => ({
@@ -53,6 +54,7 @@ beforeEach(() => {
   mocks.user.mockResolvedValue({ email: "owner@example.com" });
   mocks.hash.mockResolvedValue(undefined);
   mocks.conditionalHash.mockResolvedValue(new Map());
+  mocks.privateTemplates.mockReturnValue(true);
   mocks.flow.mockResolvedValue({ id, name: "Conditional draft", graph: graph() });
 });
 it("ordinary builder server data preserves explicit generation and all draft metadata", async () => {
@@ -100,5 +102,17 @@ it("sandbox server data retains conditional metadata while disabling notificatio
   render(await Page({ params: Promise.resolve({ flowId: id }) }));
   expect(mocks.builder).toHaveBeenCalledWith(
     expect.objectContaining({ sandbox: true, initialGraph: graph() }),
+  );
+});
+it("passes the private templates UI switch to the builder", async () => {
+  render(await Page({ params: Promise.resolve({ flowId: id }) }));
+  expect(mocks.builder).toHaveBeenLastCalledWith(
+    expect.objectContaining({ privateTemplates: true }),
+  );
+  mocks.privateTemplates.mockReturnValue(false);
+  cleanup();
+  render(await Page({ params: Promise.resolve({ flowId: id }) }));
+  expect(mocks.builder).toHaveBeenLastCalledWith(
+    expect.objectContaining({ privateTemplates: false }),
   );
 });

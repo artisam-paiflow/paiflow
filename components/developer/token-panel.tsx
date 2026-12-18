@@ -29,6 +29,8 @@ function status(token: DeveloperToken) {
     ? "Active"
     : "Suspended (no resources)";
 }
+const templateGrantNote = (count: number) =>
+  `Also grants ${count} private ${count === 1 ? "template" : "templates"}.`;
 const isLive = (token: DeveloperToken) =>
   !token.revokedAt && (!token.expiresAt || Date.parse(token.expiresAt) > Date.now());
 
@@ -56,10 +58,13 @@ function SelectionEditor({
   const [fields, setFields] = useState<Fields>({});
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = UpdateDeveloperTokenSchema.safeParse({
-      deploymentIds: selected,
-      templateIds: templates,
-    });
+    // With the templates UI off, templateIds is left out so the server keeps the
+    // key's current template grants as they are (including any changed through the API).
+    const parsed = UpdateDeveloperTokenSchema.safeParse(
+      privateTemplates
+        ? { deploymentIds: selected, templateIds: templates }
+        : { deploymentIds: selected },
+    );
     if (!parsed.success) {
       setFields(parsed.error.flatten().fieldErrors);
       return;
@@ -96,7 +101,10 @@ function SelectionEditor({
       <h3 className="font-semibold">Edit deployment selection</h3>
       <p className="text-on-surface-muted text-sm">
         Permission: {permissionName(token.permission)}. Permission, label and expiry are fixed;
-        create a replacement token to change them. Saving both selections empty suspends access.
+        create a replacement token to change them.{" "}
+        {privateTemplates
+          ? "Saving both selections empty suspends access."
+          : "Saving with no deployments selected removes deployment access."}{" "}
         Remove unavailable or retired deployments before saving.
       </p>
       <DeploymentPicker
@@ -105,7 +113,7 @@ function SelectionEditor({
         disabled={busy || disabled}
         error={fields.deploymentIds?.join(" ")}
       />
-      {/* Hidden, the existing template selection is kept and saved unchanged. */}
+      {/* Hidden, the save leaves templateIds out, so the server keeps template grants as they are. */}
       {privateTemplates ? (
         <TemplatePicker
           selected={templates}
@@ -261,7 +269,13 @@ export default function DeveloperTokenPanel({
     setFormError(null);
     setFields({});
     if (!parsed.success) {
-      setFields(parsed.error.flatten().fieldErrors);
+      const errors = parsed.error.flatten().fieldErrors;
+      // The schema's "deployment or template" message names a section that is hidden.
+      setFields(
+        privateTemplates || selected.length
+          ? errors
+          : { ...errors, deploymentIds: ["Select at least one deployment"] },
+      );
       return;
     }
     if (!startRequest()) return;
@@ -490,7 +504,9 @@ export default function DeveloperTokenPanel({
             repositories.
           </p>
           <p className="text-on-surface-muted mt-2 text-sm">
-            Up to 10 active tokens, with up to 100 selected templates and deployments combined.
+            {privateTemplates
+              ? "Up to 10 active tokens, with up to 100 selected templates and deployments combined."
+              : "Up to 10 active tokens, with up to 100 selected deployments each."}{" "}
             Permission, label and expiry are fixed after creation; generate a replacement to change
             them.
           </p>
@@ -698,6 +714,11 @@ export default function DeveloperTokenPanel({
                       <span className="text-on-surface-variant mt-1 block font-mono text-xs">
                         {token.tokenPrefix}…
                       </span>
+                      {!privateTemplates && token.templateIds?.length ? (
+                        <span className="text-on-surface-variant mt-1 block text-xs">
+                          {templateGrantNote(token.templateIds.length)}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="text-on-surface-variant text-sm">
                       {permissionName(token.permission)}
