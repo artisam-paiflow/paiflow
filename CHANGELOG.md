@@ -5,6 +5,14 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Two narrow contract tools for rolling out the protected-swap builds:
+  `pnpm contracts:upload-only` uploads exactly the named `.wasm` files and
+  extends their TTL without writing the registry or any file, and
+  `pnpm contracts:switch-registry` switches the DEPOSIT_TRIGGER and SWAPPER
+  registry rows in one transaction, only if each still holds the expected
+  hash (dry run unless `--apply`). Runbook: `docs/protected-swap-rollout.md`
+  (#1281).
+
 - The deposit trigger's conditional-v2 code now compiles only with the
   `conditional-v2` Cargo feature, which is off by default, so `pnpm
 contracts:build` produces the standard trigger the legacy DEPOSIT_TRIGGER

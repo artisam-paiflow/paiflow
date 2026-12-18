@@ -42,6 +42,8 @@
     "contracts:upload:testnet": "tsx scripts/upload-wasm.ts --network=testnet",
     "contracts:upload:mainnet": "tsx scripts/upload-wasm.ts --network=mainnet",
     "contracts:update-hashes": "tsx scripts/update-hashes.ts",
+    "contracts:upload-only": "tsx scripts/upload-wasm-only.ts",
+    "contracts:switch-registry": "tsx scripts/switch-registry-rows.ts",
     "contracts:extend-ttl": "tsx scripts/extend-wasm-ttl.ts",
     "contracts:show-factory": "tsx scripts/show-factory.ts",
     "soroswap:check": "tsx scripts/soroswap-check.ts",
