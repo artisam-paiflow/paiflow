@@ -23,9 +23,18 @@ Steps
   5. Proof the registry now serves the new builds: every contract deployed afterwards runs them
      on-chain (08-wallet-checks.json).
 
-Not done here: republishing published flow-template versions that pin the old trigger or
-swapper. Preparing from such a version now fails closed until it is republished. The owner
-believes staging has none; that has not been checked against the database yet.
+Published flow-template versions (read-only database check, 18 December 2026, after the switch)
+  A published version pins the builds it was published with; preparing from it after a switch
+  fails closed ("publish a new version") rather than using other builds.
+  - 10 published testnet versions are live; 6 contain a deposit trigger.
+  - 3 pin the pre-D1 trigger 2bd7fd8d: the switch stopped new preparations from them.
+  - 3 pin an older trigger, 501864f2: they already failed closed before D1.
+  - None of the six pins a swapper, so the swapper switch affects none of them.
+  - All six are live-testing fixtures published on 4-5 November 2026; the last deployment from
+    any of them was on 5 November. Deployments already made from them, and payments into those
+    deployments, are unaffected.
+  Owner decision (18 December 2026): leave them as they are; no republish and no retirement.
+  A template owner who needs one again publishes a new version.
 
 Already-deployed contracts are not upgraded: a Soroban contract keeps the code it was created
 with. Existing flows keep their old trigger and swapper.
