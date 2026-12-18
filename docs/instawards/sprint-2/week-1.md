@@ -100,12 +100,12 @@ Screenshots, transaction hashes and test results added this week, all listed in 
 The SOW §6.3 targets D1 answers, also on the [handoff page](handoff.md#success-metrics). The
 usage metrics (runs through the app and the API/SDK) start with D3 and D4.
 
-| Metric                                               | Target | Result | Evidence                                                                                                                                                                 |
-| ---------------------------------------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| New trigger and swapper versions deployed on testnet | Yes    | Yes    | [06](evidence/d1/06-testnet-uploads.json), [08](evidence/d1/08-wallet-checks.json)                                                                                       |
-| Swaps executed below the payer-approved minimum      | 0      | 0      | [01](evidence/d1/01-swapper-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt), [23](evidence/d1/23-below-minimum-failure.txt) (refused on testnet) |
-| Expired quotes executed on-chain                     | 0      | 0      | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt), [16](evidence/d1/16-expired-quote-failure.txt) (refused on testnet)    |
-| USDC payments made after a rejected or failed swap   | 0      | 0      | [03](evidence/d1/03-end-to-end-contract-tests.txt)                                                                                                                       |
+| Metric                                               | Target | Result | Evidence                                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New trigger and swapper versions deployed on testnet | Yes    | Yes    | [06](evidence/d1/06-testnet-uploads.json), [08](evidence/d1/08-wallet-checks.json)                                                                                                                                        |
+| Swaps executed below the payer-approved minimum      | 0      | 0      | [01](evidence/d1/01-swapper-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt), [23](evidence/d1/23-below-minimum-failure.txt) (refused on testnet)                                                  |
+| Expired quotes executed on-chain                     | 0      | 0      | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt), [16](evidence/d1/16-expired-quote-failure.txt) (refused on testnet) |
+| USDC payments made after a rejected or failed swap   | 0      | 0      | [03](evidence/d1/03-end-to-end-contract-tests.txt), [23](evidence/d1/23-below-minimum-failure.txt) (testnet: router refused, nothing paid)                                                                                |
 
 ## Decisions
 

@@ -76,6 +76,8 @@ The lifetime extensions that keep these builds live are listed in
 
 Only transactions produced on Stellar testnet during the sprint, from
 [beta.app.paiflow.xyz](https://beta.app.paiflow.xyz) or through its developer API and SDK, are
-listed here. D1 adds contract-level records: the two WASM uploads, and the protected payment and the
-expired-quote failure, signed with the Stellar CLI because the app's payment-time quote approval
-arrives in D3.
+listed here. D1 adds contract-level records signed with the Stellar CLI: the two WASM uploads; the
+protected payment and two of the failures, the expired quote (16) and the output below the signed
+minimum (23), because the app's payment-time quote approval arrives in D3; and the unauthorized
+caller (24), a third party calling the swapper directly to show that only its parent trigger can
+invoke it, a call the app never makes.
