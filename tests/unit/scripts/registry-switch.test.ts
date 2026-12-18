@@ -3,9 +3,10 @@ import { xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { CONDITIONAL_V2_WASM_HASHES } from "@/lib/stellar/conditional-artifacts";
 import {
-  applySwitch,
+  describeDatabase,
   parseSwitchArgs,
   planSwitch,
+  runSwitch,
   specFunctionNames,
 } from "../../../scripts/registry-switch";
 import { sha256Hex } from "../../../scripts/wasm-upload-only";
@@ -78,6 +79,7 @@ function deps(
       return file;
     }),
     codeLiveUntil: vi.fn(async (hash: string) => (over.live ? over.live(hash) : 9_000_000)),
+    latestLedger: vi.fn(async () => 6_000_000),
     currentHashes: vi.fn(async () => new Map(Object.entries(current) as [TemplateKind, string][])),
   };
 }
@@ -153,10 +155,20 @@ describe("planSwitch", () => {
     ).rejects.toThrow(`registry holds ${"9".repeat(64)}`);
   });
 
-  it("refuses a build that is not on the network yet", async () => {
+  it("refuses a build that is not on the network yet, or whose TTL has ended", async () => {
     await expect(
-      planSwitch(parseSwitchArgs(ARGV), deps({ live: (h) => (h === NEW_SWAPPER ? null : 1) })),
+      planSwitch(
+        parseSwitchArgs(ARGV),
+        deps({ live: (h) => (h === NEW_SWAPPER ? null : 9_000_000) }),
+      ),
     ).rejects.toThrow("upload-only first");
+    // RPC still returns archived code until it is evicted.
+    await expect(
+      planSwitch(
+        parseSwitchArgs(ARGV),
+        deps({ live: (h) => (h === NEW_TRIGGER ? 5_999_999 : 9_000_000) }),
+      ),
+    ).rejects.toThrow("archived");
   });
 
   it("refuses the wrong file for a kind, or a build without the protected entry point", async () => {
@@ -209,11 +221,42 @@ describe("planSwitch", () => {
   });
 });
 
-describe("applySwitch", () => {
-  it("hands the planned rows to the transactional writer, and a dry run never calls it", async () => {
-    const plan = await planSwitch(parseSwitchArgs(ARGV), deps());
+describe("runSwitch", () => {
+  it("a dry run plans but never calls the writer", async () => {
     const write = vi.fn(async () => "switched" as const);
-    await expect(applySwitch(plan, write)).resolves.toBe("switched");
+    const { plan, result } = await runSwitch(parseSwitchArgs(ARGV), deps(), write);
+    expect(result).toBe("dry-run");
+    expect(plan.rows).toHaveLength(2);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("--apply hands exactly the planned rows to the transactional writer", async () => {
+    const write = vi.fn(async () => "switched" as const);
+    const { plan, result } = await runSwitch(parseSwitchArgs([...ARGV, "--apply"]), deps(), write);
+    expect(result).toBe("switched");
     expect(write).toHaveBeenCalledWith("testnet", plan.changes);
+  });
+
+  it("a refused plan never reaches the writer, with or without --apply", async () => {
+    const write = vi.fn(async () => "switched" as const);
+    await expect(
+      runSwitch(
+        parseSwitchArgs([...ARGV, "--apply"]),
+        deps({ current: { DEPOSIT_TRIGGER: "9".repeat(64), SWAPPER: OLD_SWAPPER } }),
+        write,
+      ),
+    ).rejects.toThrow("registry holds");
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("describeDatabase", () => {
+  it("shows host, port and database name but never credentials", () => {
+    const shown = describeDatabase(
+      "postgresql://user:secret@db.example:5432/paiflow?schema=public",
+    );
+    expect(shown).toBe("db.example:5432/paiflow");
+    expect(shown).not.toContain("secret");
+    expect(describeDatabase(undefined)).toContain("not set");
   });
 });

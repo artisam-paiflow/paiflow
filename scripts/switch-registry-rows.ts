@@ -21,7 +21,7 @@ import { resolve } from "node:path";
 import { rpc } from "@stellar/stellar-sdk";
 import { db } from "@/lib/prisma";
 import { getWasmHashesFromDb, switchWasmHashes } from "@/lib/stellar/template-db";
-import { applySwitch, parseSwitchArgs, planSwitch } from "./registry-switch";
+import { describeDatabase, parseSwitchArgs, runSwitch } from "./registry-switch";
 import { rpcUrlFor } from "./wasm-upload-only";
 import { codeKey, liveUntil } from "./wasm-ttl";
 
@@ -31,19 +31,27 @@ dotenvConfig({ path: resolve(".env") });
 async function main() {
   const args = parseSwitchArgs(process.argv.slice(2));
   const server = new rpc.Server(rpcUrlFor(args.network), { allowHttp: false });
-  const plan = await planSwitch(args, {
-    readFile: (path) => readFileSync(resolve(path)),
-    codeLiveUntil: (wasmHash) => liveUntil(server, codeKey(wasmHash)),
-    currentHashes: (network, kinds) => getWasmHashesFromDb(kinds, network),
-  });
+  console.log(
+    `[switch-registry] network=${args.network} database=${describeDatabase(process.env.DATABASE_URL)}` +
+      (args.apply ? "" : " (dry run)"),
+  );
+  const { plan, result } = await runSwitch(
+    args,
+    {
+      readFile: (path) => readFileSync(resolve(path)),
+      codeLiveUntil: (wasmHash) => liveUntil(server, codeKey(wasmHash)),
+      latestLedger: async () => (await server.getLatestLedger()).sequence,
+      currentHashes: (network, kinds) => getWasmHashesFromDb(kinds, network),
+    },
+    switchWasmHashes,
+  );
   console.log(
     JSON.stringify({ network: plan.network, apply: args.apply, rows: plan.rows }, null, 2),
   );
-  if (!args.apply) {
+  if (result === "dry-run") {
     console.log("[switch-registry] dry run: nothing written. Re-run with --apply to switch.");
     return;
   }
-  const result = await applySwitch(plan, switchWasmHashes);
   console.log(`[switch-registry] ${result}`);
   if (result === "switched")
     console.log(

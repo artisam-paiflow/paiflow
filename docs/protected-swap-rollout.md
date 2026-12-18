@@ -40,6 +40,9 @@ Re-running it after a completed switch reports `already-switched` and writes not
    cd contracts && cargo build --locked --release --target wasm32v1-none --target-dir <empty dir>
    ```
 
+   The builds land in `<empty dir>/wasm32v1-none/release/`; below, `<out>` stands for that
+   directory.
+
 2. **Release the app that trusts the new trigger hash** (#1280) to the environment first.
    Without it, new execution-v1 Pay/Split deploys fail once the DEPOSIT_TRIGGER row
    switches. From then on, never roll the app back below this release.
@@ -47,8 +50,8 @@ Re-running it after a completed switch reports `already-switched` and writes not
    the network; read from the shell first):
 
    ```bash
-   pnpm contracts:upload-only --network=testnet --dry-run <dir>/deposit_trigger.wasm <dir>/paiflow_swapper.wasm
-   pnpm contracts:upload-only --network=testnet <dir>/deposit_trigger.wasm <dir>/paiflow_swapper.wasm
+   pnpm contracts:upload-only --network=testnet --dry-run <out>/deposit_trigger.wasm <out>/paiflow_swapper.wasm
+   pnpm contracts:upload-only --network=testnet <out>/deposit_trigger.wasm <out>/paiflow_swapper.wasm
    ```
 
    Check that each printed hash equals step 1's and that each TTL is `extended` or
@@ -59,8 +62,8 @@ Re-running it after a completed switch reports `already-switched` and writes not
 
    ```bash
    pnpm contracts:switch-registry --network=testnet \
-     --trigger=<dir>/deposit_trigger.wasm --expect-trigger=<current DEPOSIT_TRIGGER hash> \
-     --swapper=<dir>/paiflow_swapper.wasm --expect-swapper=<current SWAPPER hash>
+     --trigger=<out>/deposit_trigger.wasm --expect-trigger=<current DEPOSIT_TRIGGER hash> \
+     --swapper=<out>/paiflow_swapper.wasm --expect-swapper=<current SWAPPER hash>
    # review the plan, then the same command with --apply
    ```
 
@@ -72,8 +75,11 @@ Re-running it after a completed switch reports `already-switched` and writes not
    "publish a new version" (`lib/flow-templates/artifacts.ts`). Instances already created
    are unaffected.
 7. **The owner updates the hash variables**: `STELLAR_WASM_HASH_DEPOSIT_TRIGGER_TESTNET` and
-   `STELLAR_WASM_HASH_SWAPPER_TESTNET` in `.env.local` and in Railway. Otherwise a later
-   `pnpm contracts:update-hashes` silently switches both rows back.
+   `STELLAR_WASM_HASH_SWAPPER_TESTNET` in `.env.local` and in Railway, so the configuration
+   agrees with the registry. Otherwise `lib/stellar/config.ts`'s env fallback (used only when
+   a registry row is missing) would name the old builds, and `pnpm contracts:update-hashes`
+   would refuse to run for every kind (it finds no built file matching the old hashes), until
+   the values are fixed.
 8. **Verify**: the registry rows hold the new hashes; a new Receive → Swap → Pay flow
    deploys with them (the new contracts' code hash on stellar.expert); an ordinary
    Receive → Pay check and an execution-v1 Pay/Split deploy and `execute_v1` payment still

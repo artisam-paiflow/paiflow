@@ -84,7 +84,7 @@ export type UploadOnlyResult = {
   file: string;
   wasmHash: string;
   sizeBytes: number;
-  upload: "uploaded" | "already-on-network" | "dry-run";
+  upload: "uploaded" | "already-on-network" | "archived" | "dry-run";
   uploadTx?: string;
   ttl: "extended" | "already-max" | "skipped" | "failed";
   liveUntilLedger?: number;
@@ -113,7 +113,10 @@ async function submitUpload(deps: Deps, wasm: Buffer): Promise<string> {
   const prepared = rpc.assembleTransaction(tx, sim).build();
   prepared.sign(keypair);
   const send = await server.sendTransaction(prepared);
-  if (send.status === "ERROR") throw new Error(`send failed with status ${send.status}`);
+  if (send.status === "ERROR")
+    throw new Error(
+      `send failed: ${send.errorResult ? send.errorResult.result().switch().name : "ERROR"}`,
+    );
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   for (let attempt = 0; attempt < 20; attempt++) {
     const got = await server.getTransaction(send.hash);
@@ -148,12 +151,24 @@ export async function uploadWasmOnly(
     };
     results.push(result);
     const existing = await liveUntil(deps.server, codeKey(wasmHash));
+    // RPC still returns code whose TTL has ended until it is evicted.
+    const latest = existing === null ? null : (await deps.server.getLatestLedger()).sequence;
+    const archived = existing !== null && latest !== null && existing < latest;
     deps.log(
       `[upload-only] ${basename(file)} ${wasmHash} ${wasm.length} B` +
         (existing === null
           ? " (not on the network)"
-          : ` (on the network until ledger ${existing})`),
+          : archived
+            ? ` (ARCHIVED: TTL ended at ledger ${existing}, now ${latest})`
+            : ` (on the network until ledger ${existing})`),
     );
+    if (archived) {
+      result.upload = "archived";
+      throw new Error(
+        `${basename(file)} ${wasmHash} is archived on ${args.network}; restore it ` +
+          "(e.g. stellar contract restore --wasm-hash) before using it",
+      );
+    }
     if (args.dryRun) continue;
     if (existing === null) {
       result.uploadTx = await submitUpload(deps, wasm);

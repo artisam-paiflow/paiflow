@@ -1,4 +1,4 @@
-import { type PrismaClient, TemplateKind } from "@prisma/client";
+import { Prisma, type PrismaClient, TemplateKind } from "@prisma/client";
 import { xdr } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CONDITIONAL_V2_WASM_HASHES } from "@/lib/stellar/conditional-artifacts";
@@ -147,18 +147,23 @@ describe("switchWasmHashes (real database)", () => {
 
   it("refuses a conditional-v2 hash or ABI before touching the database", async () => {
     const before = await registry();
+    const untouched = {
+      $transaction: (() => {
+        throw new Error("database touched");
+      }) as unknown as PrismaClient["$transaction"],
+    };
     await expect(
       switchWasmHashes(
         NETWORK,
         rows({ trigger: { wasmHash: CONDITIONAL_V2_WASM_HASHES.DEPOSIT_TRIGGER } }),
-        client,
+        untouched,
       ),
     ).rejects.toThrow("Conditional v2");
     await expect(
       switchWasmHashes(
         NETWORK,
         rows({ trigger: { abiJson: abiWith("deposit", "execute_v2") } }),
-        client,
+        untouched,
       ),
     ).rejects.toThrow("Conditional v2");
     expect(await registry()).toEqual(before);
@@ -180,5 +185,31 @@ describe("switchWasmHashes (real database)", () => {
     await expect(
       switchWasmHashes(NETWORK, rows({ trigger: { expectedCurrentHash: NEW_TRIGGER } }), untouched),
     ).rejects.toThrow("equals the expected current hash");
+  });
+
+  it("retries a serialization conflict, bounded to three attempts", async () => {
+    const conflict = () =>
+      new Prisma.PrismaClientKnownRequestError("conflict", {
+        code: "P2034",
+        clientVersion: "test",
+      });
+    let calls = 0;
+    const flaky = {
+      $transaction: ((callback: never, options: never) => {
+        if (++calls <= 2) throw conflict();
+        return client.$transaction(callback, options);
+      }) as unknown as PrismaClient["$transaction"],
+    };
+    await expect(switchWasmHashes(NETWORK, rows(), flaky)).resolves.toBe("switched");
+    expect(calls).toBe(3);
+    let attempts = 0;
+    const always = {
+      $transaction: (() => {
+        attempts++;
+        throw conflict();
+      }) as unknown as PrismaClient["$transaction"],
+    };
+    await expect(switchWasmHashes(NETWORK, rows(), always)).rejects.toThrow("conflict");
+    expect(attempts).toBe(3);
   });
 });

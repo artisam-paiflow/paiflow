@@ -111,6 +111,8 @@ type PlanDeps = {
   readFile: (path: string) => Buffer;
   /** Ledger until which the code entry lives, or null if it is not on the network. */
   codeLiveUntil: (wasmHash: string) => Promise<number | null>;
+  /** The network's latest ledger: code whose TTL ended before it is archived. */
+  latestLedger: () => Promise<number>;
   currentHashes: (network: string, kinds: TemplateKind[]) => Promise<Map<TemplateKind, string>>;
 };
 
@@ -121,6 +123,7 @@ export async function planSwitch(args: SwitchArgs, deps: PlanDeps): Promise<Swit
     args.network,
     args.rows.map((row) => row.kind),
   );
+  const latest = await deps.latestLedger();
   const rows: PlannedRow[] = [];
   const changes: RegistrySwitchRow[] = [];
   for (const row of args.rows) {
@@ -142,6 +145,13 @@ export async function planSwitch(args: SwitchArgs, deps: PlanDeps): Promise<Swit
     if (liveUntilLedger === null)
       throw new Error(
         `${row.kind}: ${wasmHash} is not on ${args.network}; run pnpm contracts:upload-only first`,
+      );
+    // RPC still returns code whose TTL has ended until it is evicted; such code
+    // is archived, and every deploy using it would fail until it is restored.
+    if (liveUntilLedger < latest)
+      throw new Error(
+        `${row.kind}: ${wasmHash} is archived on ${args.network} (TTL ended at ledger ` +
+          `${liveUntilLedger}, now ${latest}); restore and extend it first`,
       );
     const from = current.get(row.kind) ?? null;
     let status: PlannedRow["status"];
@@ -175,10 +185,31 @@ export async function planSwitch(args: SwitchArgs, deps: PlanDeps): Promise<Swit
   return { network: args.network, rows, changes };
 }
 
+type Writer = (network: string, rows: RegistrySwitchRow[]) => Promise<RegistrySwitchResult>;
+
 /** Applies a plan with the transactional writer; returns what happened. */
-export async function applySwitch(
-  plan: SwitchPlan,
-  write: (network: string, rows: RegistrySwitchRow[]) => Promise<RegistrySwitchResult>,
-): Promise<RegistrySwitchResult> {
+export async function applySwitch(plan: SwitchPlan, write: Writer): Promise<RegistrySwitchResult> {
   return write(plan.network, plan.changes);
+}
+
+/** Plans, and writes only with `--apply`. A dry run never calls the writer. */
+export async function runSwitch(
+  args: SwitchArgs,
+  deps: PlanDeps,
+  write: Writer,
+): Promise<{ plan: SwitchPlan; result: RegistrySwitchResult | "dry-run" }> {
+  const plan = await planSwitch(args, deps);
+  if (!args.apply) return { plan, result: "dry-run" };
+  return { plan, result: await applySwitch(plan, write) };
+}
+
+/** Host, port and database name of a connection URL, never its credentials. */
+export function describeDatabase(url: string | undefined): string {
+  if (!url) return "(DATABASE_URL not set)";
+  try {
+    const parsed = new URL(url);
+    return `${parsed.hostname}${parsed.port ? `:${parsed.port}` : ""}${parsed.pathname}`;
+  } catch {
+    return "(unparseable DATABASE_URL)";
+  }
 }
