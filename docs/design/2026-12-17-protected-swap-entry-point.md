@@ -233,6 +233,11 @@ and decided at D3; it needs no contract change.
 
 ### Refusals and error codes
 
+The codes below are an owner decision (2026-12-18). They become part of each contract's
+interface at upload. The trigger reuses execution-v1's codes for the same conditions
+`execute_v1` reports, so `contracts/execution-v1.rs` is not edited and existing error
+translations apply. The swapper keeps its existing codes and adds only `Expired`.
+
 Trigger (`ExecutionError`, `contracts/execution-v1.rs:12-23`; no new codes):
 
 | Condition                                        | Error                                                      |
