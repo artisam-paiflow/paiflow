@@ -131,6 +131,9 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 - [ ] Copy each wallet's `G…` address into a note (account menu **⋯** → **Account details** →
       **Copy wallet address**); you'll paste them into Paiflow.
 - [ ] Close private tabs, email and chat windows.
+- [ ] Your Google email will show in the recording: Google shows it at sign-in, and the builder's
+      **English Preview** ends with "emails you at …". To keep it out of the preview, click the
+      **envelope** button under **DEPLOY** and set **Email notifications** to **Off**.
 - [ ] Your recorder is set to the **whole screen** with the **microphone on**.
 
 ---
@@ -150,9 +153,9 @@ doesn't affect your incentive.
    scrolling or clicking.
 2. **Say out loud:** what do you think Paiflow does, and who is it for?
 3. Click **Build a flow**, then **Create account** (below the sign-in box).
-4. Choose a **username** and tick the box to accept the **Terms of Service and Privacy Policy**.
-   Then click **Continue with Google** and pick the Google account you want to use. You land on
-   your dashboard.
+4. Click **Continue with Google** and pick the Google account you want to use. On **Complete your
+   signup**, keep or change the **username**, tick the box to accept the **Terms of Service and
+   Privacy Policy**, and click **Create account**. You land on your dashboard.
 
 ### Step 2 — Build the flow on your card (7 minutes)
 
@@ -163,8 +166,9 @@ doesn't affect your incentive.
    do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
    round). Use your Freighter accounts as the people on your card.
 
-**You're done when** the **DEPLOY** button at the top is no longer greyed out, and the sentence in
-the **English Preview** describes your card.
+**You're done when** the sentence in the **English Preview** describes your card: who gets what, in
+which asset. The example flow can already be deployed, so a pink **DEPLOY** button on its own doesn't
+mean you're done.
 
 **Hints, only if you're stuck:**
 
@@ -191,6 +195,8 @@ the **English Preview** describes your card.
 2. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
    and approve with **Main** in Freighter.
 3. Go back to the deployment page and watch **Live events** (it can take up to a minute).
+   **Pay only once.** The trigger page clears itself after a payment, so an empty form doesn't mean
+   it failed. Check **Live events** before you try again.
 4. **Say out loud:** did the money go where your card says? How can you tell? You can also switch
    Freighter between accounts to look at the balances.
 
@@ -222,15 +228,15 @@ the message this guide came in.
 
 ## If something goes wrong
 
-| What you see                                                            | Try this                                                                                                                      |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Complete your signup** after Continue with Google on the sign-in page | Normal for a new account. Choose a username, tick the terms box and continue; Google asks you to pick your account once more. |
-| Google sign-in fails or brings you back to the start                    | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey. |
-| **Fund with Friendbot** fails or the balance stays empty                | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                          |
-| USDC isn't in the **Add token** results                                 | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                  |
-| The trigger page says the payment failed                                | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                        |
-| Live events stay empty                                                  | Wait a minute and reload; the feed can lag behind the network.                                                                |
-| The wallet picker offers other wallets                                  | Use **Freighter** for this round.                                                                                             |
+| What you see                                             | Try this                                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Complete your signup** after Continue with Google      | Normal for a new account. Choose a username, tick the terms box and click **Create account**. You pick your Google account only once. |
+| Google sign-in fails or brings you back to the start     | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.         |
+| **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                                  |
+| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                          |
+| The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                                |
+| Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                        |
+| The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                                     |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 
