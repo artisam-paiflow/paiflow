@@ -138,6 +138,25 @@ Current local release hashes (Rust 1.95.0, locked dependencies, wasm32v1-none):
 | Pay     | `dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318` | 50,918 |
 | Split   | `589df78f21dfacceaefb59a2b66b019afb487090c3cd31beaf04d5f540768da9` | 65,926 |
 
+Further reviewed builds are listed per kind in `ADDITIONAL_MUTATION_V1_WASM_HASHES`
+(`lib/stellar/execution-artifacts.ts`). They are trusted exactly like the pins above,
+for guarded mutation and so for execution, while the pins stay one string per kind
+for fixtures and stored snapshots. Add one only after its ABI review and the
+hash-bound mutation acceptance pass against it. Never remove one a deployment may
+use, and never roll the app back below a release that trusts a build some
+deployment already uses: its readers must keep serving that contract.
+
+| Kind    | SHA-256                                                            |  Bytes | Why                                                                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------ | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Receive | `9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf` | 41,765 | Sprint 2 D1 protected swap (#1278): adds `execute_swap_v1`; every other spec entry is identical to `2bd7fd8d`. [Mutation acceptance](instawards/sprint-2/evidence/d1/04-mutation-acceptance.txt) passes against it. |
+
+Its recipe: commit `d6e3d68b`, rustup toolchain `stable` = Rust 1.95.0
+with `rust-src` and the `wasm32v1-none` target, `CARGO_HOME` at `~/.cargo`, an empty
+`--target-dir`, and `cargo build --locked --release --target wasm32v1-none`
+(`conditional-v2` off). The bytes embed the registry and toolchain paths, so another
+`CARGO_HOME`, or `+1.95.0` installed without `rust-src`, gives another hash. See
+`docs/soroban-smart-contracts.md` for the pin table.
+
 [Raw read-only RPC observations](evidence/2026-11-01-stellar-network-settings.json)
 on **2026-11-01**, 10:05:02.563–10:05:03.631 UTC, used `getLedgerEntries` configuration
 key `AAAACAAAAAA=` (`ConfigSettingContractMaxSizeBytes`):
@@ -164,8 +183,12 @@ cd ..
 node --import tsx scripts/check-execution-artifacts.ts
 ```
 
-The verifier defaults to the current source's guarded-mutation manifest. When
-rebuilding the retained execution-only source revision, use `--execution-only`.
+The verifier accepts, per kind, the guarded-mutation pin or a further reviewed build;
+with `--execution-only` it accepts only the retained execution-only pin. `--kind=KIND`
+checks one kind and `--dir=PATH` reads a release directory outside
+`contracts/target` (a recipe build's own `--target-dir`). Current source builds the
+D1 trigger, so `--kind=DEPOSIT_TRIGGER` passes on it; the PAYER and SPLITTER pins
+reproduce from `ebe8692e`, as Pay's source has since gained conditional-v2 code.
 Neither command uploads WASM or writes registry/environment values. Actual upload,
 registry synchronization and deployment require separate authorization and a
 reviewed rollout/rollback plan. Rollback must retain existing snapshot resolution;
