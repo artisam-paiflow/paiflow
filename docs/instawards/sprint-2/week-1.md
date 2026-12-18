@@ -119,11 +119,10 @@ has the reasoning.
 
 - **The registered swapper was `b26ca591`, not `e9482ff0`.** Earlier documents named Sprint 1's
   build; the staging row held a later build of the same source. Compatibility was checked before
-  the switch and the documents corrected ([record](evidence/d1/07-registry-switch.txt)).
+  the switch and the build, design and guide documents corrected
+  ([record](evidence/d1/07-registry-switch.txt)).
 - **A maximum lifetime extension of the 41 KB trigger exceeds one transaction's fee limit.** It
   was extended in two steps; the upload tooling follow-up is #1292.
-- **The registered splitter build had been archived on testnet.** Its lifetime was restored
-  before the regression runs.
 - **The swapper had to read its balance before pre-authorizing the router call**, because that
   authorization covers only the next call. Fixed in #1277 and noted in the design record.
 

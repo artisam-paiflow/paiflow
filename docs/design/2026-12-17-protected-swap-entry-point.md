@@ -1,7 +1,8 @@
 # Protected swap: a payer-signed minimum and quote expiry
 
 > **Corrected 2026-12-18 (#1282 rollout):** the testnet SWAPPER row held `b26ca591…`, built
-> from `e8b0cd42`, not `e9482ff0…` (`e8b0cd42~1`) as "Building and registering" says. The two
+> from `e8b0cd42` (public mirror `653d79ac`), not `e9482ff0…` (`e8b0cd42~1`, public
+> `882dda28`) as "Building and registering" says. The two
 > differ only by a comment, which moves the line numbers built into the binary; the D1 swapper
 > keeps every entry point of both. Record:
 > `docs/instawards/sprint-2/evidence/d1/07-registry-switch.txt`.

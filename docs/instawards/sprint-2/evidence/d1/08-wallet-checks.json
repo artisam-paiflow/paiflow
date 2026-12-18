@@ -1,5 +1,5 @@
 {
-  "note": "Wallet-signed checks on staging (https://beta.app.paiflow.xyz, release 6c48ac7 = public 9d3cc7b0) after the registry switch, Stellar testnet. Checks 1, 3a and 3b were signed in the app by a new throwaway Freighter 5.54.0 wallet in a headless browser; check 2 was signed with the Stellar CLI by a test account. Every hash was re-read from Horizon and Stellar RPC at readAt; each deployed contract's code hash was read from its on-chain instance.",
+  "note": "Wallet-signed checks on staging (https://beta.app.paiflow.xyz, release 6c48ac7 = public 9d3cc7b0) after the registry switch, Stellar testnet. Checks 1, 3a and 3b were signed in the app by a new throwaway Freighter 5.54.0 wallet per run (GAUN5Z… for 1 and 3a, GCGVHV… for 3b) in a headless browser; check 2 was signed with the Stellar CLI by a test account. Every hash was re-read from Horizon and Stellar RPC at readAt; each deployed contract's code hash was read from its on-chain instance.",
   "network": "testnet",
   "readAt": "2026-12-18T05:24:14.976Z",
   "checks": {

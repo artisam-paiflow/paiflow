@@ -80,7 +80,10 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
       factory: "CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK",
       // The D1 builds (uploaded 18 December 2026, #1282) and the trigger and swapper
       // of the protected swap flow deployed with them: evidence/d1/06-testnet-uploads.json
-      // and evidence/d1/08-wallet-checks.json.
+      // and evidence/d1/08-wallet-checks.json. Every Sprint 2 swap flow runs this
+      // swapper: the registry switched at 2026-12-18 03:00:08 UTC, and the one factory
+      // call between the sprint start and then deployed no swapper (checked on testnet
+      // from the factory's transaction list, 18 December 2026).
       swapperWasm: "0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
       triggerWasm: "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
       swapperContract: "CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS",

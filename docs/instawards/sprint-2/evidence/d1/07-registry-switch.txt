@@ -23,6 +23,10 @@ Steps
   5. Proof the registry now serves the new builds: every contract deployed afterwards runs them
      on-chain (08-wallet-checks.json).
 
+Not done here: republishing published flow-template versions that pin the old trigger or
+swapper. Preparing from such a version now fails closed until it is republished. The owner
+believes staging has none; that has not been checked against the database yet.
+
 Already-deployed contracts are not upgraded: a Soroban contract keeps the code it was created
 with. Existing flows keep their old trigger and swapper.
 
