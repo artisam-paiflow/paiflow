@@ -1,0 +1,42 @@
+# D1 template-registry switch on staging, Stellar testnet (#1282). Times are UTC, 18 December 2026.
+# Done with pnpm contracts:switch-registry (#1281): it changes only the DEPOSIT_TRIGGER and
+# SWAPPER rows of one network, in one database transaction, and only if each row still holds
+# the expected current hash. PAYER, SPLITTER and every other row are left alone. No on-chain
+# transaction: the registry is the app's database table that new deployments read.
+
+Staging release before the switch: 6c48ac7 (public commit 9d3cc7b0), which already trusts the
+new trigger (#1280). Health: status ok, db ok, redis ok, rpc ok, network testnet.
+
+ContractTemplate rows, network TESTNET   before                 after (applied 03:00:08)
+  DEPOSIT_TRIGGER                        2bd7fd8d6251092f…       9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf
+  SWAPPER                                b26ca591192cf9c0…       0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e
+  PAYER                                  dcfc03ef0b4f6081…       unchanged
+  SPLITTER                               589df78f…               unchanged
+
+Steps
+  1. Dry run, then --apply with --expect-trigger=2bd7fd8d… --expect-swapper=b26ca591….
+  2. Read-only check of all four rows afterwards: as in the "after" column.
+  3. Restarted the staging app (03:01:14) so its per-process hash cache reloads. Health ok.
+  4. Railway fallback values set to match (03:21:43, app redeployed, health ok):
+     STELLAR_WASM_HASH_DEPOSIT_TRIGGER_TESTNET = 9404daa6…, STELLAR_WASM_HASH_SWAPPER_TESTNET = 0d39bd89….
+     The app reads the registry first; these are used only when a row is missing.
+  5. Proof the registry now serves the new builds: every contract deployed afterwards runs them
+     on-chain (08-wallet-checks.json).
+
+Already-deployed contracts are not upgraded: a Soroban contract keeps the code it was created
+with. Existing flows keep their old trigger and swapper.
+
+The registered swapper was b26ca591, not e9482ff0
+  Earlier documents named e9482ff0 (Sprint 1's swapper, built from public commit 882dda28)
+  as the registered SWAPPER. The staging row actually held b26ca591, 25,371 bytes, which the
+  recorded recipe reproduces byte for byte from the next swapper change, public commit
+  653d79ac. That commit changed only a comment and the tests in the swapper source; the
+  comment moves the line numbers built into the binary, so the hash differs. e9482ff0 was a
+  stale environment fallback, never read while the row existed.
+  Compatibility of the new swapper with b26ca591, checked before the switch by
+  comparing the contracts' interfaces:
+    - constructor, execute_step, receive_and_forward and all getters: identical;
+    - error enum: one value added (Expired = 9), the others unchanged;
+    - execute_step_protected: added.
+  The swapper's runtime source is the same from a2acf0da to the commit before D1, apart from
+  that comment. Existing swap flows are unaffected.

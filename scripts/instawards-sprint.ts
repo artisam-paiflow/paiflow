@@ -78,12 +78,13 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
       // deployed through the existing factory and template registry on Stellar
       // testnet". The factory is kind-agnostic, so this is Sprint 1's testnet factory.
       factory: "CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK",
-      // The new builds' WASM hashes and deployed contract IDs: record each here
-      // from the D1 evidence once it exists.
-      swapperWasm: null,
-      triggerWasm: null,
-      swapperContract: null,
-      triggerContract: null,
+      // The D1 builds (uploaded 18 December 2026, #1282) and the trigger and swapper
+      // of the protected swap flow deployed with them: evidence/d1/06-testnet-uploads.json
+      // and evidence/d1/08-wallet-checks.json.
+      swapperWasm: "0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
+      triggerWasm: "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+      swapperContract: "CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS",
+      triggerContract: "CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6",
     },
     routerVerifyAnchor: null,
   },

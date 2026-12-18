@@ -4,32 +4,67 @@
 
 **Deliverable:** [D1 — Guaranteed Minimum Payout](deliverables/d1.md) · **Evidence:** [evidence index](evidence/README.md)
 
-_Not started. This report is filled in during the week and closed with its final figures._
+_In progress: D1 is complete and evidenced (18 December 2026). This report closes on 23 December
+with the week's final changelog and metrics._
 
 ## Summary
 
-_Pending._
+**D1 is done.** A payer can now sign one call that carries the amount, the minimum USDC the
+recipient's flow must receive from the swap, and a quote expiry, and the contracts enforce all
+three on Stellar testnet. If the swap would deliver less than that minimum, the quote has expired
+or the swap fails, the whole transaction is refused and no USDC is paid.
+
+- **New contract versions.** The deposit trigger gained `execute_swap_v1`, the payer-signed entry
+  point, which reuses execution-v1's signature, single-use nonce and ledger-expiry pattern. The
+  swapper gained `execute_step_protected`, which passes the signed minimum to Soroswap and checks
+  the delivered amount again itself.
+- **Tests.** Swapper and trigger unit tests cover every rejection the SOW lists; end-to-end Rust
+  tests run Receive XLM → Swap → Pay/Split with the real contracts, on both the source and the
+  exact files uploaded to testnet, and show that no USDC moves after a rejected swap.
+- **On testnet.** Both builds were uploaded and the staging template registry switched to them.
+  A Receive XLM → Swap → Pay USDC flow deployed through the existing factory runs them, and a
+  [protected payment](https://stellar.expert/explorer/testnet/tx/f3494fd952f25f46e3814d389766d61d39326a6c87b9155320ae8cece6279525)
+  through it paid the recipient 5.8748414 USDC against a signed minimum of 5.8160929.
+- **Nothing existing changed.** Existing deployments keep their contracts. Regression runs on
+  testnet show a Receive → Pay flow and an execution-v1 Pay flow still deploy and pay exactly.
 
 ## Changelog
 
-_Pending: generated from the public repository when the week closes._
+Generated from the public repository (`pnpm instawards:changelog`) on 18 December; regenerated
+when the week closes.
 
-| Date | Change | Issues | Commit |
-| ---- | ------ | ------ | ------ |
+| Date       | Change                                                                                 | Issues | Commit                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-18 | feat: trust the D1 deposit trigger build; refuse a fixed-amount split after a swap     | #1280  | [`a2f6b0c`](https://github.com/artisam-paiflow/paiflow/commit/a2f6b0c055805db3460dba53fe46bb5cabae8a34) |
+| 2026-12-18 | test(contracts): end-to-end protected swap with the real contracts and shipped bytes   | #1279  | [`b42574a`](https://github.com/artisam-paiflow/paiflow/commit/b42574aa451c343f00da993be2dc76174753b25d) |
+| 2026-12-18 | feat(contracts): trigger payer-signed protected swap entry point with single-use nonce | #1278  | [`8837afd`](https://github.com/artisam-paiflow/paiflow/commit/8837afdf5f2939e5f919eeee52abaa2abf225be3) |
+| 2026-12-18 | feat(contracts): swapper protected entry point with payer-approved minimum and expiry  | #1277  | [`1e2a42a`](https://github.com/artisam-paiflow/paiflow/commit/1e2a42a7f9c89aa8c8b1e38f973f28f8c2ca4801) |
+| 2026-12-18 | feat(scripts): upload-only and two-row registry switch for the protected-swap rollout  | #1281  | [`028586b`](https://github.com/artisam-paiflow/paiflow/commit/028586b82a7ffb3ca9897e52cccdb77b259769c6) |
+| 2026-12-18 | feat(contracts): build the standard deposit trigger without conditional-v2 code        | #1276  | [`4df37c2`](https://github.com/artisam-paiflow/paiflow/commit/4df37c2aae511f495c3d7da290f6bfe042b18a40) |
+| 2026-12-18 | docs(design): protected swap entry point for Sprint 2 D1                               | #1275  | [`04bba5f`](https://github.com/artisam-paiflow/paiflow/commit/04bba5f61da1d991ebec5367261145417df43ea0) |
+| 2026-12-17 | chore(scripts): --sprint flag for Instawards reporting scripts                         | #1270  | [`09ede02`](https://github.com/artisam-paiflow/paiflow/commit/09ede02ce83c6a7540bd8c50a6fa34c749e96ad7) |
+| 2026-12-17 | docs(instawards): Sprint 2 documentation skeleton and verbatim SOW                     | #1271  | [`e4db499`](https://github.com/artisam-paiflow/paiflow/commit/e4db4997e47fc03ba5c6ddf20dc54da81b5afa1d) |
+| 2026-12-17 | fix(analytics): always record terminal transaction outcomes (#1257)                    | #1272  | [`17558e5`](https://github.com/artisam-paiflow/paiflow/commit/17558e5a24328f724511a0b57329a9e3ec9b0fd6) |
+| 2026-12-17 | test: make three heavy or coupled unit tests reliable under load (#1257)               | #1273  | [`a12daef`](https://github.com/artisam-paiflow/paiflow/commit/a12daefed21ac231fb692f7e9190fae15c549794) |
+| 2026-12-17 | test: clone scratch databases from a migrated template (#1257 fix A)                   | #1274  | [`4bae78b`](https://github.com/artisam-paiflow/paiflow/commit/4bae78b864d121685baaf6200616eec38e47ef91) |
+| 2026-12-17 | chore: remove resolved pending-question files for #1164 and #1165                      | #1269  | [`d7f6fd2`](https://github.com/artisam-paiflow/paiflow/commit/d7f6fd2eb87397e734aa150034e7af0a8a15367b) |
+| 2026-12-17 | docs: state that Paiflow runs on testnet only                                          | #1268  | [`d12b6ff`](https://github.com/artisam-paiflow/paiflow/commit/d12b6ff4728edb3aba3c167e0ffa554d65f22087) |
+| 2026-12-17 | chore(scripts): extend uploaded WASM to max TTL in contracts:upload                    | #1263  | [`a6f4a91`](https://github.com/artisam-paiflow/paiflow/commit/a6f4a913a604968966a1a69e19017f524d83dcc0) |
+| 2026-12-17 | fix(deps): resolve December audit advisories via overrides                             | #1260  | [`8b93392`](https://github.com/artisam-paiflow/paiflow/commit/8b933929c41f748ca403969a053826d308708281) |
 
 ## Statement of Work progress
 
 The week's planned work from SOW §5.1. The full table lives on the
 [D1 page](deliverables/d1.md#traceability).
 
-| SOW clause (§5.1 week 1)                                                                                                                                                                                                                                             | Deliverable              | Status      | Evidence |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------- | -------- |
-| Design the payer-signed swap entry point and swapper interface for the approved minimum and expiry, carried in the payer’s signed call and passed to the swapper through the parent-authorized call, reusing execution-v1’s authorization, nonce and expiry pattern. | [D1](deliverables/d1.md) | Not started | Pending  |
-| Implement on-chain enforcement in the swapper, and apply the reused nonce replay protection to the new entry point.                                                                                                                                                  | [D1](deliverables/d1.md) | Not started | Pending  |
-| Write contract tests: success, below minimum, expired quote, failed swap, replay, unauthorized caller.                                                                                                                                                               | [D1](deliverables/d1.md) | Not started | Pending  |
-| Add end-to-end trigger → swapper → payer tests.                                                                                                                                                                                                                      | [D1](deliverables/d1.md) | Not started | Pending  |
-| Deploy the new versions on testnet through the factory and template registry.                                                                                                                                                                                        | [D1](deliverables/d1.md) | Not started | Pending  |
-| Check XLM/USDC liquidity on testnet Soroswap.                                                                                                                                                                                                                        | [D1](deliverables/d1.md) | Not started | Pending  |
+| SOW clause (§5.1 week 1)                                                                                                                                                                                                                                             | Deliverable              | Status    | Evidence                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Design the payer-signed swap entry point and swapper interface for the approved minimum and expiry, carried in the payer’s signed call and passed to the swapper through the parent-authorized call, reusing execution-v1’s authorization, nonce and expiry pattern. | [D1](deliverables/d1.md) | Evidenced | [Design record](../../design/2026-12-17-protected-swap-entry-point.md)                                                       |
+| Implement on-chain enforcement in the swapper, and apply the reused nonce replay protection to the new entry point.                                                                                                                                                  | [D1](deliverables/d1.md) | Evidenced | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt)                             |
+| Write contract tests: success, below minimum, expired quote, failed swap, replay, unauthorized caller.                                                                                                                                                               | [D1](deliverables/d1.md) | Evidenced | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt)                             |
+| Add end-to-end trigger → swapper → payer tests.                                                                                                                                                                                                                      | [D1](deliverables/d1.md) | Evidenced | [03](evidence/d1/03-end-to-end-contract-tests.txt)                                                                           |
+| Deploy the new versions on testnet through the factory and template registry.                                                                                                                                                                                        | [D1](deliverables/d1.md) | Evidenced | [06](evidence/d1/06-testnet-uploads.json), [07](evidence/d1/07-registry-switch.txt), [08](evidence/d1/08-wallet-checks.json) |
+| Check XLM/USDC liquidity on testnet Soroswap.                                                                                                                                                                                                                        | [D1](deliverables/d1.md) | Evidenced | [05](evidence/d1/05-soroswap-liquidity.txt)                                                                                  |
 
 Status values: Not started · In progress · Done · **Evidenced** (done _and_ proven by a public
 link).
@@ -38,23 +73,59 @@ Expected output (SOW §5.1): New contract versions deployed on testnet (contract
 
 ## Evidence added
 
-_Screenshots, recordings, transaction hashes and test results added this week, linked from the_
-_[evidence index](evidence/README.md)._
+Screenshots, transaction hashes and test results added this week, all listed in the
+[evidence index](evidence/README.md) and the [D1 evidence folder](evidence/d1/README.md).
 
-| Item | Type | Link |
-| ---- | ---- | ---- |
+| Item                                                                       | Type         | Link                                                                                                                                                                                               |
+| -------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Swapper, trigger and end-to-end contract tests; `mutate_v1` acceptance     | Test results | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt), [04](evidence/d1/04-mutation-acceptance.txt) |
+| Soroswap XLM/USDC liquidity                                                | Record       | [05](evidence/d1/05-soroswap-liquidity.txt)                                                                                                                                                        |
+| New trigger and swapper WASM uploads and lifetime extensions               | Transactions | [06](evidence/d1/06-testnet-uploads.json)                                                                                                                                                          |
+| Staging template registry switch                                           | Record       | [07](evidence/d1/07-registry-switch.txt)                                                                                                                                                           |
+| Wallet-signed checks: protected swap flow deploy and three more runs       | Transactions | [08](evidence/d1/08-wallet-checks.json)                                                                                                                                                            |
+| Protected payment, with its contract events                                | Transaction  | [`f3494fd9…279525`](https://stellar.expert/explorer/testnet/tx/f3494fd952f25f46e3814d389766d61d39326a6c87b9155320ae8cece6279525), [09](evidence/d1/09-protected-payment.txt)                       |
+| Deploy review, Freighter signing screen, deployment and regression results | Screenshots  | [10](evidence/d1/10-swap-deploy-review.png)–[15](evidence/d1/15-regression-execution-v1-result.png)                                                                                                |
 
 ## Metrics
 
-_Pending._ The targets are in SOW §6.3 and on the [handoff page](handoff.md#success-metrics).
+The SOW §6.3 targets D1 answers, also on the [handoff page](handoff.md#success-metrics). The
+usage metrics (runs through the app and the API/SDK) start with D3 and D4.
+
+| Metric                                               | Target | Result | Evidence                                                                                            |
+| ---------------------------------------------------- | ------ | ------ | --------------------------------------------------------------------------------------------------- |
+| New trigger and swapper versions deployed on testnet | Yes    | Yes    | [06](evidence/d1/06-testnet-uploads.json), [08](evidence/d1/08-wallet-checks.json)                  |
+| Swaps executed below the payer-approved minimum      | 0      | 0      | [01](evidence/d1/01-swapper-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt) |
+| Expired quotes executed on-chain                     | 0      | 0      | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt)    |
+| USDC payments made after a rejected or failed swap   | 0      | 0      | [03](evidence/d1/03-end-to-end-contract-tests.txt)                                                  |
 
 ## Decisions
 
-_None yet._
+Owner decisions made while designing D1. The [design record](../../design/2026-12-17-protected-swap-entry-point.md)
+has the reasoning.
+
+- **The registry rows are switched, not added** (17 December). The template registry holds one row
+  per contract kind; the new builds replace the deposit trigger and swapper rows, and existing
+  deployments keep their code.
+- **The payer also signs the output token** (18 December), so the wallet shows which token the
+  minimum is in, and D2 can check the token identifiers in the prepared transaction.
+- **The signed minimum is the swap output delivered to the next step** (18 December). With a
+  full-amount Pay, the SOW's workflow, that is exactly the recipient's minimum.
+- **Fixed-amount Split is not offered after a swap** (18 December): it pays only once its total is
+  reached, so it can't guarantee a minimum per payment. Percentage Split is covered.
+- **Error codes** (18 December): the trigger reuses execution-v1's codes for the same conditions;
+  the swapper adds one, `Expired`.
 
 ## Issues found and fixed
 
-_None yet._
+- **The registered swapper was `b26ca591`, not `e9482ff0`.** Earlier documents named Sprint 1's
+  build; the staging row held a later build of the same source. Compatibility was checked before
+  the switch and the documents corrected ([record](evidence/d1/07-registry-switch.txt)).
+- **A maximum lifetime extension of the 41 KB trigger exceeds one transaction's fee limit.** It
+  was extended in two steps; the upload tooling follow-up is #1292.
+- **The registered splitter build had been archived on testnet.** Its lifetime was restored
+  before the regression runs.
+- **The swapper had to read its balance before pre-authorizing the router call**, because that
+  authorization covers only the next call. Fixed in #1277 and noted in the design record.
 
 ## Next week
 

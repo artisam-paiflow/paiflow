@@ -525,7 +525,8 @@ cargo build --locked --release --target wasm32v1-none --target-dir <empty dir>
 | ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------ |
 | `ebe8692e`                     | DEPOSIT_TRIGGER                                 | `2bd7fd8d6251092f49833513f50e3c04b9188f8da47a7cb73e5c84b521dc16ec` |
 | `ebe8692e`                     | PAYER                                           | `dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318` |
-| `e8b0cd42~1`                   | SWAPPER                                         | `e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a` |
+| `e8b0cd42~1`                   | SWAPPER (Sprint 1)                              | `e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a` |
+| `e8b0cd42`                     | SWAPPER (registered on testnet until D1)        | `b26ca591192cf9c092447585f487a2b754e6285dfde7804df144f8116196fe46` |
 | `d6e3d68b`                     | D1 DEPOSIT_TRIGGER (protected swap, #1278)      | `9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf` |
 | `d6e3d68b`                     | D1 SWAPPER (protected swap, #1277)              | `0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e` |
 | tag `conditional-v2-artifacts` | conditional DEPOSIT_TRIGGER (recipe in the tag) | `8ad4a9072e7f3bb2e708a0124e764843599badd5d2cef964e47d7e367a0453e9` |

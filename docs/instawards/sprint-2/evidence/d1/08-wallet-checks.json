@@ -1,0 +1,157 @@
+{
+  "note": "Wallet-signed checks on staging (https://beta.app.paiflow.xyz, release 6c48ac7 = public 9d3cc7b0) after the registry switch, Stellar testnet. Checks 1, 3a and 3b were signed in the app by a new throwaway Freighter 5.54.0 wallet in a headless browser; check 2 was signed with the Stellar CLI by a test account. Every hash was re-read from Horizon and Stellar RPC at readAt; each deployed contract's code hash was read from its on-chain instance.",
+  "network": "testnet",
+  "readAt": "2026-12-18T05:24:14.976Z",
+  "checks": {
+    "1-protected-swap-flow-deploy": {
+      "what": "A Receive XLM -> Swap (Soroswap, 1% slippage) -> Pay USDC flow deployed through the existing factory picks up the new trigger and swapper from the template registry",
+      "deployment": "94f2ecef-5796-4374-9213-2fb2c555aa52",
+      "payer": "GAUN5ZLMDA5M2453OTB5JZQ7VWHRJAEGK6PTTW3GRBUXXC3G7J4KBGQY",
+      "transaction": {
+        "hash": "11f53b6890763b474f331937542aea895a0873d44f06c8f1da23859974402a39",
+        "horizonSuccessful": true,
+        "rpcStatus": "SUCCESS",
+        "ledger": 6308234,
+        "createdAt": "2026-12-18T03:33:45Z",
+        "sourceAccount": "GAUN5ZLMDA5M2453OTB5JZQ7VWHRJAEGK6PTTW3GRBUXXC3G7J4KBGQY",
+        "feeChargedStroops": "1005072",
+        "stellarExpert": "https://stellar.expert/explorer/testnet/tx/11f53b6890763b474f331937542aea895a0873d44f06c8f1da23859974402a39"
+      },
+      "contracts": {
+        "trigger": {
+          "contractId": "CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6",
+          "wasmHash": "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6"
+        },
+        "swapper": {
+          "contractId": "CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS",
+          "wasmHash": "0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS"
+        },
+        "payer": {
+          "contractId": "CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT",
+          "wasmHash": "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT"
+        }
+      },
+      "result": "PASS"
+    },
+    "2-protected-payment": {
+      "what": "One execute_swap_v1 call on the new trigger: the payer signs the amount, the minimum USDC output and the quote expiry; the swapper enforces them and the payer contract pays the whole swap output",
+      "function": "execute_swap_v1",
+      "payer": "GA4YWRGUWH2IBDH33723I5UTZZWV3NKCYN7G3L73TM7GC76CJAZKY3RX",
+      "recipient": "GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6",
+      "arguments": {
+        "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC (XLM)",
+        "amountStroops": "100000000",
+        "assetOut": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)",
+        "minOutStroops": "58160929",
+        "expiresAtLedger": 6308312,
+        "nonce": "1d20b3fa1f0de5b164a7a61d7c8fa640380a9fda910cc978341803e54617282a"
+      },
+      "quote": {
+        "atLedger": 6308252,
+        "estimatedOutStroops": "58748414",
+        "slippageBps": 100
+      },
+      "transaction": {
+        "hash": "f3494fd952f25f46e3814d389766d61d39326a6c87b9155320ae8cece6279525",
+        "horizonSuccessful": true,
+        "rpcStatus": "SUCCESS",
+        "ledger": 6308255,
+        "createdAt": "2026-12-18T03:35:30Z",
+        "sourceAccount": "GA4YWRGUWH2IBDH33723I5UTZZWV3NKCYN7G3L73TM7GC76CJAZKY3RX",
+        "feeChargedStroops": "2301755",
+        "stellarExpert": "https://stellar.expert/explorer/testnet/tx/f3494fd952f25f46e3814d389766d61d39326a6c87b9155320ae8cece6279525"
+      },
+      "swapOutputStroops": "58748414",
+      "recipientUsdcDeltaStroops": "58748414",
+      "payerXlmDeltaStroops": "-102301755",
+      "accounting": "recipient received the whole swap output (58748414 >= minOut 58160929); payer paid 100000000 + fee 2301755",
+      "result": "PASS"
+    },
+    "3a-regression-receive-pay": {
+      "what": "Regression: a Receive XLM -> Pay 1 XLM flow (plain deposit entry point) deploys and pays on the new trigger",
+      "deployment": "43542920-ccc5-4c67-9f0c-d02acd703d56",
+      "payer": "GAUN5ZLMDA5M2453OTB5JZQ7VWHRJAEGK6PTTW3GRBUXXC3G7J4KBGQY",
+      "recipient": "GBY5FTBENQLTPFLLCMVRQ7K7XMZODKMNVXKYRV4ZFZZLM464NDEJQVQA",
+      "deployTransaction": {
+        "hash": "e0a935160c94f4f5d8a2271acb31ac03bed533a7aa5724ccf9f40d3379a1eb89",
+        "horizonSuccessful": true,
+        "rpcStatus": "SUCCESS",
+        "ledger": 6308237,
+        "createdAt": "2026-12-18T03:34:00Z",
+        "sourceAccount": "GAUN5ZLMDA5M2453OTB5JZQ7VWHRJAEGK6PTTW3GRBUXXC3G7J4KBGQY",
+        "feeChargedStroops": "586242",
+        "stellarExpert": "https://stellar.expert/explorer/testnet/tx/e0a935160c94f4f5d8a2271acb31ac03bed533a7aa5724ccf9f40d3379a1eb89"
+      },
+      "paymentTransaction": {
+        "hash": "c5a338d402091ac88fc3a6fe08c677afcd5d47e653a03568132362095bab3ae8",
+        "horizonSuccessful": true,
+        "rpcStatus": "SUCCESS",
+        "ledger": 6308241,
+        "createdAt": "2026-12-18T03:34:20Z",
+        "sourceAccount": "GAUN5ZLMDA5M2453OTB5JZQ7VWHRJAEGK6PTTW3GRBUXXC3G7J4KBGQY",
+        "feeChargedStroops": "1133373",
+        "stellarExpert": "https://stellar.expert/explorer/testnet/tx/c5a338d402091ac88fc3a6fe08c677afcd5d47e653a03568132362095bab3ae8"
+      },
+      "contracts": {
+        "trigger": {
+          "contractId": "CBA3SHTJDYYXLIL4WXIKJBVLX5GXB5AILE5CLNPTIYHEHORD7PXI2NIQ",
+          "wasmHash": "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CBA3SHTJDYYXLIL4WXIKJBVLX5GXB5AILE5CLNPTIYHEHORD7PXI2NIQ"
+        },
+        "payer": {
+          "contractId": "CB6CTP626HJWVO4YQK2YFHWSXVKT7WF7BFVNNT74BNKFLUUOWYWRVXJW",
+          "wasmHash": "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CB6CTP626HJWVO4YQK2YFHWSXVKT7WF7BFVNNT74BNKFLUUOWYWRVXJW"
+        }
+      },
+      "recipientDeltaStroops": "10000000",
+      "payerDeltaStroops": "-11133373",
+      "accounting": "recipient received exactly 10000000; payer paid 10000000 + fee 1133373",
+      "result": "PASS"
+    },
+    "3b-regression-execution-v1-pay": {
+      "what": "Regression: an execution-v1 Pay flow deploys (the app trusts the new trigger as execution-capable, #1280) and takes a hosted-form payment through execute_v1, which is unchanged",
+      "deployment": "22be3f23-2762-4d5f-b434-bda6192e1fbc",
+      "function": "execute_v1",
+      "payer": "GCGVHVLXWOMD5SEJMIP2UH7YBRCKIB4EQRBPAVB2KUD3ZUWXR6BGXQCS",
+      "recipient": "GBDD4JMVTF564C7UBKQDOX3GJJCIGUZYUNI7K7ABCTQSHLNVQBWJWO3R",
+      "deployTransaction": {
+        "hash": "fcba6664da8ba88836819b25b4c6763c619d5aa61ada25fd69998d8c750fa501",
+        "horizonSuccessful": true,
+        "rpcStatus": "SUCCESS",
+        "ledger": 6308269,
+        "createdAt": "2026-12-18T03:36:40Z",
+        "sourceAccount": "GCGVHVLXWOMD5SEJMIP2UH7YBRCKIB4EQRBPAVB2KUD3ZUWXR6BGXQCS",
+        "feeChargedStroops": "931610",
+        "stellarExpert": "https://stellar.expert/explorer/testnet/tx/fcba6664da8ba88836819b25b4c6763c619d5aa61ada25fd69998d8c750fa501"
+      },
+      "paymentTransaction": {
+        "hash": "cba5b15bd0b3607542ce284c228f9a7c3fde3f1de6edeb773af906dbadbea217",
+        "horizonSuccessful": true,
+        "rpcStatus": "SUCCESS",
+        "ledger": 6308274,
+        "createdAt": "2026-12-18T03:37:05Z",
+        "sourceAccount": "GCGVHVLXWOMD5SEJMIP2UH7YBRCKIB4EQRBPAVB2KUD3ZUWXR6BGXQCS",
+        "feeChargedStroops": "1139040",
+        "stellarExpert": "https://stellar.expert/explorer/testnet/tx/cba5b15bd0b3607542ce284c228f9a7c3fde3f1de6edeb773af906dbadbea217"
+      },
+      "contracts": {
+        "trigger": {
+          "contractId": "CBNFHLJJSQMIH3AURPGGBLDYAUQV47BREJZU2ME7JTZEVEL6UIN2NN2Y",
+          "wasmHash": "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CBNFHLJJSQMIH3AURPGGBLDYAUQV47BREJZU2ME7JTZEVEL6UIN2NN2Y"
+        },
+        "payer": {
+          "contractId": "CBQSX6N3GO7OFFP27XYMGLVS72TA5CFLNRA3W25RN7CRFYQREE7PFIPL",
+          "wasmHash": "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
+          "stellarExpert": "https://stellar.expert/explorer/testnet/contract/CBQSX6N3GO7OFFP27XYMGLVS72TA5CFLNRA3W25RN7CRFYQREE7PFIPL"
+        }
+      },
+      "recipientDeltaStroops": "10000000",
+      "result": "PASS"
+    }
+  }
+}
