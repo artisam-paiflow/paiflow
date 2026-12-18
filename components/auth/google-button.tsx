@@ -174,16 +174,28 @@ export default function GoogleButton({
           checked={acceptTerms}
           onChange={(event) => setAcceptTerms(event.target.checked)}
           disabled={busy}
-          className="mt-1"
+          className="accent-primary mt-1 h-4 w-4 shrink-0"
         />
         <span>
           I agree to the{" "}
-          <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="text-primary">
+          <a
+            href={TERMS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-4"
+          >
             Terms of Service
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>{" "}
           and the{" "}
-          <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="text-primary">
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-4"
+          >
             Privacy Policy
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
           .
         </span>

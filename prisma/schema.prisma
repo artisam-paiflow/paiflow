@@ -149,10 +149,12 @@ model User {
   /// an account may only deploy `SANDBOX_TEMPLATE_KINDS`: pipelines its own
   /// wallet signs end to end, never one the relayer later acts on.
   walletSignedOnly Boolean   @default(false)
-  /// When and which Terms of Service version a Google sign-up accepted
-  /// (`lib/auth/terms.ts`, #1293). Null for accounts created before the step.
+  /// When and which Terms of Service and Privacy Policy versions a Google
+  /// sign-up accepted (`lib/auth/terms.ts`, #1293). Null for accounts created
+  /// before the step.
   termsAcceptedAt  DateTime?
   termsVersion     String?
+  privacyVersion   String?
 
   googleIdentities    GoogleIdentity[]
   googleLinkIntents   GoogleLinkIntent[]
@@ -911,15 +913,17 @@ model GoogleSignupCode {
 
 // A single browser authorization, never the reusable invitation itself.
 model GoogleSignupIntent {
-  username     String?
-  id           String            @id @default(uuid()) @db.Uuid
-  tokenHash    String            @unique
+  username       String?
+  id             String            @id @default(uuid()) @db.Uuid
+  tokenHash      String            @unique
+  /// The Terms and Privacy versions accepted on the signup form; both are
+  /// required at account creation.
+  termsVersion   String?
+  privacyVersion String?
   /// Null when the sign-up used no access code (`GOOGLE_SIGNUP_REQUIRES_CODE=false`).
-  /// The Terms version accepted on the signup form; required at account creation.
-  termsVersion String?
-  codeId       String?           @db.Uuid
-  expiresAt    DateTime
-  code         GoogleSignupCode? @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  codeId         String?           @db.Uuid
+  expiresAt      DateTime
+  code           GoogleSignupCode? @relation(fields: [codeId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
   @@index([codeId])

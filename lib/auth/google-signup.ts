@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { GoogleUsernameSchema } from "@/lib/auth/google-username";
-import { TERMS_REQUIRED_MESSAGE, TERMS_VERSION } from "@/lib/auth/terms";
+import { PRIVACY_VERSION, TERMS_REQUIRED_MESSAGE, TERMS_VERSION } from "@/lib/auth/terms";
 
 export const GOOGLE_SIGNUP_COOKIE =
   process.env.NODE_ENV === "production" ? "__Host-paiflow.google-signup" : "paiflow.google-signup";
@@ -97,6 +97,7 @@ export async function createGoogleSignupIntent(codeInput: unknown, previousToken
           codeId: null,
           username: parsed.username,
           termsVersion: TERMS_VERSION,
+          privacyVersion: PRIVACY_VERSION,
           expiresAt: new Date(Date.now() + GOOGLE_SIGNUP_INTENT_MS),
         },
       });
@@ -126,6 +127,7 @@ export async function createGoogleSignupIntent(codeInput: unknown, previousToken
         codeId: code.id,
         username: parsed.username,
         termsVersion: TERMS_VERSION,
+        privacyVersion: PRIVACY_VERSION,
         expiresAt: new Date(
           Math.min(Date.now() + GOOGLE_SIGNUP_INTENT_MS, code.expiresAt.getTime()),
         ),

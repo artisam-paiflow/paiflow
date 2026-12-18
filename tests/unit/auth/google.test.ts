@@ -12,7 +12,7 @@ import {
 import { analyticsContext } from "@/lib/analytics/context";
 import { eventProperties } from "@/lib/analytics/event-policy";
 import { CreateAnalyticsAccountSchema } from "@/lib/analytics/account-schema";
-import { TERMS_VERSION } from "@/lib/auth/terms";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/auth/terms";
 
 const uuidControl = vi.hoisted(() => ({ values: [] as string[] }));
 vi.mock("node:crypto", async (original) => {
@@ -81,6 +81,7 @@ describe("Google identity persistence (scratch Postgres)", () => {
       email: p.email,
       walletSignedOnly: false,
       termsVersion: TERMS_VERSION,
+      privacyVersion: PRIVACY_VERSION,
     });
     expect(user.termsAcceptedAt).toBeInstanceOf(Date);
     expect(CreateAnalyticsAccountSchema.shape.username.safeParse(user.username).success).toBe(true);

@@ -195,8 +195,11 @@ describe("Terms acceptance at Google sign-up (#1293)", () => {
       .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
     vi.stubGlobal("fetch", fetchMock);
     render(<GoogleButton signup codeScreen codeRequired={false} />);
-    const terms = screen.getByRole("link", { name: "Terms of Service" });
-    const privacy = screen.getByRole("link", { name: "Privacy Policy" });
+    const terms = screen.getByRole("link", { name: /^Terms of Service\s*\(opens in a new tab\)$/ });
+    const privacy = screen.getByRole("link", { name: /^Privacy Policy\s*\(opens in a new tab\)$/ });
+    // Marked by underline, not colour alone (WCAG 1.4.1).
+    expect(terms.className).toContain("underline");
+    expect(privacy.className).toContain("underline");
     expect(terms.getAttribute("href")).toBe("https://beta.paiflow.xyz/terms.html");
     expect(privacy.getAttribute("href")).toBe("https://beta.paiflow.xyz/privacy.html");
     expect(terms.getAttribute("rel")).toContain("noopener");

@@ -27,7 +27,7 @@ import { POST as validate } from "@/app/api/auth/google/signup/route";
 import { GET as list, POST as create } from "@/app/api/admin/google-signup-codes/route";
 import { PATCH as disable } from "@/app/api/admin/google-signup-codes/[id]/route";
 import { AppError } from "@/lib/errors";
-import { GOOGLE_SIGNUP_COOKIE } from "@/lib/auth/google-signup";
+import { GOOGLE_SIGNUP_COOKIE, GoogleSignupSchema } from "@/lib/auth/google-signup";
 function request(path: string, origin = "https://app.example", cookie?: string) {
   return new NextRequest(`https://app.example${path}`, {
     method: "POST",
@@ -70,6 +70,31 @@ describe("Google invitation API security", () => {
         limit: 10,
       }),
     );
+  });
+  it("refuses a sign-up that did not accept the Terms, naming the field (#1293)", async () => {
+    // Run the real schema, as createGoogleSignupIntent does before anything else.
+    h.intent.mockImplementation(async (input: unknown) => {
+      GoogleSignupSchema.parse(input);
+      return "browser-grant";
+    });
+    for (const body of [{ code: "x" }, { code: "x", acceptTerms: false }]) {
+      const response = await validate(
+        new NextRequest("https://app.example/api/auth/google/signup", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "https://app.example" },
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(response.status).toBe(422);
+      const json = (await response.json()) as {
+        error: { code: string; fields: Record<string, string[]> };
+      };
+      expect(json.error.code).toBe("VALIDATION");
+      expect(json.error.fields.acceptTerms).toEqual([
+        "Accept the Terms of Service and Privacy Policy to continue.",
+      ]);
+      expect(response.cookies.get(GOOGLE_SIGNUP_COOKIE)?.value).toBe("");
+    }
   });
   it("persists the same browser attempt budget across invalid requests", async () => {
     h.intent.mockRejectedValue(new AppError("VALIDATION", "This code is disabled."));

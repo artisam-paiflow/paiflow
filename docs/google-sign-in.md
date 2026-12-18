@@ -117,12 +117,15 @@ Every new Google account accepts the [Terms of Service](https://beta.paiflow.xyz
 a code (#1293). The checkbox is required in the form and by the server (`acceptTerms: true` in
 `GoogleSignupSchema`).
 
-- The grant carries `TERMS_VERSION` (`lib/auth/terms.ts`, the Terms page's "Last updated" date).
-  Account creation copies it to `User.termsVersion` with `User.termsAcceptedAt`, and writes a
-  `TERMS_ACCEPTED` audit entry.
-- A grant without a version (from before this step) sends the person back to Complete your signup.
+- The grant carries `TERMS_VERSION` and `PRIVACY_VERSION` (`lib/auth/terms.ts`: each page's
+  "Last updated" date). Account creation copies both to `User.termsVersion` and
+  `User.privacyVersion` with `User.termsAcceptedAt`, and writes a `TERMS_ACCEPTED` audit entry
+  holding both versions.
+- A grant without both versions (from before this step) sends the person back to Complete your
+  signup.
 - Existing accounts are not asked again; their terms fields stay null.
-- When the Terms change, update `TERMS_VERSION` in the same release.
+- When either page changes, update its version in the same change. `tests/unit/auth/terms.test.ts`
+  fails while a version and its page's "LAST UPDATED" date disagree.
 
 ## Linking and recovery
 

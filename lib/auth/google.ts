@@ -231,6 +231,7 @@ export async function resolveGoogleUser(
           if (
             !intent ||
             !intent.termsVersion ||
+            !intent.privacyVersion ||
             intent.expiresAt <= new Date() ||
             (intent.code
               ? intent.code.disabledAt || intent.code.expiresAt <= new Date()
@@ -269,6 +270,7 @@ export async function resolveGoogleUser(
               walletSignedOnly: !intent.code,
               termsAcceptedAt: new Date(),
               termsVersion: intent.termsVersion,
+              privacyVersion: intent.privacyVersion,
               analyticsAudience: "EXTERNAL",
               googleIdentities: { create: { provider: "google", providerAccountId: profile.sub } },
             },
@@ -284,7 +286,11 @@ export async function resolveGoogleUser(
             data: {
               userId: user.id,
               action: "TERMS_ACCEPTED",
-              metadata: { version: intent.termsVersion, method: "google" },
+              metadata: {
+                termsVersion: intent.termsVersion,
+                privacyVersion: intent.privacyVersion,
+                method: "google",
+              },
             },
           });
           return user;
