@@ -40,7 +40,7 @@
 
 - [Paiflow — Instawards Sprint 2](instawards/sprint-2/README.md)
 - [Sprint 2 evidence handoff](instawards/sprint-2/handoff.md)
-- [Sprint 2 Statement of Work](instawards-sprint-2-sow.md)
+- [Sprint 2 Statement of Work](instawards/sprint-2/sow.md)
 - [Sprint 2 week 1](instawards/sprint-2/week-1.md)
 - [Sprint 2 week 2](instawards/sprint-2/week-2.md)
 - [Sprint 2 week 3](instawards/sprint-2/week-3.md)

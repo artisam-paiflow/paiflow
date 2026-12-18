@@ -1,0 +1,5 @@
+# GitBook space for Instawards Sprint 2, synced from this directory (its project
+# directory in GitBook). The Sprint 1 book is docs/.gitbook.yaml.
+structure:
+  readme: README.md
+  summary: SUMMARY.md

@@ -69,7 +69,7 @@ describe("sprint config", () => {
     expect(s2).toMatchObject({
       sprint: 2,
       evidenceDir: "docs/instawards/sprint-2/evidence",
-      sowPath: "docs/instawards-sprint-2-sow.md",
+      sowPath: "docs/instawards/sprint-2/sow.md",
       archiveFlows: null,
     });
     expect(s2.start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -80,9 +80,7 @@ describe("sprint config", () => {
     expect(linkFromEvidence(SPRINTS[1], SPRINTS[1].sowPath)).toBe(
       "../../instawards-phase-1-sow.md",
     );
-    expect(linkFromEvidence(SPRINTS[2], SPRINTS[2].sowPath)).toBe(
-      "../../../instawards-sprint-2-sow.md",
-    );
+    expect(linkFromEvidence(SPRINTS[2], SPRINTS[2].sowPath)).toBe("../sow.md");
   });
 
   it("names where the metrics snapshot's swapper flows are listed", () => {

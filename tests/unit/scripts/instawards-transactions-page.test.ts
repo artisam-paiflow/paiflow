@@ -57,7 +57,7 @@ describe("renderPage, Sprint 2", () => {
   });
 
   it("links the Sprint 2 SOW, not the phase 1 SOW", () => {
-    expect(page).toContain("](../../../instawards-sprint-2-sow.md)");
+    expect(page).toContain("](../sow.md)");
     expect(page).not.toContain("instawards-phase-1-sow");
   });
 
