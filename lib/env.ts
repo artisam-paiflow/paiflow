@@ -180,6 +180,9 @@ const EnvSchema = z.object({
   // rebuild) applies a change. See lib/feature-flags.ts.
   FEATURE_AI_ASSISTANT_ENABLED: featureSwitch,
   FEATURE_ORACLE_CONDITION_ENABLED: featureSwitch,
+  // UI only: shows or hides the private templates screens and links. The
+  // /api/flow-templates and /api/v1 template routes are not affected.
+  FEATURE_PRIVATE_TEMPLATES_UI_ENABLED: featureSwitch,
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url().optional(),
   // Network is pinned per environment: staging/dev = testnet, prod = mainnet.

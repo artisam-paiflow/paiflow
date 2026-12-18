@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requirePageSession } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { privateTemplatesUiEnabled } from "@/lib/features";
 import Topbar from "@/components/app/topbar";
 import TemplateManager from "@/components/flow-templates/template-manager";
 
@@ -13,7 +14,7 @@ export default async function FlowTemplatesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requirePageSession();
-  if (user.role === "SANDBOX") notFound();
+  if (user.role === "SANDBOX" || !privateTemplatesUiEnabled()) notFound();
   const query = await searchParams;
   const seed = z.uuid().safeParse(query.flowId);
   return (
