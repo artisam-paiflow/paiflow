@@ -5,6 +5,13 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
+  leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
+  recording, a short survey), its designed PDF, 50 unique scenario cards whose
+  flows pass `validateFlow`, the survey spec and an organiser checklist. The
+  September guides stay, marked superseded, because Sprint 1 evidence links to
+  them.
+
 - `pnpm instawards:metrics` and `pnpm instawards:transactions` take
   `--sprint=1|2` from a shared `scripts/instawards-sprint.ts` config. The
   default stays Sprint 1, so existing runs and outputs are unchanged; Sprint 2

@@ -1,5 +1,9 @@
 # Paiflow alpha testing guide
 
+> **Superseded.** This guide is from the September 2026 alpha round and is kept because that
+> round's metrics and evidence refer to it. The current round uses the
+> [round 2 guide](alpha-round-2/guide.md).
+
 Thanks for helping test Paiflow. This guide takes **about 75 minutes** end to end: around 20 minutes
 of setup, about 50 minutes of test cases, then the closing questions. You don't need to know how to
 code.

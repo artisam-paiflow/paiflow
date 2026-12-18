@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paiflow Alpha Test — Round 2</title>
+<style>
+@font-face { font-family: "Space Grotesk"; src: url("../../homepage/fonts/space-grotesk-latin.woff2") format("woff2"); font-weight: 300 700; }
+@font-face { font-family: "Geist"; src: url("../../homepage/fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../homepage/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; }
+
+:root {
+  --ink: #17151a;
+  --muted: #5d5660;
+  --line: #ece6e9;
+  --pink: #e0005f;
+  --pink-soft: #fff0f5;
+  --pink-tint: #ffb1c4;
+  --blue: #0079c2;
+  --blue-soft: #eef7ff;
+  --amber: #b77900;
+  --amber-soft: #fff7e3;
+  --dark: #131313;
+  --panel: #f7f5f6;
+}
+
+@page { size: A4; margin: 17mm 17mm 18mm; }
+@page cover { margin: 0; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Geist", system-ui, sans-serif;
+  font-size: 10.2pt;
+  line-height: 1.55;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+h1, h2, h3, .display { font-family: "Space Grotesk", "Geist", sans-serif; letter-spacing: -0.01em; }
+p { margin: 0 0 8pt; }
+strong { font-weight: 650; }
+a { color: var(--blue); text-decoration: none; border-bottom: 1px solid rgba(0,121,194,.35); }
+code, .mono { font-family: "JetBrains Mono", monospace; }
+code {
+  font-size: 8.6pt;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.5pt 4pt;
+  word-break: break-all;
+}
+.ui {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 8.4pt;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #d9d0d5;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4pt;
+  white-space: nowrap;
+}
+
+/* ---------- cover ---------- */
+.cover {
+  page: cover;
+  height: 297mm;
+  width: 210mm;
+  background-color: #0e0e0e;
+  background-image:
+    linear-gradient(rgba(255,177,196,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,177,196,.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: #e5e2e1;
+  padding: 26mm 22mm 22mm;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  break-after: page;
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  right: -60mm; top: 60mm;
+  width: 170mm; height: 170mm;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,74,141,.28), rgba(255,74,141,0) 65%);
+}
+.brand { display: flex; align-items: center; gap: 10pt; position: relative; z-index: 1; }
+.brand svg { width: 34pt; height: 34pt; }
+.brand span { font-family: "Space Grotesk"; font-weight: 700; font-size: 17pt; color: #fff; letter-spacing: -.01em; }
+.cover-body { margin-top: auto; position: relative; z-index: 1; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6pt;
+  font-family: "JetBrains Mono"; font-size: 8pt; font-weight: 700; letter-spacing: .12em;
+  padding: 3pt 8pt; border-radius: 4px;
+}
+.chip-testnet { color: #ffb1c4; background: rgba(255,177,196,.1); border: 1px solid rgba(255,177,196,.3); }
+.chip-testnet::before { content: ""; width: 5pt; height: 5pt; border-radius: 50%; background: #ffb1c4; box-shadow: 0 0 6px #ffb1c4; }
+.cover h1 { font-size: 46pt; line-height: 1.02; margin: 14pt 0 10pt; color: #fff; font-weight: 700; }
+.cover h1 em { font-style: normal; color: #ffb1c4; }
+.cover .lede { font-size: 12.5pt; color: #cfc7c9; max-width: 125mm; margin-bottom: 18pt; }
+.facts { display: flex; gap: 22pt; margin: 0 0 26pt; }
+.facts div { border-left: 2px solid rgba(255,177,196,.45); padding-left: 9pt; }
+.facts b { display: block; font-family: "Space Grotesk"; font-size: 15pt; color: #fff; font-weight: 700; }
+.facts span { font-family: "JetBrains Mono"; font-size: 7.5pt; letter-spacing: .1em; color: #a99ea2; text-transform: uppercase; }
+.cover-links { display: flex; gap: 10pt; }
+.btn {
+  display: inline-block; border: none;
+  font-family: "JetBrains Mono"; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em;
+  padding: 7pt 13pt; border-radius: 6px;
+}
+.btn-primary { background: #ffb1c4; color: #65002e; }
+.btn-ghost { color: #98cbff; border: 1px solid rgba(152,203,255,.5); }
+.cover-foot { position: relative; z-index: 1; margin-top: 22pt; font-family: "JetBrains Mono"; font-size: 7.5pt; color: #8a8084; letter-spacing: .08em; }
+
+/* ---------- layout ---------- */
+.page-break { break-before: page; }
+.kicker { font-family: "JetBrains Mono"; font-size: 7.6pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--pink); }
+.section-head { break-after: avoid; display: flex; align-items: baseline; gap: 12pt; margin: 0 0 12pt; padding-bottom: 9pt; border-bottom: 2px solid var(--ink); }
+.section-head .num { font-family: "Space Grotesk"; font-weight: 700; font-size: 30pt; line-height: 1; color: var(--pink); }
+.section-head h2 { font-size: 21pt; line-height: 1.1; margin: 0; font-weight: 700; }
+h3 { font-size: 12.5pt; margin: 18pt 0 7pt; font-weight: 700; display: flex; align-items: center; gap: 7pt; break-after: avoid; }
+h3 .tag { font-family: "JetBrains Mono"; font-size: 7.5pt; font-weight: 700; color: var(--pink); background: var(--pink-soft); border-radius: 4px; padding: 1pt 5pt; }
+
+/* intro page */
+.intro-grid { display: grid; grid-template-columns: 1fr; gap: 10pt; }
+.lead { font-size: 11.5pt; line-height: 1.55; }
+
+/* callouts */
+.callout { border-radius: 8px; padding: 10pt 12pt; margin: 10pt 0 12pt; break-inside: avoid; border-left: 4px solid; }
+.callout p:last-child { margin-bottom: 0; }
+.callout .label { font-family: "JetBrains Mono"; font-size: 7.4pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; display: block; margin-bottom: 3pt; }
+.callout.warn { background: var(--amber-soft); border-color: #ffba20; }
+.callout.warn .label { color: var(--amber); }
+.callout.tip { background: var(--blue-soft); border-color: #00a2fd; }
+.callout.tip .label { color: var(--blue); }
+.callout.note { background: var(--panel); border-color: #cfc5ca; }
+.callout.note .label { color: var(--muted); }
+
+/* contents */
+.toc { list-style: none; padding: 0; margin: 6pt 0 0; }
+.toc li { display: grid; grid-template-columns: 26pt 1fr; gap: 6pt; padding: 8pt 0; border-bottom: 1px solid var(--line); }
+.toc .n { font-family: "Space Grotesk"; font-weight: 700; font-size: 14pt; color: var(--pink); line-height: 1.2; }
+.toc a { color: var(--ink); border: none; font-family: "Space Grotesk"; font-weight: 600; font-size: 12pt; }
+.toc small { display: block; color: var(--muted); font-size: 9pt; }
+
+/* steps */
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 6pt 0 10pt; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 0 26pt; margin: 0 0 8pt; break-inside: avoid; }
+ol.steps > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0.5pt;
+  width: 17pt; height: 17pt; border-radius: 50%;
+  background: var(--ink); color: #fff;
+  font-family: "Space Grotesk"; font-weight: 700; font-size: 8.8pt;
+  display: flex; align-items: center; justify-content: center;
+}
+ul.plain { margin: 4pt 0 4pt; padding-left: 14pt; }
+ul.plain li { margin: 1.5pt 0; }
+ul.plain li::marker { color: var(--pink); }
+
+/* checks */
+ul.checks { list-style: none; padding: 0; margin: 5pt 0 2pt; }
+ul.checks li { position: relative; padding: 2.5pt 0 2.5pt 19pt; color: #2b262d; }
+ul.checks li::before {
+  content: ""; position: absolute; left: 0; top: 4.2pt;
+  width: 10pt; height: 10pt; border: 1.5px solid var(--pink); border-radius: 3px; background: #fff;
+}
+.checks-block { background: var(--pink-soft); border-radius: 8px; padding: 6pt 10pt 6pt; margin: 8pt 0 12pt; break-inside: avoid; }
+.checks-block .label { font-family: "JetBrains Mono"; font-size: 7.2pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pink); }
+
+/* glossary list (builder tour) */
+.tour { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; margin: 8pt 0 12pt; }
+.tour div { border: 1px solid var(--line); border-radius: 8px; padding: 8pt 10pt; break-inside: avoid; background: #fff; }
+.tour b { display: block; font-family: "Space Grotesk"; font-size: 10.5pt; margin-bottom: 1pt; }
+.tour em { font-style: normal; font-family: "JetBrains Mono"; font-size: 7pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-left: 3pt; }
+.tour p { margin: 0; font-size: 9.2pt; color: #3c3540; }
+
+/* test cards */
+.test { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 14pt; overflow: hidden; }
+.test-head { background: var(--dark); color: #fff; padding: 10pt 14pt; display: flex; align-items: center; gap: 10pt; break-after: avoid; }
+.test-id { font-family: "JetBrains Mono"; font-weight: 700; font-size: 9pt; color: #65002e; background: #ffb1c4; border-radius: 5px; padding: 2pt 7pt; }
+.test-head h3 { margin: 0; color: #fff; font-size: 13pt; }
+.test-body { padding: 10pt 14pt 4pt; }
+.goal { font-size: 9.6pt; color: var(--muted); border-bottom: 1px dashed var(--line); padding-bottom: 7pt; margin-bottom: 8pt; }
+.goal b { color: var(--pink); font-family: "JetBrains Mono"; font-size: 7.6pt; letter-spacing: .12em; text-transform: uppercase; margin-right: 4pt; }
+.test-body ul.checks { margin-top: 3pt; }
+
+/* break-it grid */
+.breakit { break-inside: avoid; margin: 6pt 0 10pt; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.breakit .row { display: grid; grid-template-columns: 16pt 1fr 1fr; gap: 10pt; padding: 7pt 10pt; border-top: 1px solid var(--line); break-inside: avoid; }
+.breakit .row:first-child { border-top: none; }
+.breakit .hdr { background: var(--panel); font-family: "JetBrains Mono"; font-size: 7.2pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 5pt 10pt; }
+.breakit .l { font-family: "Space Grotesk"; font-weight: 700; color: var(--pink); }
+.breakit .exp { color: #3c3540; }
+
+/* not in scope */
+.scope { list-style: none; padding: 0; margin: 8pt 0; }
+.scope li { display: grid; grid-template-columns: 1fr auto; gap: 12pt; align-items: start; padding: 8pt 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.scope li p { margin: 0; }
+.scope .off { font-family: "JetBrains Mono"; font-size: 7pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid #d9d0d5; border-radius: 4px; padding: 1pt 5pt; white-space: nowrap; margin-top: 2pt; }
+
+/* known issues */
+.issues { list-style: none; padding: 0; margin: 8pt 0; display: grid; gap: 7pt; }
+.issues li { background: var(--panel); border-radius: 8px; padding: 8pt 11pt; break-inside: avoid; }
+.issues li p { margin: 0; }
+
+/* troubleshooting */
+.trouble { margin: 8pt 0; display: grid; gap: 7pt; }
+.trouble .item { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; break-inside: avoid; }
+.trouble .see, .trouble .try { padding: 8pt 11pt; }
+.trouble .see { background: var(--panel); }
+.trouble .k { display: block; font-family: "JetBrains Mono"; font-size: 7pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 2pt; }
+.trouble .see .k { color: var(--muted); }
+.trouble .try .k { color: var(--pink); }
+
+/* report */
+.report-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; margin: 10pt 0 14pt; }
+.report-card { border-radius: 10px; padding: 13pt 14pt; break-inside: avoid; }
+.report-card.bug { background: var(--dark); color: #e5e2e1; }
+.report-card.survey { background: var(--pink-soft); border: 1px solid #ffd3e0; }
+.report-card h3 { margin: 0 0 4pt; font-size: 13pt; }
+.report-card.bug h3 { color: #fff; }
+.report-card p { font-size: 9.4pt; margin-bottom: 8pt; }
+.report-card .url { font-family: "JetBrains Mono"; font-size: 8.5pt; font-weight: 700; border: none; }
+.report-card.bug .url { color: #ffb1c4; }
+.report-card.survey .url { color: var(--pink); }
+.thanks { font-family: "Space Grotesk"; font-weight: 700; font-size: 22pt; margin-top: 16pt; }
+.thanks span { color: var(--pink); }
+
+/* ---------- added: screenshots, interview, artifacts, template ---------- */
+ul.shots { list-style: none; padding: 0; margin: 4pt 0 2pt; }
+ul.shots li { position: relative; padding: 2.5pt 0 2.5pt 32pt; font-size: 9.3pt; color: #3c3540; }
+ul.shots li::before {
+  content: "SHOT"; position: absolute; left: 0; top: 3.6pt;
+  font-family: "JetBrains Mono"; font-size: 6.4pt; font-weight: 700; letter-spacing: .1em;
+  color: var(--pink); background: var(--pink-soft); border: 1px solid #ffd3e0;
+  border-radius: 3px; padding: 0.5pt 3.5pt;
+}
+ul.shots code { background: #fff; font-size: 8.2pt; }
+
+.callout.ask { background: #faf3ff; border-color: #9b5de5; }
+.callout.ask .label { color: #7a2fd0; }
+
+.payout { background: var(--dark); border-radius: 10px; padding: 13pt 16pt; margin: 6pt 0 12pt;
+  display: flex; align-items: baseline; gap: 13pt; break-inside: avoid; }
+.payout b { font-family: "Space Grotesk"; font-weight: 700; font-size: 29pt; color: #ffb1c4; line-height: 1; }
+.payout span { font-size: 10.2pt; color: #cfc7c9; }
+.artifacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; margin: 4pt 0 12pt; }
+.artifacts div { border: 1px solid var(--line); border-radius: 9px; padding: 10pt 12pt; background: #fff; break-inside: avoid; }
+.artifacts .box { display: block; width: 11pt; height: 11pt; border: 1.5px solid var(--pink); border-radius: 3px; margin-bottom: 6pt; }
+.artifacts b { display: block; font-family: "Space Grotesk"; font-size: 10.4pt; margin-bottom: 1pt; }
+.artifacts p { margin: 0; font-size: 8.9pt; color: var(--muted); }
+
+ol.qs { padding-left: 16pt; margin: 8pt 0; }
+ol.qs li { margin: 0 0 7pt; padding-left: 3pt; break-inside: avoid; }
+ol.qs li::marker { font-family: "Space Grotesk"; font-weight: 700; color: var(--pink); }
+
+pre.template {
+  font-family: "JetBrains Mono", monospace; font-size: 7.3pt; line-height: 1.52;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10pt 12pt; white-space: pre-wrap; color: #2b262d; margin: 8pt 0;
+}
+.report-card.submit { background: var(--pink-soft); border: 1px solid #ffd3e0; }
+.report-card.submit h3 { color: var(--ink); }
+.report-card.submit .url { color: var(--pink); }
+</style>
+</head>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#0e0e0e" stroke="rgba(255,177,196,.25)"/>
+      <g stroke="#ffb1c4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <polyline points="6,7 10,11 6,15"/>
+        <polyline points="13,11 17,15 13,19" opacity="0.78"/>
+        <polyline points="20,15 24,19 20,23" opacity="0.55"/>
+      </g>
+    </svg>
+    <span>Paiflow</span>
+  </div>
+
+  <div class="cover-body">
+    <span class="chip chip-testnet">STELLAR TESTNET</span>
+    <h1>Alpha<br><em>Test</em></h1>
+    <p class="lede">Thanks for helping test Paiflow. Set up a test wallet, then record yourself building and paying the flow on your scenario card. No coding needed, and there is nothing to get right.</p>
+    <div class="facts">
+      <div><b>~35 min</b><span>End to end</span></div>
+      <div><b>15 min</b><span>Recorded</span></div>
+      <div><b>4</b><span>Steps</span></div>
+      <div><b>₱100</b><span>Incentive</span></div>
+    </div>
+    <div class="cover-links">
+      <a class="btn btn-primary" href="https://beta.paiflow.xyz">BETA.PAIFLOW.XYZ ↗</a>
+      <a class="btn btn-ghost" href="[SURVEY LINK]">SURVEY ↗</a>
+    </div>
+  </div>
+  <div class="cover-foot">BETA.PAIFLOW.XYZ · ALPHA ROUND 2 · DECEMBER 2026</div>
+</section>
+
+<!-- ================= INTRO ================= -->
+<section>
+  <div class="kicker">Welcome</div>
+  <h2 class="display" style="font-size:24pt;margin:4pt 0 10pt;line-height:1.1">Before you begin</h2>
+  <p class="lead">This takes <strong>about 35 minutes</strong>: 12 minutes of setup, a <strong>15-minute recording</strong> of you using the app, and a short survey. The incentive is <strong>₱100</strong>.</p>
+  <p><strong>What Paiflow is.</strong> A way to build payment flows without code. You connect blocks — “when money arrives”, “pay someone”, “split it”, “convert it” — and Paiflow turns them into contracts on the Stellar network. Your own wallet approves everything.</p>
+  <p><strong>Your scenario card.</strong> Together with your login, we sent you a <strong>scenario card</strong>: a short real-life situation, like “a customer pays your shop; 60% goes to you and 40% to your partner”. Every tester has a different one. You’ll build a flow that does what your card says.</p>
+
+  <div class="callout note">
+    <span class="label">We are testing Paiflow, not you</span>
+    <p>We want to find where people get stuck. Mistakes, wrong turns and “I don’t get this” are exactly what we need, so there is nothing to get right.</p>
+  </div>
+
+  <div class="callout warn">
+    <span class="label">Testnet only</span>
+    <p><strong>Everything here runs on Stellar testnet.</strong> Testnet money is free and worthless. You will never be asked for real funds, a card number, or a recovery phrase. If anything asks you for one, stop and tell us.</p>
+  </div>
+
+  <h3>What you need</h3>
+  <ul class="plain">
+    <li>A <strong>laptop or desktop</strong> with <strong>Chrome</strong> or <strong>Brave</strong>.</li>
+    <li>Your <strong>username</strong>, <strong>password</strong> and <strong>scenario card</strong> (sent to you).</li>
+    <li>A <strong>screen recorder that captures your whole screen and your microphone</strong>. Any tool is fine: on <strong>Windows 11</strong>, Snipping Tool → <strong>Record</strong> (or <span class="ui">Win + Shift + R</span>) with the microphone on; on <strong>macOS</strong>, <span class="ui">Cmd + Shift + 5</span> → <strong>Record Entire Screen</strong>, with your microphone chosen under <strong>Options</strong>; on any system, <a href="https://obsproject.com/">OBS Studio</a> (free).</li>
+  </ul>
+  <div class="callout tip">
+    <span class="label">Record the whole screen</span>
+    <p>Not just one window: Freighter’s pop-ups open in their own small window, and we need to see them.</p>
+  </div>
+
+  <div class="callout note">
+    <span class="label">What we collect</span>
+    <ul class="plain">
+      <li><strong>Your recording</strong>: your screen and your voice (your face only if you choose to show it). We watch it to see where the app was unclear. Close anything private before you start.</li>
+      <li><strong>Usage analytics</strong> (PostHog): which screens and buttons you reach and where errors appear, tied to your test account’s internal ID, not your name.</li>
+      <li><strong>Your wallet’s public addresses and transactions</strong>, public on testnet anyway, linked to your test account. We never see or store a secret key or recovery phrase.</li>
+      <li><strong>Your survey answers</strong>, stored in Google Forms and read by the Paiflow team.</li>
+    </ul>
+    <p>If any of it concerns you, contact us before you start.</p>
+  </div>
+</section>
+
+<!-- ================= PART 1 ================= -->
+<section class="page-break">
+  <div class="section-head"><span class="num">1</span><h2>Set up your wallet <span style="font-weight:400;color:var(--muted);font-size:12pt">· ~12 min · not recorded</span></h2></div>
+  <div class="callout warn">
+    <span class="label">Before you record</span>
+    <p>Freighter shows your recovery phrase during setup, and it must never appear in a video. Do all of Part 1 first.</p>
+  </div>
+
+  <h3><span class="tag">1.1</span> Install Freighter and switch it to testnet</h3>
+  <ol class="steps">
+    <li>Install the <a href="https://www.freighter.app/">Freighter wallet extension</a> and pin it to your toolbar.</li>
+    <li>Open Freighter → <strong>Create new wallet</strong>. Write the recovery phrase down somewhere safe and private.</li>
+    <li>Open the network menu at the top of Freighter and choose <strong>Testnet</strong>.</li>
+  </ol>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Freighter shows <strong>Testnet</strong> at the top.</li></ul></div>
+
+  <h3><span class="tag">1.2</span> Get free testnet XLM</h3>
+  <ol class="steps">
+    <li>In Freighter, copy your address (it starts with <code>G</code>).</li>
+    <li>Open <code>https://friendbot.stellar.org/?addr=YOUR_ADDRESS</code> in a new tab, replacing <code>YOUR_ADDRESS</code>. Freighter may show a <strong>Fund with Friendbot</strong> button instead — it does the same thing.</li>
+  </ol>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Freighter shows <strong>10,000 XLM</strong>. This account is <strong>Main</strong>: it deploys and pays your flow.</li></ul></div>
+
+  <h3><span class="tag">1.3</span> Add two more accounts</h3>
+  <p>The people on your card — a partner, a supplier, a driver — are played by accounts you own.</p>
+  <ol class="steps">
+    <li>In Freighter, open the account menu → <strong>Add a new wallet</strong> (or <strong>Create account</strong>). Name it <strong>Recipient A</strong> and fund it with Friendbot as in 1.2.</li>
+    <li>Do the same for <strong>Recipient B</strong>.</li>
+  </ol>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Main, Recipient A and Recipient B each show 10,000 XLM.</li></ul></div>
+
+  <h3><span class="tag">1.4</span> Let Recipient A and B hold USDC</h3>
+  <p>Some cards convert XLM into <strong>USDC</strong> (a testnet dollar token). An account has to opt in to a token before it can hold it.</p>
+  <ol class="steps">
+    <li>Switch Freighter to <strong>Recipient A</strong>. Open <strong>Manage assets</strong> → <strong>Add an asset</strong> (the wording varies a little between versions).</li>
+    <li>Search for <strong>USDC</strong> and pick the one whose issuer is <code>GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code>. Confirm.</li>
+    <li>Repeat for <strong>Recipient B</strong>, then switch Freighter back to <strong>Main</strong>.</li>
+  </ol>
+  <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Recipient A and Recipient B both list <strong>USDC</strong> with a balance of 0.</li></ul></div>
+
+  <h3><span class="tag">1.5</span> Ready to record</h3>
+  <ul class="checks">
+    <li>The three <code>G…</code> addresses are copied into a note; you’ll paste them into Paiflow.</li>
+    <li>Private tabs, email and chat windows are closed.</li>
+    <li>Your recorder is set to the <strong>whole screen</strong> with the <strong>microphone on</strong>.</li>
+  </ul>
+</section>
+
+<!-- ================= PART 2 ================= -->
+<section class="page-break">
+  <div class="section-head"><span class="num">2</span><h2>Record <span style="font-weight:400;color:var(--muted);font-size:12pt">· ~15 min</span></h2></div>
+  <div class="callout ask">
+    <span class="label">Start recording now</span>
+    <p>Keep it running until the end of step 4. <strong>Think out loud the whole time</strong>: what you’re looking for, what you expect, what surprised you. Silence is the one thing we can’t learn from.</p>
+  </div>
+  <div class="callout tip">
+    <span class="label">Stuck for about three minutes?</span>
+    <p>Say what you’re stuck on and move on to the next step. That is a useful result, and it doesn’t affect your incentive.</p>
+  </div>
+
+  <div class="test">
+    <div class="test-head"><span class="test-id">STEP 1</span><h3>First look and sign in · 2 min</h3></div>
+    <div class="test-body">
+      <ol class="steps">
+        <li>Open <a href="https://beta.paiflow.xyz">beta.paiflow.xyz</a>. Look at the page for <strong>ten seconds</strong> without scrolling or clicking.</li>
+        <li><strong>Say out loud:</strong> what do you think Paiflow does, and who is it for?</li>
+        <li>Click <span class="ui">Build a flow</span>, enter your username and password, and click <span class="ui">SIGN IN</span>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="test">
+    <div class="test-head"><span class="test-id">STEP 2</span><h3>Build the flow on your card · 7 min</h3></div>
+    <div class="test-body">
+      <ol class="steps">
+        <li>Read your scenario card <strong>out loud</strong>.</li>
+        <li>On your dashboard, click <span class="ui">NEW FLOW</span>, name the flow after your card number (for example <code>C08</code>), and click <span class="ui">CREATE FLOW</span>. The builder opens with an example flow on the canvas.</li>
+        <li>Change it so it does what your card says. There are no step-by-step instructions on purpose: do it the way that makes sense to you, <strong>by hand</strong> (the <strong>Ask AI</strong> panel isn’t part of this round). Use your Freighter accounts as the people on your card.</li>
+      </ol>
+      <p><strong>You’re done when</strong> the <span class="ui">DEPLOY</span> button at the top is no longer greyed out, and the sentence in the <strong>English Preview</strong> describes your card.</p>
+      <div class="callout note">
+        <span class="label">Hints, only if you’re stuck</span>
+        <ul class="plain">
+          <li>Click a block to open its settings. Drag blocks in from the left, connect them by dragging from one block’s edge to another, and remove one with <span class="ui">Delete</span>.</li>
+          <li>Every block has an <strong>asset</strong> — check that each one matches your card.</li>
+          <li>If DEPLOY stays grey, the red <strong>Errors</strong> button in the English Preview bar lists what’s missing.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="test">
+    <div class="test-head"><span class="test-id">STEP 3</span><h3>Deploy it · 3 min</h3></div>
+    <div class="test-body">
+      <ol class="steps">
+        <li>Click <span class="ui">DEPLOY</span>. A review page opens. Read it.</li>
+        <li><strong>Before you click <span class="ui">DEPLOY TO TESTNET</span>, say out loud:</strong> what do you think will happen when you click it? Will anyone receive money at this point?</li>
+        <li>Click <span class="ui">DEPLOY TO TESTNET</span> and choose <strong>Freighter</strong> in the wallet picker. When Freighter pops up, check it says <strong>Testnet</strong> and shows <strong>Main</strong>. <strong>Say out loud what you think you’re being asked to approve</strong>, then approve it.</li>
+      </ol>
+      <ul class="checks"><li>A “Contract deployed” message appears and you’re taken to your flow’s deployment page. Within about a minute a QR code and an <span class="ui">OPEN TRIGGER PAGE</span> button appear.</li></ul>
+    </div>
+  </div>
+
+  <div class="test">
+    <div class="test-head"><span class="test-id">STEP 4</span><h3>Pay it and check · 3 min</h3></div>
+    <div class="test-body">
+      <ol class="steps">
+        <li>On the deployment page, click <span class="ui">OPEN TRIGGER PAGE</span>.</li>
+        <li>Enter the amount from your card, click <span class="ui">CONFIRM AMOUNT</span>, then the <span class="ui">CONNECT WALLET &amp; …</span> button, and approve with <strong>Main</strong> in Freighter.</li>
+        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute).</li>
+        <li><strong>Say out loud:</strong> did the money go where your card says? How can you tell? You can also switch Freighter between accounts to look at the balances.</li>
+      </ol>
+      <p style="font-family:'Space Grotesk';font-weight:700;font-size:13pt;margin-top:6pt">Stop recording.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PART 3 ================= -->
+<section class="page-break">
+  <div class="section-head"><span class="num">3</span><h2>Send it in <span style="font-weight:400;color:var(--muted);font-size:12pt">· ~5 min</span></h2></div>
+  <ol class="steps">
+    <li>Upload your recording to <strong>Google Drive</strong> (or anywhere that gives a link that opens without signing in) and set sharing to <strong>Anyone with the link → Viewer</strong>.</li>
+    <li>Open the survey: <a href="[SURVEY LINK]">[SURVEY LINK]</a>. It asks for your <strong>name</strong> (the one we sent your test account to) and <strong>card number</strong>, the <strong>link to your recording</strong>, the <strong>address of your deployment page</strong> (copy it from the address bar, or write “none”), and a few ratings and short questions.</li>
+    <li>Press <strong>Submit</strong>.</li>
+  </ol>
+  <div class="payout"><b>₱100</b><span>for a submitted survey and a recording link that works. “I got stuck at step 2” counts exactly the same as a perfect run. We’ll reply about the incentive on the message this guide came in.</span></div>
+
+  <h3>If something goes wrong</h3>
+  <div class="trouble">
+    <div class="item"><div class="see"><span class="k">You see</span>“Invalid username or password”</div><div class="try"><span class="k">Try</span>Check both, including capital letters. After 5 wrong tries the account locks for 15 minutes.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>Friendbot shows an error</div><div class="try"><span class="k">Try</span>Wait a minute and try again; it’s a shared free service.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>USDC doesn’t appear when adding an asset</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search for the issuer address in 1.4.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>Live events stay empty</div><div class="try"><span class="k">Try</span>Wait a minute and reload; the feed can lag behind the network.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>The wallet picker offers other wallets</div><div class="try"><span class="k">Try</span>Use <strong>Freighter</strong> for this round.</div></div>
+  </div>
+  <p>Anything else: say it out loud on the recording, then tell us in the survey.</p>
+  <p><strong>Not part of this round:</strong> Ask AI, phones, blocks your card doesn’t need, and the Profile page. You’re welcome to look, but please do your card first.</p>
+  <p class="thanks">Thank <span>you.</span></p>
+</section>
+
+</body>
+</html>
