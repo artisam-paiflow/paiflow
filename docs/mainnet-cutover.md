@@ -1,5 +1,10 @@
 # Mainnet cutover
 
+> **Status: not yet executed.** Paiflow runs on testnet only. The Railway
+> environment named `production` is used for testing and runs `testnet` today.
+> This runbook moves the `production` environment to mainnet once mainnet is
+> supported.
+
 Paiflow pins its Stellar network per environment via the `STELLAR_NETWORK`
 env var. There is no per-deploy picker and no in-app mainnet kill switch. To
 make a production environment actually deploy to Stellar mainnet, an operator

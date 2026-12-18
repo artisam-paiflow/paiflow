@@ -14,7 +14,8 @@ soroban-sdk = { workspace = true }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 paiflow-splitter = { path = "../splitter" }
-deposit_trigger = { path = "../../triggers/deposit_trigger" }
+paiflow-swapper = { path = "../swapper" }
+deposit_trigger = { path = "../../triggers/deposit_trigger", features = ["conditional-v2"] }
 paiflow-subscription = { path = "../../triggers/subscription" }
 paiflow-webhook = { path = "../../triggers/webhook" }
 router = { path = "../../conditions/router" }

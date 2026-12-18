@@ -5,6 +5,75 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The app trusts the Sprint 2 D1 deposit trigger build (`9404daa6…`) for
+  execution-v1 and guarded mutation-v1 flows, through a separate list of
+  further reviewed builds; the original trusted builds are unchanged and still
+  accepted. Once a deployment uses the new build, do not roll the app back
+  below this release. `scripts/check-execution-artifacts.ts` accepts several
+  reviewed builds per kind, `--kind=` and `--dir=` (#1280).
+
+- Flow validation refuses a fixed-amount Split anywhere after a swap ("After a
+  swap, a split must use percentages"): new swaps are paid only through the
+  protected path, which guarantees each payment's minimum, and a fixed-amount
+  split pays only once its total is reached. Percentage Split and every Pay
+  setting stay allowed; existing deployments are unaffected (#1280).
+
+- The deposit trigger contract gains `execute_swap_v1`, the payer-signed
+  protected swap (Sprint 2 D1). The payer's signature covers every argument:
+  input token and amount, a single-use nonce, the quote-expiry ledger (at most
+  720 ledgers ahead), the output token and the minimum output. It reuses
+  execute-v1's wallet-only payer, nonce and expiry checks, moves the funds to
+  the single next step and calls its `execute_step_protected`; any failure
+  reverts the whole transaction. It is refused on a policy-configured trigger
+  or one without exactly one next step. Existing entry points are unchanged;
+  deployed triggers are not upgraded (#1278).
+
+- The swapper contract gains `execute_step_protected`, the payer-approved
+  protected swap (Sprint 2 D1), taking the asset, amount, output token,
+  minimum output and quote-expiry ledger. Only the stored parent may call it;
+  it refuses an expired quote (more than 720 ledgers ahead or already past,
+  new error `Expired = 9`) and a wrong output token, swaps exactly `amount`
+  with `min_out` as the minimum, checks the actual increase in its output
+  balance, and forwards exactly that. Existing entry points are unchanged;
+  deployed swappers are not upgraded (#1277).
+
+- Two narrow contract tools for rolling out the protected-swap builds:
+  `pnpm contracts:upload-only` uploads exactly the named `.wasm` files and
+  extends their TTL without writing the registry or any file, and
+  `pnpm contracts:switch-registry` switches the DEPOSIT_TRIGGER and SWAPPER
+  registry rows in one transaction, only if each still holds the expected
+  hash (dry run unless `--apply`). Runbook: `docs/protected-swap-rollout.md`
+  (#1281).
+
+- The deposit trigger's conditional-v2 code now compiles only with the
+  `conditional-v2` Cargo feature, which is off by default, so `pnpm
+contracts:build` produces the standard trigger the legacy DEPOSIT_TRIGGER
+  registry slot accepts. Its exported interface is identical to the registered
+  build's. Conditional deployments keep their pinned builds (tag
+  `conditional-v2-artifacts`); the conditional acceptance build now passes
+  `--features deposit_trigger/conditional-v2` (#1276).
+
+- `pnpm instawards:metrics` and `pnpm instawards:transactions` take
+  `--sprint=1|2` from a shared `scripts/instawards-sprint.ts` config. The
+  default stays Sprint 1, so existing runs and outputs are unchanged; Sprint 2
+  uses `docs/instawards/sprint-2/evidence`, links its own SOW and has no
+  archive section. Sprint 2 counts from its 17 December 2026 start, reports its
+  own SOW targets, names the existing factory it deploys through (SOW §4.1), and
+  names its new contract IDs and WASM hashes only once D1 records them.
+
+- Add the Instawards Sprint 2 documentation skeleton under `docs/instawards/sprint-2/`
+  and the Sprint 2 Statement of Work, reproduced verbatim (#1264–#1267).
+
+- A terminal transaction outcome (`CONFIRMED` or `FAILED`) is now always
+  recorded. Concurrent resend bookkeeping or send outcomes could previously
+  exhaust the outcome write's retries and leave the row non-terminal; the
+  terminal write now takes its row lock (`FOR NO KEY UPDATE`) before reading,
+  so those writers wait for it (#1257).
+
+- `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
+  maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.
+  `--no-extend-ttl` opts out; TTL helpers are shared with `contracts:extend-ttl`.
+
 - Fix `pnpm audit` advisories by raising transitive dependency overrides:
   `dompurify` 3.5.0+ (SAFE_FOR_TEMPLATES bypasses), `ws` 8.23.0+ (pong
   memory-exhaustion DoS), `protobufjs` 7.6.6+ (unbounded recursion, malformed

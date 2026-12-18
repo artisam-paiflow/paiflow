@@ -35,3 +35,18 @@
   - [D3 evidence pack](instawards/evidence/d3/README.md)
   - [D4 evidence pack](instawards/evidence/d4/README.md)
 - [Full changelog](instawards/changelog.md)
+
+## Instawards Sprint 2
+
+- [Paiflow — Instawards Sprint 2](instawards/sprint-2/README.md)
+- [Sprint 2 evidence handoff](instawards/sprint-2/handoff.md)
+- [Sprint 2 Statement of Work](instawards-sprint-2-sow.md)
+- [Sprint 2 week 1](instawards/sprint-2/week-1.md)
+- [Sprint 2 week 2](instawards/sprint-2/week-2.md)
+- [Sprint 2 week 3](instawards/sprint-2/week-3.md)
+- [Sprint 2 week 4](instawards/sprint-2/week-4.md)
+- [D1 — Guaranteed Minimum Payout](instawards/sprint-2/deliverables/d1.md)
+- [D2 — Verified Payments](instawards/sprint-2/deliverables/d2.md)
+- [D3 — Quote-Bound Transactions](instawards/sprint-2/deliverables/d3.md)
+- [D4 — API & SDK Support for Protected Swaps](instawards/sprint-2/deliverables/d4.md)
+- [Sprint 2 evidence index](instawards/sprint-2/evidence/README.md)

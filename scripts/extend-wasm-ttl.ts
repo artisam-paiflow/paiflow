@@ -22,18 +22,8 @@
  */
 import { config as dotenvConfig } from "dotenv";
 import { resolve } from "node:path";
-import {
-  Address,
-  BASE_FEE,
-  Keypair,
-  Networks,
-  Operation,
-  SorobanDataBuilder,
-  StrKey,
-  TransactionBuilder,
-  rpc,
-  xdr,
-} from "@stellar/stellar-sdk";
+import { Keypair, Networks, StrKey, rpc, xdr } from "@stellar/stellar-sdk";
+import { codeKey, instanceKey, liveUntil, maxExtendTo, submitExtendTtl } from "./wasm-ttl";
 
 // Neither call overrides, so dotenv's first-write-wins gives shell > .env.local
 // > .env. An operator who exports UPLOADER_SECRET to choose a signer must not
@@ -81,24 +71,6 @@ function getPassphrase(network: NetworkName): string {
     return process.env.STELLAR_NETWORK_PASSPHRASE_MAINNET ?? Networks.PUBLIC;
   }
   return process.env.STELLAR_NETWORK_PASSPHRASE_TESTNET ?? Networks.TESTNET;
-}
-
-function codeKey(wasmHash: string): xdr.LedgerKey {
-  return xdr.LedgerKey.contractCode(
-    new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, "hex") }),
-  );
-}
-
-/** A deployed contract's own instance entry, which is persistent storage and
- *  expires on its own schedule regardless of the code entry it points at. */
-function instanceKey(contractId: string): xdr.LedgerKey {
-  return xdr.LedgerKey.contractData(
-    new xdr.LedgerKeyContractData({
-      contract: new Address(contractId).toScAddress(),
-      key: xdr.ScVal.scvLedgerKeyContractInstance(),
-      durability: xdr.ContractDataDurability.persistent(),
-    }),
-  );
 }
 
 function wasmTarget(raw: string, label: string): Target {
@@ -160,67 +132,6 @@ function collectTargets(network: NetworkName): Target[] {
   return targets;
 }
 
-async function maxEntryTtl(server: rpc.Server): Promise<number> {
-  const key = xdr.LedgerKey.configSetting(
-    new xdr.LedgerKeyConfigSetting({
-      configSettingId: xdr.ConfigSettingId.configSettingStateArchival(),
-    }),
-  );
-
-  const { entries } = await server.getLedgerEntries(key);
-  const entry = entries[0];
-  if (!entry) throw new Error("could not read the network's state-archival settings");
-
-  return entry.val.configSetting().stateArchivalSettings().maxEntryTtl();
-}
-
-async function liveUntil(server: rpc.Server, key: xdr.LedgerKey): Promise<number | null> {
-  const { entries } = await server.getLedgerEntries(key);
-  const entry = entries[0];
-  return entry?.liveUntilLedgerSeq ?? null;
-}
-
-async function submit(
-  server: rpc.Server,
-  kp: Keypair,
-  passphrase: string,
-  key: xdr.LedgerKey,
-  extendTo: number,
-): Promise<string> {
-  const account = await server.getAccount(kp.publicKey());
-
-  const sorobanData = new SorobanDataBuilder().setReadOnly([key]).build();
-
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
-    .addOperation(Operation.extendFootprintTtl({ extendTo }))
-    .setSorobanData(sorobanData)
-    .setTimeout(180)
-    .build();
-
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw new Error(`simulate failed: ${sim.error}`);
-
-  const prepared = rpc.assembleTransaction(tx, sim).build();
-  prepared.sign(kp);
-
-  const send = await server.sendTransaction(prepared);
-  if (send.status === "ERROR") throw new Error(`send failed: ${JSON.stringify(send)}`);
-
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const got = await server.getTransaction(send.hash);
-
-    if (got.status === rpc.Api.GetTransactionStatus.SUCCESS) return send.hash;
-
-    if (got.status === rpc.Api.GetTransactionStatus.FAILED) {
-      throw new Error(`transaction failed: ${JSON.stringify(got)}`);
-    }
-
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-
-  throw new Error(`transaction polling timed out after 20 attempts (hash ${send.hash})`);
-}
-
 async function main() {
   const network = parseNetworkFlag();
   const rpcUrl = getRpcUrl(network);
@@ -238,10 +149,7 @@ async function main() {
     process.exit(1);
   }
 
-  // The host counts the current ledger inside the entry's total TTL, so it
-  // rejects extendTo == maxEntryTtl ("TTL extension is too large") and the
-  // largest value it will accept is one ledger short of the configured maximum.
-  const networkMax = (await maxEntryTtl(server)) - 1;
+  const networkMax = await maxExtendTo(server);
   const requested = argValues("--extend-to=")[0];
   const extendTo = requested ? Number(requested) : networkMax;
 
@@ -285,12 +193,13 @@ async function main() {
     }
 
     try {
-      const txHash = await submit(
+      const txHash = await submitExtendTtl(
         server,
         Keypair.fromSecret(uploaderSecret!),
         passphrase,
         key,
         extendTo,
+        (fee) => console.log(`[ttl] ${label} ${name} fee ${fee} stroops`),
       );
       const after = await liveUntil(server, key);
       console.log(`[ttl] ${label} ${name} extended ${before} -> ${after} in tx ${txHash}`);

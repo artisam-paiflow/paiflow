@@ -4,6 +4,8 @@ Weekly milestone reports for the Stellar Development Foundation Instawards progr
 (Philippines chapter). Each week records what shipped, links every Statement of Work item to
 the commits and on-chain transactions that prove it, and updates the success metrics.
 
+Sprint 2 (protected swaps, testnet) has its own book: [Paiflow — Instawards Sprint 2](sprint-2/README.md).
+
 |          |                                                                                                                                                                                           |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Project  | Paiflow — a visual, non-custodial payment-flow builder on Stellar / Soroban                                                                                                               |

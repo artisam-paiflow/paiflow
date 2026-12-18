@@ -16,7 +16,7 @@ import {
   type MutationArguments,
   MutationArgumentsSchema,
 } from "@/lib/flows/field-policies";
-import { MUTATION_V1_WASM_HASHES } from "./execution-artifacts";
+import { isAnyMutationArtifactHash } from "./execution-artifacts";
 import type {
   DepositTriggerNodeParams,
   PayerNodeParams,
@@ -387,7 +387,7 @@ export function decodeExecutionCapabilities(raw: unknown, wasmHash: string): Art
     })
     .strict()
     .parse(rawValue(raw));
-  if (value.mutation !== Object.values(MUTATION_V1_WASM_HASHES).some((hash) => hash === wasmHash))
+  if (value.mutation !== isAnyMutationArtifactHash(wasmHash))
     throw new Error("Mutation capability differs from the pinned reviewed artifact");
   return ArtifactCapabilitiesSchema.parse({
     policyVersion: value.policy_version,

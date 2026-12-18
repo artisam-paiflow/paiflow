@@ -338,24 +338,71 @@ it("preserves separate wallet consent, first attribution and unknown work throug
   // Supported relayer early release uses explicit operate authorization. Only the
   // simulation/channel/send boundary is synthetic; node resolution and audit are real.
   const relayerHash = randomBytes(32).toString("hex");
-  await db.deployment.update({
-    where: { id: ids[1]! },
-    data: {
-      pipelineSnapshot: [
-        { nodeId: "lock", templateKind: "TIMELOCK_BRANCH", contractAddress: contract },
-      ],
-    },
-  });
+  // A CONFIRMED, ACTIVE timelock deployment in the shared database is one the
+  // auto-release cron would adopt, and `cron/auto-release.test.ts` counts what it
+  // discovers (#1257). So the switch carries an unsupported TimelockRelease row in
+  // the same transaction, and both are undone before the rest of the journey. The
+  // marker relies on two rules in `lib/timelock-release.ts`: `discoverTimelocks()`
+  // only adopts deployments with `timelockReleases: { none: {} }`, and
+  // `relayerEligible()` / `selectDueTimelocks()` only probe rows whose
+  // `unsupportedReason` is NULL.
+  //
+  // `contract` is fixed and `TimelockRelease.contractAddress` is unique, so a run
+  // killed before its `finally` would leave a marker behind and fail every later
+  // run with P2002. Clear such a leftover first, matching only this test's own
+  // marker on another journey deployment.
+  const marker = "developer-token-journey fixture; not for auto-release";
+  await db.$transaction([
+    db.timelockRelease.deleteMany({
+      where: {
+        contractAddress: contract,
+        unsupportedReason: marker,
+        deploymentId: { notIn: ids },
+        deployment: { owner: { username: { startsWith: "journey-" } } },
+      },
+    }),
+    db.deployment.update({
+      where: { id: ids[1]! },
+      data: {
+        pipelineSnapshot: [
+          { nodeId: "lock", templateKind: "TIMELOCK_BRANCH", contractAddress: contract },
+        ],
+      },
+    }),
+    db.timelockRelease.create({
+      data: {
+        deploymentId: ids[1]!,
+        nodeId: "lock",
+        contractAddress: contract,
+        templateKind: "TIMELOCK_BRANCH",
+        unsupportedReason: marker,
+      },
+    }),
+  ]);
   mocks.relayerSimulate.mockResolvedValue({ ok: true, sim: {} });
   mocks.relayerSend.mockImplementation(async () => {
     await beforeServiceSubmission(relayerHash, "rpc");
     await observeServiceTransaction(relayerHash, "SUCCESS", 125);
     return { status: "SUCCESS", txHash: relayerHash, ledger: 125 };
   });
-  expect(
-    (await client(replacement.raw).deployment(ids[1]!).releaseEarly({ nodeId: "lock" })).data
-      .nodeId,
-  ).toBe("lock");
+  try {
+    expect(
+      (await client(replacement.raw).deployment(ids[1]!).releaseEarly({ nodeId: "lock" })).data
+        .nodeId,
+    ).toBe("lock");
+  } finally {
+    await db.$transaction([
+      db.deployment.update({
+        where: { id: ids[1]! },
+        data: {
+          pipelineSnapshot: [
+            { nodeId: "root", templateKind: "DEPOSIT_TRIGGER", contractAddress: contract },
+          ],
+        },
+      }),
+      db.timelockRelease.deleteMany({ where: { deploymentId: ids[1]! } }),
+    ]);
+  }
   expect(mocks.relayerSimulate.mock.calls[0]?.slice(0, 2)).toEqual([contract, "before"]);
   expect(mocks.relayerSend.mock.calls.length).toBe(1);
   expect(
