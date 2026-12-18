@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   capture: vi.fn(),
   logError: vi.fn(),
   logWarn: vi.fn(),
+  pending: vi.fn(),
+  discard: vi.fn(),
 }));
 vi.mock("@/lib/passkey/challenges", () => ({ popChallenge: h.ticket }));
 vi.mock("next-auth", () => ({
@@ -45,12 +47,21 @@ vi.mock("@/lib/auth/google", async (original) => {
   const module = await original<typeof import("@/lib/auth/google")>();
   return { ...module, resolveGoogleUser: h.resolve };
 });
+vi.mock("@/lib/auth/google-signup", async (original) => {
+  const module = await original<typeof import("@/lib/auth/google-signup")>();
+  return {
+    ...module,
+    createGooglePendingSignup: h.pending,
+    discardGooglePendingSignup: h.discard,
+  };
+});
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/analytics/server", () => ({ captureServer: h.capture }));
 vi.mock("@/lib/log", () => ({ log: { error: h.logError, warn: h.logWarn } }));
 
 import { fullAuthConfig, hashPassword } from "@/lib/auth";
 import { GOOGLE_LINK_COOKIE, GoogleAuthError } from "@/lib/auth/google";
+import { GOOGLE_PENDING_COOKIE } from "@/lib/auth/google-signup";
 
 const USER = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -124,13 +135,7 @@ describe("Google Auth.js callback integration", () => {
       return USER;
     });
     expect(await googleSignIn()).toBe(true);
-    expect(h.resolve).toHaveBeenCalledWith(
-      PROFILE,
-      ACCOUNT.providerAccountId,
-      null,
-      undefined,
-      undefined,
-    );
+    expect(h.resolve).toHaveBeenCalledWith(PROFILE, ACCOUNT.providerAccountId, null, undefined);
     const persisted = await adapter.getUserByAccount!(key);
     expect(persisted).toMatchObject({
       id: USER.id,
@@ -171,7 +176,6 @@ describe("Google Auth.js callback integration", () => {
       ACCOUNT.providerAccountId,
       { id: USER.id, sessionVersion: 4, authenticatedAt },
       "one-use-link-grant",
-      undefined,
     );
   });
 
@@ -229,21 +233,94 @@ describe("Google Auth.js callback integration", () => {
     ["https://app.example/flows/new?template=subscription", "/flows/new?template=subscription"],
     ["https://attacker.example/", "/dashboard"],
   ])(
-    "asks new Google users for a signup code and preserves safe return navigation: %s",
+    "keeps a new identity Google confirmed and sends it to Complete your signup: %s",
     async (callbackUrl, from) => {
       h.cookieGet.mockImplementation((name) =>
         name === "__Secure-authjs.callback-url" && callbackUrl ? { value: callbackUrl } : undefined,
       );
-      h.resolve.mockRejectedValueOnce(new GoogleAuthError("signup-code-required", "maria.santos"));
+      h.pending.mockResolvedValueOnce("pending-raw-token");
+      h.resolve.mockRejectedValueOnce(new GoogleAuthError("signup-code-required"));
       const target = new URL(String(await googleSignIn()));
       expect(target.origin).toBe("https://app.example");
       expect(target.pathname).toBe("/auth/signup");
-      expect(h.cookieSet).toHaveBeenCalledWith(
-        "paiflow.google-username",
-        "maria.santos",
-        expect.objectContaining({ httpOnly: true, secure: false, sameSite: "lax", maxAge: 600 }),
-      );
+      // One Google pick (#1293): the confirmed identity is kept server-side and
+      // the browser holds only an httpOnly reference to it.
+      expect(h.pending).toHaveBeenCalledWith({ sub: PROFILE.sub, email: PROFILE.email });
+      expect(h.cookieSet).toHaveBeenCalledWith("paiflow.google-pending", "pending-raw-token", {
+        path: "/",
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+        maxAge: 600,
+      });
       expect(target.searchParams.get("from")).toBe(from);
+    },
+  );
+
+  it("sets the pending cookie with the Secure attribute in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      h.pending.mockResolvedValueOnce("pending-raw-token");
+      h.resolve.mockRejectedValueOnce(new GoogleAuthError("signup-code-required"));
+      await googleSignIn();
+      expect(h.cookieSet).toHaveBeenCalledWith(
+        GOOGLE_PENDING_COOKIE,
+        "pending-raw-token",
+        expect.objectContaining({ secure: true, httpOnly: true, path: "/", sameSite: "lax" }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each(["credentials", "google"])(
+    "ends a pending sign-up left in the browser when a %s sign-in succeeds",
+    async (provider) => {
+      h.cookieGet.mockImplementation((name) =>
+        name === GOOGLE_PENDING_COOKIE ? { value: "left-behind" } : undefined,
+      );
+      if (provider === "google") expect(await googleSignIn()).toBe(true);
+      else
+        expect(
+          await fullAuthConfig.callbacks.signIn({
+            account: { provider: "credentials" },
+          } as SignInInput),
+        ).toBe(true);
+      expect(h.discard).toHaveBeenCalledWith("left-behind");
+      expect(h.cookieSet).toHaveBeenCalledWith(
+        GOOGLE_PENDING_COOKIE,
+        "",
+        expect.objectContaining({ maxAge: 0, path: "/", httpOnly: true }),
+      );
+    },
+  );
+
+  it("ends a pending sign-up on sign-out", async () => {
+    h.cookieGet.mockImplementation((name) =>
+      name === GOOGLE_PENDING_COOKIE ? { value: "left-behind" } : undefined,
+    );
+    await fullAuthConfig.events.signOut();
+    expect(h.discard).toHaveBeenCalledWith("left-behind");
+    expect(h.cookieSet).toHaveBeenCalledWith(
+      GOOGLE_PENDING_COOKIE,
+      "",
+      expect.objectContaining({ maxAge: 0 }),
+    );
+  });
+
+  it("keeps the new pending sign-up it just created", async () => {
+    h.pending.mockResolvedValueOnce("fresh");
+    h.resolve.mockRejectedValueOnce(new GoogleAuthError("signup-code-required"));
+    await googleSignIn();
+    expect(h.discard).not.toHaveBeenCalled();
+  });
+
+  it.each(["registration-closed", "email-conflict", "rate-limited"] as const)(
+    "records no pending sign-up when the callback refuses with %s",
+    async (reason) => {
+      h.resolve.mockRejectedValueOnce(new GoogleAuthError(reason));
+      expect(await googleSignIn()).toBe(`https://app.example/auth/error?error=${reason}`);
+      expect(h.pending).not.toHaveBeenCalled();
     },
   );
 

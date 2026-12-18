@@ -1,10 +1,5 @@
 import { z } from "zod";
 
-export const GOOGLE_USERNAME_COOKIE =
-  process.env.NODE_ENV === "production"
-    ? "__Host-paiflow.google-username"
-    : "paiflow.google-username";
-
 export const GoogleUsernameSchema = z
   .string()
   .trim()

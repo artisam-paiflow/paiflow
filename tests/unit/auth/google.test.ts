@@ -25,15 +25,37 @@ vi.mock("@/lib/env", async (original) => {
   return { ...module, env: () => ({ ...module.env(), ...config }) };
 });
 import {
+  completeGoogleSignup,
+  createGooglePendingSignup,
   createGoogleSignupCode,
-  createGoogleSignupIntent,
   signupHash,
 } from "@/lib/auth/google-signup";
 const codeIds: string[] = [];
-async function signupGrant() {
-  const code = await createGoogleSignupCode({ label: "OAuth integration test", days: 1 });
+async function accessCode(label = "OAuth integration test") {
+  const code = await createGoogleSignupCode({ label, days: 1 });
   codeIds.push(code.id);
-  return createGoogleSignupIntent({ code: code.code, acceptTerms: true });
+  return code;
+}
+/** What the Google callback does for an identity with no account (#1293). */
+async function confirmNew(p: { sub: string; email: string; email_verified: boolean }) {
+  await expect(resolveGoogleUser(p, p.sub, null)).rejects.toThrow("signup-code-required");
+  return createGooglePendingSignup({
+    sub: p.sub,
+    email: GoogleProfileSchema.parse(p).email,
+  });
+}
+/** One Google pick, then Complete your signup. */
+async function register(
+  p: { sub: string; email: string; email_verified: boolean },
+  form: { username?: string; code?: string } = {},
+) {
+  const raw = await confirmNew(p);
+  const id = await completeGoogleSignup(raw, {
+    code: form.code ?? (await accessCode()).code,
+    acceptTerms: true,
+    ...(form.username ? { username: form.username } : {}),
+  });
+  return db.user.findUniqueOrThrow({ where: { id } });
 }
 const prefix = `oauth862-${randomUUID()}`;
 const ids: string[] = [];
@@ -66,13 +88,8 @@ afterAll(async () => {
 describe("Google identity persistence (scratch Postgres)", () => {
   it("atomically registers one ordinary external user and returns the same identity", async () => {
     const p = profile();
-    const user = await resolveGoogleUser(
-      { ...p, role: "ADMIN", analyticsAudience: "INTERNAL" },
-      p.sub,
-      null,
-      undefined,
-      await signupGrant(),
-    );
+    // Profile claims beyond sub and email never reach the account.
+    const user = await register({ ...p, role: "ADMIN", analyticsAudience: "INTERNAL" } as typeof p);
     ids.push(user.id);
     expect(user).toMatchObject({
       role: "USER",
@@ -99,35 +116,33 @@ describe("Google identity persistence (scratch Postgres)", () => {
     expect(await db.auditLog.count({ where: { userId: user.id, action: "USER_REGISTER" } })).toBe(
       1,
     );
+    expect(await db.googlePendingSignup.count({ where: { providerAccountId: p.sub } })).toBe(0);
   });
-  it("reuses an event code for separate users but never reuses their browser grants", async () => {
-    const code = await createGoogleSignupCode({ label: "Reusable event", days: 7 });
-    codeIds.push(code.id);
-    const firstGrant = await createGoogleSignupIntent({ code: code.code, acceptTerms: true });
+  it("reuses an event code for separate users but never reuses a pending sign-up", async () => {
+    const code = await accessCode("Reusable event");
     const first = profile();
-    const firstUser = await resolveGoogleUser(first, first.sub, null, undefined, firstGrant);
-    ids.push(firstUser.id);
+    const firstRaw = await confirmNew(first);
+    const firstId = await completeGoogleSignup(firstRaw, { code: code.code, acceptTerms: true });
+    ids.push(firstId);
     expect(
-      await db.googleSignupIntent.findUnique({ where: { tokenHash: signupHash(firstGrant) } }),
+      await db.googlePendingSignup.findUnique({ where: { tokenHash: signupHash(firstRaw) } }),
     ).toBeNull();
-    const second = profile();
     await expect(
-      resolveGoogleUser(second, second.sub, null, undefined, firstGrant),
-    ).rejects.toThrow("signup-code-required");
-    const secondGrant = await createGoogleSignupIntent({ code: code.code, acceptTerms: true });
-    const secondUser = await resolveGoogleUser(second, second.sub, null, undefined, secondGrant);
-    ids.push(secondUser.id);
-    expect(secondUser.id).not.toBe(firstUser.id);
+      completeGoogleSignup(firstRaw, { code: code.code, acceptTerms: true }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const second = await register(profile(), { code: code.code });
+    ids.push(second.id);
+    expect(second.id).not.toBe(firstId);
     expect(await db.googleSignupCode.findUnique({ where: { id: code.id } })).toMatchObject({
       disabledAt: null,
     });
   });
-  it.each(["disable", "code-expiry", "grant-expiry"])(
-    "rejects %s after validation with no partial account",
+  it.each(["disable", "code-expiry", "pending-expiry"])(
+    "rejects %s at completion with no partial account",
     async (kind) => {
-      const code = await createGoogleSignupCode({ label: "Callback recheck", days: 1 });
-      codeIds.push(code.id);
-      const grant = await createGoogleSignupIntent({ code: code.code, acceptTerms: true });
+      const code = await accessCode("Completion recheck");
+      const p = profile();
+      const raw = await confirmNew(p);
       if (kind === "disable")
         await db.googleSignupCode.update({
           where: { id: code.id },
@@ -138,30 +153,38 @@ describe("Google identity persistence (scratch Postgres)", () => {
           where: { id: code.id },
           data: { expiresAt: new Date(0) },
         });
-      if (kind === "grant-expiry")
-        await db.googleSignupIntent.update({
-          where: { tokenHash: signupHash(grant) },
+      if (kind === "pending-expiry")
+        await db.googlePendingSignup.update({
+          where: { tokenHash: signupHash(raw) },
           data: { expiresAt: new Date(0) },
         });
-      const p = profile();
-      await expect(resolveGoogleUser(p, p.sub, null, undefined, grant)).rejects.toThrow(
-        "signup-code-required",
-      );
+      await expect(
+        completeGoogleSignup(raw, { code: code.code, acceptTerms: true }),
+      ).rejects.toMatchObject({ code: kind === "pending-expiry" ? "NOT_FOUND" : "VALIDATION" });
       expect(await db.user.count({ where: { email: p.email } })).toBe(0);
       expect(await db.googleIdentity.count({ where: { providerAccountId: p.sub } })).toBe(0);
+      // A correctable error rolls the consumption back: a new code can still be used.
+      if (kind !== "pending-expiry") {
+        const id = await completeGoogleSignup(raw, {
+          code: (await accessCode()).code,
+          acceptTerms: true,
+        });
+        ids.push(id);
+      }
     },
   );
-  it("denies missing or tampered browser grants on direct sign-in while valid grants never override closed registration", async () => {
+  it("creates nothing on a direct sign-in or a forged token, and closed registration wins", async () => {
     const p = profile();
     await expect(resolveGoogleUser(p, p.sub, null)).rejects.toThrow("signup-code-required");
-    await expect(resolveGoogleUser(p, p.sub, null, undefined, "forged-grant")).rejects.toThrow(
-      "signup-code-required",
-    );
-    const grant = await signupGrant();
+    await expect(
+      completeGoogleSignup("forged-token", { code: (await accessCode()).code, acceptTerms: true }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const raw = await confirmNew(p);
     config.ALLOW_GOOGLE_REGISTRATION = false;
-    await expect(resolveGoogleUser(p, p.sub, null, undefined, grant)).rejects.toThrow(
-      "registration-closed",
-    );
+    await expect(
+      completeGoogleSignup(raw, { code: (await accessCode()).code, acceptTerms: true }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(resolveGoogleUser(p, p.sub, null)).rejects.toThrow("registration-closed");
     expect(await db.user.count({ where: { email: p.email } })).toBe(0);
   });
   it("adds a short suffix to an occupied email prefix without leaving a partial user", async () => {
@@ -175,24 +198,33 @@ describe("Google identity persistence (scratch Postgres)", () => {
     });
     ids.push(occupied.id);
     uuidControl.values.push(fixed);
-    const user = await resolveGoogleUser(p, p.sub, null, undefined, await signupGrant());
+    const user = await register(p);
     ids.push(user.id);
     expect(user.username).toBe(`${occupied.username.slice(0, 25)}-aaaaaa`);
     expect(await db.user.count({ where: { email: p.email } })).toBe(1);
   });
-  it("persists the selected name and keeps it stable when Google's email changes", async () => {
+  it("refuses a chosen name that is taken, then keeps the corrected one stable", async () => {
     const p = profile();
-    const code = await createGoogleSignupCode({ label: "Editable name", days: 1 });
-    codeIds.push(code.id);
+    const taken = await db.user.create({
+      data: { username: `taken-${randomUUID().slice(0, 12)}`, passwordHash: "synthetic-only" },
+    });
+    ids.push(taken.id);
+    const raw = await confirmNew(p);
+    await expect(
+      completeGoogleSignup(raw, {
+        code: (await accessCode()).code,
+        // Case differs: usernames are unique case-insensitively.
+        username: taken.username.toUpperCase(),
+        acceptTerms: true,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION", fields: { username: [expect.any(String)] } });
     const chosen = `chosen-${randomUUID().slice(0, 12)}`;
-    const grant = await createGoogleSignupIntent({
-      code: code.code,
+    const id = await completeGoogleSignup(raw, {
+      code: (await accessCode()).code,
       username: chosen,
       acceptTerms: true,
     });
-    const user = await resolveGoogleUser(p, p.sub, null, undefined, grant);
-    ids.push(user.id);
-    expect(user.username).toBe(chosen);
+    ids.push(id);
     expect(
       (await resolveGoogleUser({ ...p, email: "changed@example.com" }, p.sub, null)).username,
     ).toBe(chosen);
@@ -201,11 +233,13 @@ describe("Google identity persistence (scratch Postgres)", () => {
     const name = `same-${randomUUID().slice(0, 12)}`;
     const a = profile(randomUUID(), `${name}@example.com`);
     const b = profile(randomUUID(), `${name}@example.org`);
-    const grants = [await signupGrant(), await signupGrant()];
-    const users = await Promise.all(
-      [a, b].map((p, i) => resolveGoogleUser(p, p.sub, null, undefined, grants[i])),
+    const raws = [await confirmNew(a), await confirmNew(b)];
+    const codes = [(await accessCode()).code, (await accessCode()).code];
+    const userIds = await Promise.all(
+      raws.map((raw, i) => completeGoogleSignup(raw, { code: codes[i], acceptTerms: true })),
     );
-    ids.push(...users.map((u) => u.id));
+    ids.push(...userIds);
+    const users = await db.user.findMany({ where: { id: { in: userIds } } });
     expect(new Set(users.map((u) => u.username)).size).toBe(2);
     expect(users.some((u) => u.username === name)).toBe(true);
     expect(
@@ -214,36 +248,49 @@ describe("Google identity persistence (scratch Postgres)", () => {
   });
   it("throttles validated Google identities without sharing a registration bucket by IP", async () => {
     const p = profile();
-    const user = await resolveGoogleUser(p, p.sub, null, undefined, await signupGrant());
+    const user = await register(p);
     ids.push(user.id);
     for (let i = 1; i < 20; i++) await resolveGoogleUser(p, p.sub, null);
     await expect(resolveGoogleUser(p, p.sub, null)).rejects.toThrow("rate-limited");
-    const q = profile();
-    const other = await resolveGoogleUser(q, q.sub, null, undefined, await signupGrant());
+    const other = await register(profile());
     ids.push(other.id);
     expect(other.id).not.toBe(user.id);
     expect(await db.user.count({ where: { email: p.email } })).toBe(1);
   });
-  it("concurrent registration of the same sub creates no duplicates or orphans", async () => {
+  it("concurrent completion of one pending sign-up creates exactly one account", async () => {
     const p = profile();
-    const grant = await signupGrant();
-    const results = await Promise.all(
-      Array.from({ length: 3 }, () => resolveGoogleUser(p, p.sub, null, undefined, grant)),
+    const raw = await confirmNew(p);
+    const code = (await accessCode()).code;
+    const results = await Promise.allSettled(
+      Array.from({ length: 3 }, () => completeGoogleSignup(raw, { code, acceptTerms: true })),
     );
-    ids.push(results[0]!.id);
-    expect(new Set(results.map((u) => u.id)).size).toBe(1);
+    const created = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    ids.push(...created);
+    expect(created).toHaveLength(1);
     expect(await db.user.count({ where: { email: p.email } })).toBe(1);
     expect(await db.googleIdentity.count({ where: { providerAccountId: p.sub } })).toBe(1);
+  });
+  it("a new pending sign-up for the same identity replaces the earlier one", async () => {
+    const p = profile();
+    const older = await confirmNew(p);
+    const newer = await confirmNew(p);
+    await expect(
+      completeGoogleSignup(older, { code: (await accessCode()).code, acceptTerms: true }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    ids.push(
+      await completeGoogleSignup(newer, { code: (await accessCode()).code, acceptTerms: true }),
+    );
   });
   it("concurrent different subs with the same email never auto-merge or orphan users", async () => {
     const email = `${randomUUID()}@example.com`;
     const p = profile(randomUUID(), email),
       q = profile(randomUUID(), email);
-    const results = await Promise.allSettled([
-      resolveGoogleUser(p, p.sub, null, undefined, await signupGrant()),
-      resolveGoogleUser(q, q.sub, null, undefined, await signupGrant()),
-    ]);
-    for (const result of results) if (result.status === "fulfilled") ids.push(result.value.id);
+    const raws = [await confirmNew(p), await confirmNew(q)];
+    const codes = [(await accessCode()).code, (await accessCode()).code];
+    const results = await Promise.allSettled(
+      raws.map((raw, i) => completeGoogleSignup(raw, { code: codes[i], acceptTerms: true })),
+    );
+    for (const result of results) if (result.status === "fulfilled") ids.push(result.value);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await db.user.count({ where: { email } })).toBe(1);
     expect(
@@ -358,7 +405,7 @@ describe("Google identity persistence (scratch Postgres)", () => {
   });
   it("refuses provider ownership/email collisions, sandbox and deactivated identities", async () => {
     const p = profile(),
-      registered = await resolveGoogleUser(p, p.sub, null, undefined, await signupGrant());
+      registered = await register(p);
     ids.push(registered.id);
     const user = await existing(),
       session = { id: user.id, sessionVersion: 0, authenticatedAt: Date.now() },
