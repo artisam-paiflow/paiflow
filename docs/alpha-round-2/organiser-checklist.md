@@ -28,7 +28,7 @@ Files:
       rpc.
 - [ ] **One end-to-end dry run** on staging with a real Freighter wallet: one XLM-only card (for
       example C09) and one conversion card (for example C35), following the PDF exactly.
-- [ ] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
+- [x] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
 - [ ] **Analytics.** Confirm staging still sends events to PostHog for a signed-in user (#808 is

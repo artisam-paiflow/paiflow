@@ -202,7 +202,7 @@ the **English Preview** describes your card.
 
 1. Upload your recording to **Google Drive** (or anywhere that gives a link that opens without
    signing in) and set sharing to **Anyone with the link → Viewer**.
-2. Open the survey: **[SURVEY LINK]**. It asks for:
+2. Open the survey: **[forms.gle/zAqqSSCfU8sggbo67](https://forms.gle/zAqqSSCfU8sggbo67)**. It asks for:
    - your **name**, your **card number**, and the **Google email you signed in with** (so we can
      find your account);
    - the **link to your recording**;
