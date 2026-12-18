@@ -1,0 +1,64 @@
+# D1 failure case on testnet: an expired quote refused on-chain (SOW §3.9). One execute_swap_v1 call on the new
+# deposit trigger, built and simulated while its quote was valid, then submitted after its expiry ledger had passed.
+# Signed with the Stellar CLI by test account GA4YWRGU…AZKY3RX on 18 December 2026 (UTC).
+# Transaction 689657d8ec31addfa345805e220b95db9ccf8ea95b6d8566c47bf2ff38e58256, ledger 6311949, FAILED.
+# https://stellar.expert/explorer/testnet/tx/689657d8ec31addfa345805e220b95db9ccf8ea95b6d8566c47bf2ff38e58256
+# Raw RPC record (signed envelope removed): 16-expired-quote-failure.getTransaction.json.
+# Balances before and after all three D1 failure-case runs (16, 17, 18): "Balances" below.
+
+Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, the same flow as 09
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…)
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…)
+Payer    CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT (WASM dcfc03ef…)
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  amount            100000000   (10 XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           58160224    (router quote 58747702 at ledger 6311944, less 1% slippage)
+  expires_at_ledger 6311947     (3 ledgers after the quote)
+  nonce             2d86c3d3c9d1afaef6475546ab5400e4acb7454bc545ac51470373fa832aadf9
+
+Timeline
+  ledger 6311944    quote taken; transaction built and simulated: the simulation succeeded (the quote was
+                    still valid), so the transaction carried the full swap-and-pay footprint and the payer's
+                    source-account authorization, as in 09
+  ledger 6311948    latest ledger past expires_at_ledger 6311947; transaction signed and sent
+                    (time bounds: until 1797583558, 2026-12-18 08:45:58 UTC)
+  ledger 6311949    applied, FAILED (2026-12-18 08:43:20 UTC)
+
+Result
+  status            FAILED: txFailed, operation InvokeHostFunction Trapped
+  error             Error(Contract, #107) from the trigger CDR232…37W6: execution-v1 Expired. The trigger refused
+                    the call before the payer's authorization, the nonce or any transfer; the swapper was never called
+  fee charged       23863 stroops (0.0023863 XLM) of a 37809 maximum: 100 inclusion + 23763 non-refundable resource fee
+  payer XLM change  -23863 (the fee only; no 10 XLM transfer)
+  recipient USDC    unchanged (91454491 before and after)
+  trigger, swapper, payer contract balances: 0 XLM and 0 USDC before and after
+  nonce             not stored (the trigger's temporary Nonce entry for this payer and nonce does not exist after the call)
+  ledger writes     none apart from the payer account's fee and sequence number (meta: write_entry 0)
+
+Diagnostic events, in order, as returned by RPC (core_metrics omitted):
+  fn_call  execute_swap_v1 ["GA4YWRGUWH2IBDH33723I5UTZZWV3NKCYN7G3L73TM7GC76CJAZKY3RX","CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","2d86c3d3c9d1afaef6475546ab5400e4acb7454bc545ac51470373fa832aadf9",6311947,"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","58160224"]
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 error {"type":"contract","code":107} => ["failing with contract error",107]
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 error {"type":"contract","code":107} => "escalating error to VM trap from failed host function call: fail_with_error"
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 log => ["VM call trapped with HostError","execute_swap_v1",{"type":"contract","code":107}]
+  host_fn_failed {"type":"contract","code":107}
+
+Error codes: contracts/execution-v1.rs (ExecutionError::Expired = 107), checked in execute_swap_v1 in
+contracts/triggers/deposit_trigger/src/lib.rs ("expires_at_ledger > now && expires_at_ledger - now <= 720").
+The swapper repeats the check in execute_step_protected (its own Expired = 9); it is not reached here.
+
+Balances (stroops), read from Soroban RPC (SAC balance) and Horizon before the first run (ledger 6311935) and after
+the last (ledger 6311959). The two simulations (17, 18) change nothing; this transaction moved only its fee.
+  holder                                   XLM before    XLM after     USDC before  USDC after
+  payer account   GA4YWRGU…AZKY3RX          99594929168   99594905305   (no trustline)
+  recipient       GC5Q654O…NIN3L6O6         99999999900   99999999900   91454491     91454491
+  trigger         CDR232…37W6               0             0             0            0
+  swapper         CC6IJ3…JRCS               0             0             0            0
+  payer contract  CC6DL6…3XHT               0             0             0            0
+  difference: payer account -23863 XLM stroops = the fee charged above; nothing else moved.
+The router quoted 58747702 USDC stroops for 10 XLM at ledger 6311937 and again at ledger 6311960; this
+transaction never reached the pool.
+Contract lifetimes at the time: trigger, swapper and payer instances live until ledger 6429193; their
+WASM (9404daa6, 0d39bd89, dcfc03ef) until ledgers 9417849, 9417841 and 9417856.
