@@ -3,7 +3,7 @@
 Every artefact produced during Sprint 2, in one place. Transaction links open on
 [stellar.expert](https://stellar.expert/explorer/testnet) and need no account.
 
-**Status, 18 December 2026: D1's evidence is recorded; D2 to D4 have none yet.** Rows are added
+**Status, 18 December 2026: D1's evidence is recorded, apart from the stellar.expert screenshots still to come; D2 to D4 have none yet.** Rows are added
 as each deliverable produces its evidence. Files for deliverable
 N go in `d<N>/` beside this page, numbered in the order they are captured (`01-…`, `02-…`), with a
 `README.md` per deliverable.

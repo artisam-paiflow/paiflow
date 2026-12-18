@@ -25,7 +25,8 @@ Result
                     trigger's execute_swap_v1, so the whole call fails: submitted, it would revert the 10 XLM pulled
                     from the payer, the transfer to the swapper and the nonce. The payer contract is never called
                     (no USDC transfer appears in the events). Nothing was applied: this was a simulation
-  same code as      01 and 03 ("below minimum 507")
+  same code as      01 (min_out_above_the_output_is_rejected_by_the_router_and_nothing_moves asserts 507) and 03
+                    ("below minimum 507")
 
 Diagnostic events, in order, as returned by the simulation:
   - diagnostic "fn_call" | "e3ade8665bce8338fc641b0c9d59ccb133490102af8f6bee5bc24203be23412d" | "execute_swap_v1" => ["GA4YWRGUWH2IBDH33723I5UTZZWV3NKCYN7G3L73TM7GC76CJAZKY3RX","CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","1733dc7f2dc495a4cacf7cbec2bc002ba8d1935c59df4984cb1c89cea16dd8ad",6312014,"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","88121553"]

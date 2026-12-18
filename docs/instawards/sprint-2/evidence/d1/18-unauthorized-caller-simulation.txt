@@ -55,5 +55,6 @@ Call
   CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "error" | {"type":"contract","code":10} => "escalating error to VM trap from failed host function call: call"
   CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "log" => ["VM call trapped with HostError","execute_step_protected",{"type":"contract","code":10}]
 
-The same refusal is tested in 01 (unauthorized callers, including another flow's trigger: Error(Auth, InvalidAction)).
+The same refusal is tested in 01 (only_the_stored_parent_can_call_the_protected_path: another flow's trigger and a
+direct call without the parent's authorization both fail and move nothing; the test checks the failure, not its code).
 Balances: unchanged by both simulations (16, "Balances").

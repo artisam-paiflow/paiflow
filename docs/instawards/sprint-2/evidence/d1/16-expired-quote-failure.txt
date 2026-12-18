@@ -46,7 +46,8 @@ Diagnostic events, in order, as returned by RPC (core_metrics omitted):
   host_fn_failed {"type":"contract","code":107}
 
 Error codes: contracts/execution-v1.rs (ExecutionError::Expired = 107), checked in execute_swap_v1 in
-contracts/triggers/deposit_trigger/src/lib.rs ("expires_at_ledger > now && expires_at_ledger - now <= 720").
+contracts/triggers/deposit_trigger/src/lib.rs ("expires_at_ledger > now && expires_at_ledger - now <= MAX_QUOTE_LEDGERS",
+MAX_QUOTE_LEDGERS = 720).
 The swapper repeats the check in execute_step_protected (its own Expired = 9); it is not reached here.
 
 Balances (stroops), read from Soroban RPC (SAC balance) and Horizon before the first run (ledger 6311935) and after
