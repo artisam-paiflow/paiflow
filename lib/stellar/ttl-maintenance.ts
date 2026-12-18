@@ -429,7 +429,7 @@ export async function runTtlMaintenance(): Promise<TtlSummary> {
   const [templates, factory, deployments, cursor] = await Promise.all([
     db.contractTemplate.findMany({
       where: { network: config.STELLAR_NETWORK, kind: { not: "PAYROLL" } },
-      select: { kind: true, wasmHash: true },
+      select: { kind: true, wasmHash: true, active: true },
     }),
     db.factoryDeployment.findUnique({
       where: { network: config.STELLAR_NETWORK },
@@ -463,11 +463,13 @@ export async function runTtlMaintenance(): Promise<TtlSummary> {
       update: {},
     }),
   ]);
+  const registered = templates.filter((row) => row.kind !== TemplateKind.PAYROLL);
+  // `active` is TRUE or NULL, never false; NULL marks a build retained
+  // alongside the active one (#1307), whose code stays maintained too.
   const current = new Map(
-    templates
-      .filter((row) => row.kind !== TemplateKind.PAYROLL)
-      .map((row) => [row.kind, row.wasmHash]),
+    registered.filter((row) => row.active !== null).map((row) => [row.kind, row.wasmHash]),
   );
+  const retained = registered.filter((row) => row.active === null).map((row) => row.wasmHash);
   for (const kind of Object.values(TemplateKind)) {
     if (kind === TemplateKind.PAYROLL) continue;
     if (!current.has(kind)) {
@@ -476,9 +478,11 @@ export async function runTtlMaintenance(): Promise<TtlSummary> {
     }
   }
   const factoryAddress = factory?.address ?? stellarFactoryAddress();
-  const shared = [...current.values(), ...(factory?.wasmHash ? [factory.wasmHash] : [])].map(
-    (target) => ({ target: target.toLowerCase(), kind: "code" as const }),
-  );
+  const shared = [
+    ...current.values(),
+    ...retained,
+    ...(factory?.wasmHash ? [factory.wasmHash] : []),
+  ].map((target) => ({ target: target.toLowerCase(), kind: "code" as const }));
   const sharedRaw: Array<{ target: string; kind: "instance" | "code" }> = [
     ...(factoryAddress ? [{ target: factoryAddress, kind: "instance" as const }] : []),
     ...shared,
