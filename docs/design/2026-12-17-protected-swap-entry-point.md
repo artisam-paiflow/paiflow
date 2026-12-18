@@ -195,8 +195,9 @@ permissionless and can leave idle balances; see
 
 - The protected path passes the payer's `min_out` to the router as `amount_out_min` and
   checks it again itself. The slippage-based minimum is **not** applied on this path:
-  the SOW's tools table (§3.5 "Why Stellar", line 123) says the new swapper calls the router "with the
-  payer-approved minimum output instead of the slippage set at deployment". The existing paths keep the slippage-based minimum unchanged.
+  the SOW's tools table (§3.5 "Why Stellar", line 123) says the new swapper calls the
+  router "with the payer-approved minimum output instead of the slippage set at
+  deployment". The existing paths keep the slippage-based minimum unchanged.
 - Because the slippage floor is dropped, D2 refuses a `min_out` far below the quote
   (see "What D2 must check").
 
