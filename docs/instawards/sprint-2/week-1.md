@@ -112,6 +112,9 @@ has the reasoning.
   full-amount Pay, the SOW's workflow, that is exactly the recipient's minimum.
 - **Fixed-amount Split is not offered after a swap** (18 December): it pays only once its total is
   reached, so it can't guarantee a minimum per payment. Percentage Split is covered.
+- **Stale flow-template versions are left as they are** (18 December). Three test templates
+  published in November pin the old trigger and now refuse new payments until republished; no
+  one has used them since. Details: [record](evidence/d1/07-registry-switch.txt).
 - **Error codes** (18 December): the trigger reuses execution-v1's codes for the same conditions;
   the swapper adds one, `Expired`.
 
