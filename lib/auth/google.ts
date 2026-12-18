@@ -226,8 +226,12 @@ export async function resolveGoogleUser(
             : null;
           // A code-less intent counts only while codes are switched off: turning
           // them back on voids any code-less sign-up still in flight.
+          // A grant from before the Terms step (#1293) has no accepted version:
+          // the person goes back to Complete your signup to accept it.
           if (
             !intent ||
+            !intent.termsVersion ||
+            !intent.privacyVersion ||
             intent.expiresAt <= new Date() ||
             (intent.code
               ? intent.code.disabledAt || intent.code.expiresAt <= new Date()
@@ -264,6 +268,9 @@ export async function resolveGoogleUser(
               // No access code vouched for this account (#1293): limit it to
               // pipelines its own wallet signs, like a sandbox session.
               walletSignedOnly: !intent.code,
+              termsAcceptedAt: new Date(),
+              termsVersion: intent.termsVersion,
+              privacyVersion: intent.privacyVersion,
               analyticsAudience: "EXTERNAL",
               googleIdentities: { create: { provider: "google", providerAccountId: profile.sub } },
             },
@@ -273,6 +280,17 @@ export async function resolveGoogleUser(
               userId: user.id,
               action: "USER_REGISTER",
               metadata: { method: "google", accessCode: Boolean(intent.code) },
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              userId: user.id,
+              action: "TERMS_ACCEPTED",
+              metadata: {
+                termsVersion: intent.termsVersion,
+                privacyVersion: intent.privacyVersion,
+                method: "google",
+              },
             },
           });
           return user;

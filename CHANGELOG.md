@@ -5,6 +5,13 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- New Google accounts must tick a box accepting the Terms of Service and
+  Privacy Policy (linked to beta.paiflow.xyz) on Complete your signup (#1293).
+  The server enforces it; the accepted Terms (`2026-09-15`) and Privacy
+  (`2026-09-17`) versions and the time are stored on the user, with a
+  `TERMS_ACCEPTED` audit entry. Migration
+  `20261218053657_google_signup_terms`.
+
 - `GOOGLE_SIGNUP_REQUIRES_CODE` (default `true`) can switch off the access
   code for new Google accounts (#1293). Sign-up then asks only for a username.
   Accounts created without a code are marked `walletSignedOnly` and, like

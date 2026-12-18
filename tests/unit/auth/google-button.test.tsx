@@ -80,10 +80,13 @@ describe("Google code modal", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(signIn).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText("Access code"), "organizer-code");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google/signup",
-      expect.objectContaining({ body: JSON.stringify({ code: "organizer-code" }) }),
+      expect.objectContaining({
+        body: JSON.stringify({ code: "organizer-code", acceptTerms: true }),
+      }),
     );
     expect(signIn).toHaveBeenCalledWith("google", { redirectTo: "/flows/new" });
   });
@@ -97,11 +100,12 @@ describe("Google code modal", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "maria.private");
     await userEvent.type(screen.getByLabelText("Access code"), "code");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google/signup",
       expect.objectContaining({
-        body: JSON.stringify({ code: "code", username: "maria.private" }),
+        body: JSON.stringify({ code: "code", username: "maria.private", acceptTerms: true }),
       }),
     );
   });
@@ -115,10 +119,13 @@ describe("Google code modal", () => {
     expect(signIn).not.toHaveBeenCalled();
     const input = screen.getByLabelText("Access code");
     await userEvent.type(input, "hackathon-code");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getAllByRole("button", { name: "Continue with Google" })[1]!);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google/signup",
-      expect.objectContaining({ body: JSON.stringify({ code: "hackathon-code" }) }),
+      expect.objectContaining({
+        body: JSON.stringify({ code: "hackathon-code", acceptTerms: true }),
+      }),
     );
     expect(signIn).toHaveBeenCalledWith("google", { redirectTo: "/dashboard" });
   });
@@ -135,6 +142,7 @@ describe("Google code modal", () => {
     render(<GoogleButton signup />);
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     await userEvent.type(screen.getByLabelText("Access code"), "disabled-code");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getAllByRole("button", { name: "Continue with Google" })[1]!);
     expect(screen.getByRole("alert").textContent).toContain("disabled");
     expect(signIn).not.toHaveBeenCalled();
@@ -156,10 +164,13 @@ describe("Google sign-up without an access code (#1293)", () => {
     const input = screen.getByLabelText("Username");
     await userEvent.clear(input);
     await userEvent.type(input, "maria.tester");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google/signup",
-      expect.objectContaining({ body: JSON.stringify({ username: "maria.tester" }) }),
+      expect.objectContaining({
+        body: JSON.stringify({ username: "maria.tester", acceptTerms: true }),
+      }),
     );
     expect(signIn).toHaveBeenCalled();
   });
@@ -169,10 +180,57 @@ describe("Google sign-up without an access code (#1293)", () => {
       .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
     vi.stubGlobal("fetch", fetchMock);
     render(<GoogleButton signup codeScreen codeRequired={false} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google/signup",
-      expect.objectContaining({ body: JSON.stringify({}) }),
+      expect.objectContaining({ body: JSON.stringify({ acceptTerms: true }) }),
     );
+  });
+});
+describe("Terms acceptance at Google sign-up (#1293)", () => {
+  it("links Terms and Privacy and blocks OAuth until the box is ticked", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoogleButton signup codeScreen codeRequired={false} />);
+    const terms = screen.getByRole("link", { name: /^Terms of Service\s*\(opens in a new tab\)$/ });
+    const privacy = screen.getByRole("link", { name: /^Privacy Policy\s*\(opens in a new tab\)$/ });
+    // Marked by underline, not colour alone (WCAG 1.4.1).
+    expect(terms.className).toContain("underline");
+    expect(privacy.className).toContain("underline");
+    expect(terms.getAttribute("href")).toBe("https://beta.paiflow.xyz/terms.html");
+    expect(privacy.getAttribute("href")).toBe("https://beta.paiflow.xyz/privacy.html");
+    expect(terms.getAttribute("rel")).toContain("noopener");
+    const box = screen.getByRole("checkbox", { name: /I agree/ }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(box.required).toBe(true);
+    box.required = false; // bypass native validation to reach the form's own check
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(screen.getByRole("alert").textContent).toContain("Accept the Terms of Service");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+  it("shows the server's terms error if the request is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => ({
+          error: {
+            message: "Validation failed",
+            fields: {
+              acceptTerms: ["Accept the Terms of Service and Privacy Policy to continue."],
+            },
+          },
+        }),
+      }),
+    );
+    render(<GoogleButton signup codeScreen codeRequired={false} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(screen.getByRole("alert").textContent).toContain("Accept the Terms of Service");
+    expect(signIn).not.toHaveBeenCalled();
   });
 });

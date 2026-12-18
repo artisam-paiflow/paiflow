@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { GoogleUsernameSchema } from "@/lib/auth/google-username";
+import { PRIVACY_URL, TERMS_REQUIRED_MESSAGE, TERMS_URL } from "@/lib/auth/terms";
 import { googleStartUrl } from "@/lib/auth/google-navigation";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export default function GoogleButton({
   const dialog = useRef<HTMLDialogElement>(null);
   const [username, setUsername] = useState(suggestedUsername);
   const [code, setCode] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   useEffect(() => {
     if (signup && new URL(window.location.href).searchParams.get("googleSignup") === "1") {
       dialog.current?.showModal();
@@ -64,6 +66,7 @@ export default function GoogleButton({
         return;
       }
       if (signup) {
+        if (!acceptTerms) throw new Error(TERMS_REQUIRED_MESSAGE);
         if (username && !GoogleUsernameSchema.safeParse(username).success)
           throw new Error(
             "Use 3–32 letters, numbers, dots, underscores or hyphens for your username.",
@@ -74,6 +77,7 @@ export default function GoogleButton({
           body: JSON.stringify({
             ...(codeRequired ? { code } : {}),
             ...(username.trim() ? { username: username.trim() } : {}),
+            acceptTerms,
           }),
         });
         const result = await response.json();
@@ -81,6 +85,7 @@ export default function GoogleButton({
           throw new Error(
             result.error?.fields?.username?.[0] ??
               result.error?.fields?.code?.[0] ??
+              result.error?.fields?.acceptTerms?.[0] ??
               result.error?.message ??
               (codeRequired ? "Could not validate this code." : "Could not start signup."),
           );
@@ -162,6 +167,39 @@ export default function GoogleButton({
         Choose what appears in Paiflow. Leave blank to use your email prefix. If taken, we’ll add a
         short suffix.
       </span>
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          required
+          checked={acceptTerms}
+          onChange={(event) => setAcceptTerms(event.target.checked)}
+          disabled={busy}
+          className="accent-primary mt-1 h-4 w-4 shrink-0"
+        />
+        <span>
+          I agree to the{" "}
+          <a
+            href={TERMS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-4"
+          >
+            Terms of Service
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>{" "}
+          and the{" "}
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-4"
+          >
+            Privacy Policy
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          .
+        </span>
+      </label>
       {error ? (
         <p role="alert" className="text-error">
           {error}
@@ -216,6 +254,7 @@ export default function GoogleButton({
           aria-labelledby="google-signup-title"
           onClose={() => {
             setCode("");
+            setAcceptTerms(false);
             setError(undefined);
           }}
           onCancel={(event) => {

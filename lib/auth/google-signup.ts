@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { GoogleUsernameSchema } from "@/lib/auth/google-username";
+import { PRIVACY_VERSION, TERMS_REQUIRED_MESSAGE, TERMS_VERSION } from "@/lib/auth/terms";
 
 export const GOOGLE_SIGNUP_COOKIE =
   process.env.NODE_ENV === "production" ? "__Host-paiflow.google-signup" : "paiflow.google-signup";
@@ -16,11 +17,13 @@ export const CreateGoogleSignupCodeSchema = z
   })
   .strict();
 /** The "Complete your signup" form. `code` is required only while
- * `GOOGLE_SIGNUP_REQUIRES_CODE` is on; createGoogleSignupIntent enforces that. */
+ * `GOOGLE_SIGNUP_REQUIRES_CODE` is on; createGoogleSignupIntent enforces that.
+ * Accepting the Terms is always required. */
 export const GoogleSignupSchema = z
   .object({
     code: z.string().trim().min(1).max(128).optional(),
     username: GoogleUsernameSchema.optional(),
+    acceptTerms: z.literal(true, { error: TERMS_REQUIRED_MESSAGE }),
   })
   .strict();
 export type GoogleSignup = z.infer<typeof GoogleSignupSchema>;
@@ -93,6 +96,8 @@ export async function createGoogleSignupIntent(codeInput: unknown, previousToken
           tokenHash: signupHash(raw),
           codeId: null,
           username: parsed.username,
+          termsVersion: TERMS_VERSION,
+          privacyVersion: PRIVACY_VERSION,
           expiresAt: new Date(Date.now() + GOOGLE_SIGNUP_INTENT_MS),
         },
       });
@@ -121,6 +126,8 @@ export async function createGoogleSignupIntent(codeInput: unknown, previousToken
         tokenHash: signupHash(raw),
         codeId: code.id,
         username: parsed.username,
+        termsVersion: TERMS_VERSION,
+        privacyVersion: PRIVACY_VERSION,
         expiresAt: new Date(
           Math.min(Date.now() + GOOGLE_SIGNUP_INTENT_MS, code.expiresAt.getTime()),
         ),
