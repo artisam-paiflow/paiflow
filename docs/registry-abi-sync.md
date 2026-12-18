@@ -4,6 +4,18 @@ The registry's `ContractTemplate.abiJson` is artifact evidence. Uploading valid
 WASM does not by itself populate that database metadata. Hash-only synchronization
 must not erase it or attach an old artifact's ABI to a new hash (#1209).
 
+## Active and retained rows
+
+Each kind has one **active** row per network (`active` TRUE): the build new deployments
+and new flow-template publications use. A replaced build may stay registered alongside
+it as a **retained** row (`active` NULL, #1307), so published template versions that
+pinned it keep preparing when their pinned ABI digest still matches. Everything below
+reads and writes the active row only. A hash registered as a retained build is refused
+as a new active hash, and ABI repair targets the active row; a retained row's ABI is the
+evidence its pins hold, so it is never repaired in place. Retained rows are added only by
+`pnpm contracts:retain-registry`
+([runbook](protected-swap-rollout.md#keep-the-replaced-builds-registered-1307)).
+
 ## Ordinary upload and hash synchronization
 
 `contracts:upload` and `contracts:deploy-factory` extract complete

@@ -226,7 +226,7 @@ async function fixture(
     "MULTISIG",
   ] as const)
     await mocks.client.contractTemplate.upsert({
-      where: { kind_network: { kind, network: "testnet" } },
+      where: { active_build: { kind, network: "testnet", active: true } },
       create: { kind, network: "testnet", wasmHash: "a".repeat(64), abiJson: {} },
       update: { wasmHash: "a".repeat(64), abiJson: {} },
     });

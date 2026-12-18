@@ -337,9 +337,16 @@ model ContractTemplate {
   wasmHash   String
   network    String
   abiJson    Json
+  /// `true` on the build new deployments and new publications use; NULL on a
+  /// replaced build kept registered alongside it, so template versions that
+  /// pinned it still prepare (#1307). Never `false` (CHECK in the migration), so
+  /// `active_build` allows one active row per kind and network and any number
+  /// of retained ones.
+  active     Boolean?     @default(true)
   uploadedAt DateTime     @default(now())
 
-  @@unique([kind, network])
+  @@unique([kind, network, active], name: "active_build")
+  @@unique([kind, network, wasmHash], name: "registered_build")
 }
 
 /// Explicit conditional deployment activation. Legacy ContractTemplate slots stay unchanged.
