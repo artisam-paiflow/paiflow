@@ -312,7 +312,7 @@ again at submission:
   adds a separate set for the new trigger, which counts as mutation-capable (#1280).
   Without it, every new execution-v1 Pay/Split deploy would fail once the registry
   switches. Nothing checks the SWAPPER hash, and the factory needs no change.
-- **Cutover** (#1281 runbook, #1282): build once → release the app that trusts the new
+- **Cutover** ([runbook](../protected-swap-rollout.md), #1281; rollout #1282): build once → release the app that trusts the new
   hash → upload only the two files and extend their TTL → switch the DEPOSIT_TRIGGER
   and SWAPPER rows in one transaction, checking each row's current hash → restart every
   service that caches hashes → republish affected flow-template versions → the owner

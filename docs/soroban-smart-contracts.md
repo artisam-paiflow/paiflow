@@ -556,6 +556,11 @@ the Rust toolchain in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 ### 4.3 WASM upload (bootstrap)
 
+> To replace only some registry rows with new builds, as in the protected-swap rollout,
+> use `pnpm contracts:upload-only` and `pnpm contracts:switch-registry` instead: see
+> [`protected-swap-rollout.md`](protected-swap-rollout.md). The script below switches each
+> row as soon as its upload lands.
+
 `scripts/upload-wasm.ts` uploads the built Wasm to a Stellar network. It needs
 `UPLOADER_SECRET` — a funded Stellar secret key for that network — in the
 environment.
