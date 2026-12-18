@@ -57,7 +57,7 @@ describe("renderPage, Sprint 2", () => {
   });
 
   it("links the Sprint 2 SOW, not the phase 1 SOW", () => {
-    expect(page).toContain("](../../../instawards-sprint-2-sow.md)");
+    expect(page).toContain("](../sow.md)");
     expect(page).not.toContain("instawards-phase-1-sow");
   });
 
@@ -80,9 +80,24 @@ describe("renderPage, Sprint 2", () => {
     expect(page).toContain("[Sprint 2 evidence index](README.md)");
   });
 
+  it("links the D1 trigger and swapper binaries recorded for Sprint 2", () => {
+    expect(page).not.toContain(NOT_YET_RECORDED);
+    expect(page).toContain(`/wasm/${SPRINTS[2].contracts.swapperWasm!})`);
+    expect(page).toContain(`/wasm/${SPRINTS[2].contracts.triggerWasm!})`);
+  });
+
   it("says each unrecorded identity is to be recorded after the D1 upload", () => {
-    expect(page).toContain(`The swapper binary each flow runs is ${NOT_YET_RECORDED}.`);
-    expect(page).toContain(`The deposit trigger binary is ${NOT_YET_RECORDED}.`);
+    const unrecorded = renderPage({
+      sprint: {
+        ...SPRINTS[2],
+        contracts: { ...SPRINTS[2].contracts, swapperWasm: null, triggerWasm: null },
+      },
+      archive: null,
+      live,
+      mentions: new Map(),
+    });
+    expect(unrecorded).toContain(`The swapper binary each flow runs is ${NOT_YET_RECORDED}.`);
+    expect(unrecorded).toContain(`The deposit trigger binary is ${NOT_YET_RECORDED}.`);
   });
 
   it("links the identities once they are recorded", () => {

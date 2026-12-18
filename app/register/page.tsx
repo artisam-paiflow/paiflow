@@ -22,7 +22,14 @@ export default function RegisterPage() {
       </h1>
 
       {env().GOOGLE_AUTH_ENABLED && env().ALLOW_GOOGLE_REGISTRATION ? (
-        <GoogleButton signup authOrigin={new URL(env().AUTH_URL).origin} />
+        // The form sits on the page, not behind a second button and dialog, so a
+        // new user presses Continue with Google once and picks an account once.
+        <GoogleButton
+          signup
+          codeScreen
+          codeRequired={env().GOOGLE_SIGNUP_REQUIRES_CODE}
+          authOrigin={new URL(env().AUTH_URL).origin}
+        />
       ) : null}
 
       {allowed ? (

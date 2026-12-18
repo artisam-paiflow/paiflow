@@ -1,5 +1,4 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -8,34 +7,47 @@ import type { FlowGraph } from "@/lib/flows/schema";
 import { flowToPipeline } from "@/lib/flows/to-params";
 import { assertExecutionArtifact, assertMutationArtifact } from "@/lib/stellar/execution-artifacts";
 import { hasMutablePolicies } from "@/lib/flows/execution-v1";
+import { contentHash } from "./content-hash";
 import { TemplateArtifactsSchema, type TemplateArtifacts } from "./schema";
 
-/** Stable JSON digest for immutable publication evidence (not signatures). */
-export function contentHash(value: unknown): string {
-  const canonical = (value: unknown): string => {
-    if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-    if (value !== null && typeof value === "object")
-      return `{${Object.entries(value)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
-        .join(",")}}`;
-    return JSON.stringify(value) ?? "null";
-  };
-  return createHash("sha256").update(canonical(value)).digest("hex");
-}
-/** Publication requires synchronized DB artifact evidence; it never uploads or activates anything. */
+export { contentHash };
+
+/** Publication requires synchronized DB artifact evidence; it never uploads or activates anything.
+ * New publications pin each kind's ACTIVE registry row. */
 export async function pinTemplateArtifacts(
   graph: FlowGraph,
   network: string,
   tx: Prisma.TransactionClient = db,
 ): Promise<TemplateArtifacts> {
+  return resolveTemplateArtifacts(graph, network, tx);
+}
+
+/** `pinned` maps nodeId to the build a published version pinned: when that build
+ * is still registered (active or retained, #1307) it is used for the node, so a
+ * version that pinned a replaced build keeps its evidence. Otherwise the active
+ * row is used, and a changed build fails the caller's digest comparison. */
+async function resolveTemplateArtifacts(
+  graph: FlowGraph,
+  network: string,
+  tx: Prisma.TransactionClient,
+  pinned?: ReadonlyMap<string, string>,
+): Promise<TemplateArtifacts> {
   if (network !== env().STELLAR_NETWORK)
     throw new AppError("CONFLICT", "Template network differs from this environment");
   const pipeline = flowToPipeline(graph, undefined, { forValidation: true });
+  const kinds = pipeline.map((node) => node.templateKind);
+  const pinnedHashes = [...new Set(pinned?.values() ?? [])];
   const [factory, rows] = await Promise.all([
     tx.factoryDeployment.findUnique({ where: { network } }),
     tx.contractTemplate.findMany({
-      where: { network, kind: { in: pipeline.map((node) => node.templateKind) } },
+      where:
+        pinnedHashes.length > 0
+          ? {
+              network,
+              kind: { in: kinds },
+              OR: [{ active: true }, { wasmHash: { in: pinnedHashes } }],
+            }
+          : { network, kind: { in: kinds }, active: true },
     }),
   ]);
   if (!factory?.wasmHash)
@@ -49,7 +61,11 @@ export async function pinTemplateArtifacts(
     factoryAddress: factory.address,
     factoryWasmHash: factory.wasmHash,
     nodes: pipeline.map((node) => {
-      const artifact = rows.find((row) => row.kind === node.templateKind);
+      const pinnedHash = pinned?.get(node.nodeId);
+      const artifact =
+        rows.find((row) => row.kind === node.templateKind && row.wasmHash === pinnedHash) ??
+        // `active` is TRUE or NULL (retained), never false.
+        rows.find((row) => row.kind === node.templateKind && row.active !== null);
       if (!artifact)
         throw new AppError(
           "CONFLICT",
@@ -78,6 +94,9 @@ export async function pinTemplateArtifacts(
   });
 }
 /** New preparations fail closed after registry/ABI cutover, never silently repin.
+ * A pinned build that is still registered, active or retained alongside a newer
+ * one (#1307), keeps preparing; its ABI digest, the factory and the policy
+ * checks must still match exactly.
  * Already-prepared intents retain their original evidence and ordinary expiry. */
 export async function assertPinnedTemplateArtifacts(
   graph: FlowGraph,
@@ -86,7 +105,12 @@ export async function assertPinnedTemplateArtifacts(
   tx: Prisma.TransactionClient = db,
 ) {
   const artifacts = TemplateArtifactsSchema.parse(rawArtifacts);
-  const current = await pinTemplateArtifacts(graph, network, tx);
+  const current = await resolveTemplateArtifacts(
+    graph,
+    network,
+    tx,
+    new Map(artifacts.nodes.map((node) => [node.nodeId, node.wasmHash])),
+  );
   if (contentHash(current) !== contentHash(artifacts))
     throw new AppError(
       "CONFLICT",

@@ -92,6 +92,13 @@ const boolishDefault = (defaultValue: boolean) =>
     .union([z.boolean(), z.string()])
     .transform((v) => (typeof v === "boolean" ? v : v.toLowerCase() === "true"))
     .default(defaultValue);
+// A safety switch that fails closed: only an explicit "false" (any case,
+// surrounding spaces ignored) turns it off. Unset, blank, "1", "no" or a typo
+// such as "flase" all leave it on, so a mistyped value never opens anything.
+const onUnlessFalse = z
+  .union([z.boolean(), z.string()])
+  .transform((v) => (typeof v === "boolean" ? v : v.trim().toLowerCase() !== "false"))
+  .default(true);
 // A surface switch (#722): unset or blank is ON, so nothing changes until an
 // operator sets it. A value it cannot read is not a startup error, which would
 // take every route (crons and live deployments included) down over a typo:
@@ -152,6 +159,12 @@ const EnvSchema = z.object({
   ALLOW_PUBLIC_REGISTRATION: boolish,
   GOOGLE_AUTH_ENABLED: boolish,
   ALLOW_GOOGLE_REGISTRATION: boolish,
+  // Whether a new Google account must redeem an admin-issued access code (#1293).
+  // Default on. Off: sign-up needs no code, and the account it creates may only
+  // deploy SANDBOX_TEMPLATE_KINDS (User.walletSignedOnly). Never opens
+  // registration by itself: ALLOW_GOOGLE_REGISTRATION still decides that.
+  // Fails closed: only "false" drops the code.
+  GOOGLE_SIGNUP_REQUIRES_CODE: onUnlessFalse,
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   // Offers a no-account, limited sandbox session from the login page.
@@ -167,6 +180,9 @@ const EnvSchema = z.object({
   // rebuild) applies a change. See lib/feature-flags.ts.
   FEATURE_AI_ASSISTANT_ENABLED: featureSwitch,
   FEATURE_ORACLE_CONDITION_ENABLED: featureSwitch,
+  // UI only: shows or hides the private templates screens and links. The
+  // /api/flow-templates and /api/v1 template routes are not affected.
+  FEATURE_PRIVATE_TEMPLATES_UI_ENABLED: featureSwitch,
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url().optional(),
   // Network is pinned per environment: staging/dev = testnet, prod = mainnet.

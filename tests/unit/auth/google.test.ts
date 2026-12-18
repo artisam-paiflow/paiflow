@@ -12,6 +12,7 @@ import {
 import { analyticsContext } from "@/lib/analytics/context";
 import { eventProperties } from "@/lib/analytics/event-policy";
 import { CreateAnalyticsAccountSchema } from "@/lib/analytics/account-schema";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/auth/terms";
 
 const uuidControl = vi.hoisted(() => ({ values: [] as string[] }));
 vi.mock("node:crypto", async (original) => {
@@ -32,7 +33,7 @@ const codeIds: string[] = [];
 async function signupGrant() {
   const code = await createGoogleSignupCode({ label: "OAuth integration test", days: 1 });
   codeIds.push(code.id);
-  return createGoogleSignupIntent({ code: code.code });
+  return createGoogleSignupIntent({ code: code.code, acceptTerms: true });
 }
 const prefix = `oauth862-${randomUUID()}`;
 const ids: string[] = [];
@@ -78,7 +79,11 @@ describe("Google identity persistence (scratch Postgres)", () => {
       analyticsAudience: "EXTERNAL",
       passwordHash: null,
       email: p.email,
+      walletSignedOnly: false,
+      termsVersion: TERMS_VERSION,
+      privacyVersion: PRIVACY_VERSION,
     });
+    expect(user.termsAcceptedAt).toBeInstanceOf(Date);
     expect(CreateAnalyticsAccountSchema.shape.username.safeParse(user.username).success).toBe(true);
     expect(user.username).toBe(p.email.split("@")[0]!.slice(0, 32));
     expect(await analyticsContext(user.id)).toMatchObject({
@@ -98,7 +103,7 @@ describe("Google identity persistence (scratch Postgres)", () => {
   it("reuses an event code for separate users but never reuses their browser grants", async () => {
     const code = await createGoogleSignupCode({ label: "Reusable event", days: 7 });
     codeIds.push(code.id);
-    const firstGrant = await createGoogleSignupIntent({ code: code.code });
+    const firstGrant = await createGoogleSignupIntent({ code: code.code, acceptTerms: true });
     const first = profile();
     const firstUser = await resolveGoogleUser(first, first.sub, null, undefined, firstGrant);
     ids.push(firstUser.id);
@@ -109,7 +114,7 @@ describe("Google identity persistence (scratch Postgres)", () => {
     await expect(
       resolveGoogleUser(second, second.sub, null, undefined, firstGrant),
     ).rejects.toThrow("signup-code-required");
-    const secondGrant = await createGoogleSignupIntent({ code: code.code });
+    const secondGrant = await createGoogleSignupIntent({ code: code.code, acceptTerms: true });
     const secondUser = await resolveGoogleUser(second, second.sub, null, undefined, secondGrant);
     ids.push(secondUser.id);
     expect(secondUser.id).not.toBe(firstUser.id);
@@ -122,7 +127,7 @@ describe("Google identity persistence (scratch Postgres)", () => {
     async (kind) => {
       const code = await createGoogleSignupCode({ label: "Callback recheck", days: 1 });
       codeIds.push(code.id);
-      const grant = await createGoogleSignupIntent({ code: code.code });
+      const grant = await createGoogleSignupIntent({ code: code.code, acceptTerms: true });
       if (kind === "disable")
         await db.googleSignupCode.update({
           where: { id: code.id },
@@ -180,7 +185,11 @@ describe("Google identity persistence (scratch Postgres)", () => {
     const code = await createGoogleSignupCode({ label: "Editable name", days: 1 });
     codeIds.push(code.id);
     const chosen = `chosen-${randomUUID().slice(0, 12)}`;
-    const grant = await createGoogleSignupIntent({ code: code.code, username: chosen });
+    const grant = await createGoogleSignupIntent({
+      code: code.code,
+      username: chosen,
+      acceptTerms: true,
+    });
     const user = await resolveGoogleUser(p, p.sub, null, undefined, grant);
     ids.push(user.id);
     expect(user.username).toBe(chosen);

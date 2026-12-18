@@ -176,3 +176,17 @@ it("also refuses a same-hash conditional spec already present in a legacy slot w
   expect(fs.readFileSync).not.toHaveBeenCalled();
   expect(registry.setWasmHash).not.toHaveBeenCalled();
 });
+it("refuses, before reading any build or writing, to sync a hash registered as a retained build (#1307)", async () => {
+  const a = artifact();
+  registry.findUnique
+    .mockResolvedValueOnce({ wasmHash: hash, abiJson: { active: true }, active: true })
+    .mockResolvedValueOnce({ wasmHash: a.wasmHash, abiJson: a.abiJson, active: null });
+  await expect(syncBuiltWasm(TemplateKind.SWAPPER, "testnet", a.wasmHash)).rejects.toThrow(
+    "retained build",
+  );
+  expect(registry.findUnique).toHaveBeenLastCalledWith({
+    where: { registered_build: { kind: "SWAPPER", network: "testnet", wasmHash: a.wasmHash } },
+  });
+  expect(fs.readFileSync).not.toHaveBeenCalled();
+  expect(registry.setWasmHash).not.toHaveBeenCalled();
+});

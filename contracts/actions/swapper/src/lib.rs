@@ -11,6 +11,10 @@ use soroban_sdk::{
     symbol_short, token, vec, Address, Env, IntoVal, String, Symbol, Vec,
 };
 
+#[cfg(test)]
+#[path = "../../../soroswap-mock.rs"]
+mod soroswap_mock;
+
 #[contracttype]
 #[derive(Clone)]
 pub struct WorkflowTarget {
@@ -43,12 +47,16 @@ pub enum Error {
     BadDeadline = 6,
     TooManyNextSteps = 7,
     NoNextStep = 8,
+    Expired = 9,
 }
 
 const VERSION: u32 = 1;
 const TOTAL_BPS: u32 = 10_000;
 const TTL_THRESHOLD: u32 = 50_000;
 const TTL_EXTEND_TO: u32 = 500_000;
+// The protected path's quote expiry: at most this many ledgers ahead, the same
+// cap as execution-v1 (`contracts/execution-v1.rs`, validate_context).
+const MAX_QUOTE_LEDGERS: u32 = 720;
 
 // Soroswap publishes no client crate (its contracts are cdylib-only), so the
 // three interfaces the swapper needs are declared by hand. Signatures were
@@ -139,6 +147,36 @@ impl Swapper {
         let parent: Address = env.storage().instance().get(&Key::ParentNode).unwrap();
         parent.require_auth();
         do_swap(&env, &asset, amount);
+    }
+
+    /// Protected swap, called by the parent node (the deposit trigger's
+    /// payer-signed `execute_swap_v1`) after it has transferred `amount` of
+    /// `asset` to this contract. Swaps exactly `amount` with the payer-approved
+    /// `min_out`, refuses an expired quote, and forwards exactly what the swap
+    /// delivered to the next step.
+    pub fn execute_step_protected(
+        env: Env,
+        asset: Address,
+        amount: i128,
+        asset_out: Address,
+        min_out: i128,
+        expires_at_ledger: u32,
+    ) {
+        bump_ttl(&env);
+        let parent: Address = env.storage().instance().get(&Key::ParentNode).unwrap();
+        parent.require_auth();
+        let now = env.ledger().sequence();
+        if expires_at_ledger <= now || expires_at_ledger - now > MAX_QUOTE_LEDGERS {
+            panic_with_error!(&env, Error::Expired);
+        }
+        let stored_out: Address = env.storage().instance().get(&Key::AssetOut).unwrap();
+        if asset_out != stored_out {
+            panic_with_error!(&env, Error::Unauthorized);
+        }
+        if min_out <= 0 {
+            panic_with_error!(&env, Error::InvalidAmount);
+        }
+        do_protected_swap(&env, &asset, amount, &asset_out, min_out);
     }
 
     /// Called by receive_and_forward triggers (webhook, oracle, subscription).
@@ -288,6 +326,74 @@ fn do_swap(env: &Env, asset: &Address, amount: i128) {
     );
 }
 
+/// The protected path's swap. Kept separate from `do_swap`, which serves the
+/// existing entry points unchanged. The minimum is only the payer's `min_out`
+/// (no slippage floor), and the backstop measures the increase in this
+/// contract's `asset_out` balance, not the router's reported output, so the
+/// guarantee rests on tokens actually received and idle `asset_out` already
+/// held here never counts or moves.
+fn do_protected_swap(env: &Env, asset: &Address, amount: i128, asset_out: &Address, min_out: i128) {
+    let asset_in: Address = env.storage().instance().get(&Key::AssetIn).unwrap();
+    if *asset != asset_in {
+        panic_with_error!(env, Error::Unauthorized);
+    }
+    if amount <= 0 {
+        panic_with_error!(env, Error::InvalidAmount);
+    }
+    let router_addr: Address = env.storage().instance().get(&Key::Router).unwrap();
+    let deadline_secs: u64 = env.storage().instance().get(&Key::DeadlineSecs).unwrap();
+    let next_steps: Vec<WorkflowTarget> = env.storage().instance().get(&Key::NextSteps).unwrap();
+
+    let me = env.current_contract_address();
+    let router = SoroswapRouterClient::new(env, &router_addr);
+    let factory = SoroswapFactoryClient::new(env, &router.get_factory());
+    let pair_addr = factory.get_pair(&asset_in, asset_out);
+    let out_token = token::Client::new(env, asset_out);
+    // Read before the pre-authorization below, which covers only the next
+    // contract call: the router's swap.
+    let before = out_token.balance(&me);
+
+    // Same pre-authorization as `do_swap`: the router's nested
+    // `asset_in.transfer(me -> pair, amount)` needs this contract's auth.
+    env.authorize_as_current_contract(vec![
+        env,
+        InvokerContractAuthEntry::Contract(SubContractInvocation {
+            context: ContractContext {
+                contract: asset_in.clone(),
+                fn_name: Symbol::new(env, "transfer"),
+                args: (me.clone(), pair_addr.clone(), amount).into_val(env),
+            },
+            sub_invocations: vec![env],
+        }),
+    ]);
+
+    let path = vec![env, asset_in.clone(), asset_out.clone()];
+    let deadline = env
+        .ledger()
+        .timestamp()
+        .checked_add(deadline_secs)
+        .unwrap_or_else(|| panic_with_error!(env, Error::BadDeadline));
+    router.swap_exact_tokens_for_tokens(&amount, &min_out, &path, &me, &deadline);
+    let received = out_token
+        .balance(&me)
+        .checked_sub(before)
+        .unwrap_or_else(|| panic_with_error!(env, Error::InvalidAmount));
+    if received < min_out {
+        panic_with_error!(env, Error::InsufficientOutput);
+    }
+
+    if let Some(step) = next_steps.first() {
+        out_token.transfer(&me, &step.address, &received);
+        invoke_execute_step(env, &step.address, asset_out, &received);
+    }
+
+    #[allow(deprecated)]
+    env.events().publish(
+        (symbol_short!("swap"), asset_in, asset_out.clone()),
+        (amount, received),
+    );
+}
+
 fn bump_ttl(env: &Env) {
     env.storage()
         .instance()
@@ -306,140 +412,9 @@ fn invoke_execute_step(env: &Env, target: &Address, asset: &Address, amount: &i1
 #[cfg(test)]
 mod test {
     use super::*;
+    use crate::soroswap_mock::{MockPair, MockRouter, MockRouterClient};
     use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
-    use soroban_sdk::{contract, contracterror, contractimpl, token, vec, Env};
-
-    // ---------------------------------------------------------------------
-    // Mocks. The router reproduces the auth-relevant lines of Soroswap's
-    // `swap_exact_tokens_for_tokens` (`to.require_auth()`, the inclusive
-    // deadline check, `transfer(to -> pair)`), its constant-product output with
-    // the 0.3% fee, and its error codes (CombinedRouterError). It also answers
-    // `get_factory` / `get_pair` itself. The pair holds the reserves as token
-    // balances, like the real one.
-    // ---------------------------------------------------------------------
-
-    #[contracterror]
-    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-    #[repr(u32)]
-    pub enum RouterError {
-        RouterDeadlineExpired = 503,
-        RouterInsufficientOutputAmount = 507,
-    }
-
-    #[contracttype]
-    pub enum PairKey {
-        Token0,
-        Token1,
-    }
-
-    #[contract]
-    pub struct MockPair;
-
-    #[contractimpl]
-    impl MockPair {
-        pub fn __constructor(env: Env, token_0: Address, token_1: Address) {
-            env.storage().instance().set(&PairKey::Token0, &token_0);
-            env.storage().instance().set(&PairKey::Token1, &token_1);
-        }
-        pub fn token_0(env: Env) -> Address {
-            env.storage().instance().get(&PairKey::Token0).unwrap()
-        }
-        pub fn token_1(env: Env) -> Address {
-            env.storage().instance().get(&PairKey::Token1).unwrap()
-        }
-        pub fn get_reserves(env: Env) -> (i128, i128) {
-            let me = env.current_contract_address();
-            let t0: Address = env.storage().instance().get(&PairKey::Token0).unwrap();
-            let t1: Address = env.storage().instance().get(&PairKey::Token1).unwrap();
-            (
-                token::Client::new(&env, &t0).balance(&me),
-                token::Client::new(&env, &t1).balance(&me),
-            )
-        }
-        /// Test-only: the real pair pays out inside its own `swap`.
-        pub fn pay_out(env: Env, token: Address, to: Address, amount: i128) {
-            token::Client::new(&env, &token).transfer(
-                &env.current_contract_address(),
-                &to,
-                &amount,
-            );
-        }
-    }
-
-    #[contracttype]
-    pub enum RouterKey {
-        Pair,
-        Skew,
-        Underdeliver,
-    }
-
-    #[contract]
-    pub struct MockRouter;
-
-    #[contractimpl]
-    impl MockRouter {
-        pub fn __constructor(env: Env, pair: Address) {
-            env.storage().instance().set(&RouterKey::Pair, &pair);
-            env.storage().instance().set(&RouterKey::Skew, &0u64);
-            env.storage()
-                .instance()
-                .set(&RouterKey::Underdeliver, &false);
-        }
-        /// Test-only: seconds added to the router's view of the clock.
-        pub fn set_skew(env: Env, secs: u64) {
-            env.storage().instance().set(&RouterKey::Skew, &secs);
-        }
-        /// Test-only: pay `amount_out_min - 1` and skip the router's own check.
-        pub fn set_underdeliver(env: Env, on: bool) {
-            env.storage().instance().set(&RouterKey::Underdeliver, &on);
-        }
-        pub fn get_factory(env: Env) -> Address {
-            env.current_contract_address()
-        }
-        pub fn get_pair(env: Env, _token_a: Address, _token_b: Address) -> Address {
-            env.storage().instance().get(&RouterKey::Pair).unwrap()
-        }
-        pub fn swap_exact_tokens_for_tokens(
-            env: Env,
-            amount_in: i128,
-            amount_out_min: i128,
-            path: Vec<Address>,
-            to: Address,
-            deadline: u64,
-        ) -> Vec<i128> {
-            to.require_auth();
-            let skew: u64 = env.storage().instance().get(&RouterKey::Skew).unwrap();
-            if env.ledger().timestamp() + skew >= deadline {
-                panic_with_error!(&env, RouterError::RouterDeadlineExpired);
-            }
-            let pair_addr: Address = env.storage().instance().get(&RouterKey::Pair).unwrap();
-            let pair = MockPairClient::new(&env, &pair_addr);
-            let token_in = path.get(0).unwrap();
-            let token_out = path.get(1).unwrap();
-            let (r0, r1) = pair.get_reserves();
-            let (reserve_in, reserve_out) = if pair.token_0() == token_in {
-                (r0, r1)
-            } else {
-                (r1, r0)
-            };
-            // Soroswap library get_amount_out: 0.3% fee, constant product.
-            let with_fee = amount_in * 997;
-            let mut out = with_fee * reserve_out / (reserve_in * 1000 + with_fee);
-            let underdeliver: bool = env
-                .storage()
-                .instance()
-                .get(&RouterKey::Underdeliver)
-                .unwrap();
-            if underdeliver {
-                out = amount_out_min - 1;
-            } else if out < amount_out_min {
-                panic_with_error!(&env, RouterError::RouterInsufficientOutputAmount);
-            }
-            token::Client::new(&env, &token_in).transfer(&to, &pair_addr, &amount_in);
-            pair.pay_out(&token_out, &to, &out);
-            vec![&env, amount_in, out]
-        }
-    }
+    use soroban_sdk::{contract, contractimpl, token, vec, Env};
 
     /// Stands in for the deposit trigger: holds funds, hands them to the
     /// swapper, then invokes it. Being the invoker satisfies
@@ -460,6 +435,34 @@ mod test {
                 &swapper,
                 &Symbol::new(&env, "execute_step"),
                 vec![&env, asset.into_val(&env), amount.into_val(&env)],
+            );
+        }
+        /// Transfers `amount` to the swapper and calls its protected entry point.
+        pub fn run_protected(
+            env: Env,
+            swapper: Address,
+            asset: Address,
+            amount: i128,
+            asset_out: Address,
+            min_out: i128,
+            expires_at_ledger: u32,
+        ) {
+            token::Client::new(&env, &asset).transfer(
+                &env.current_contract_address(),
+                &swapper,
+                &amount,
+            );
+            env.invoke_contract::<()>(
+                &swapper,
+                &Symbol::new(&env, "execute_step_protected"),
+                vec![
+                    &env,
+                    asset.into_val(&env),
+                    amount.into_val(&env),
+                    asset_out.into_val(&env),
+                    min_out.into_val(&env),
+                    expires_at_ledger.into_val(&env),
+                ],
             );
         }
         pub fn run_rf(env: Env, swapper: Address, asset: Address, amount: i128) {
@@ -829,5 +832,280 @@ mod test {
     fn zero_deadline_is_rejected_at_construction() {
         let w = world(100_000 * XLM, 100_000 * XLM, true);
         deploy(&w, 100, 0, true);
+    }
+
+    // ---------------------------------------------------------------------
+    // Protected path: execute_step_protected (Sprint 2 D1, #1277).
+    // ---------------------------------------------------------------------
+
+    const SEQ: u32 = 1_000;
+
+    /// Soroswap's constant-product output with the 0.3% fee, as the mock router.
+    fn quote(reserve_in: i128, reserve_out: i128, amount: i128) -> i128 {
+        amount * 997 * reserve_out / (reserve_in * 1000 + amount * 997)
+    }
+
+    fn pworld() -> (World, Address) {
+        let w = world(100_000 * XLM, 100_000 * XLM, true);
+        w.env.ledger().set_sequence_number(SEQ);
+        let swapper = deploy(&w, 100, 300, true);
+        (w, swapper)
+    }
+
+    fn contract_err(code: u32) -> Option<Result<soroban_sdk::Error, soroban_sdk::InvokeError>> {
+        Some(Ok(soroban_sdk::Error::from_contract_error(code)))
+    }
+
+    fn try_protected(
+        w: &World,
+        parent: &Address,
+        swapper: &Address,
+        amount: i128,
+        min_out: i128,
+        expires: u32,
+    ) -> Option<Result<soroban_sdk::Error, soroban_sdk::InvokeError>> {
+        MockParentClient::new(&w.env, parent)
+            .try_run_protected(
+                swapper,
+                &w.tok_in.address,
+                &amount,
+                &w.tok_out.address,
+                &min_out,
+                &expires,
+            )
+            .err()
+    }
+
+    /// Balances that must not move when a protected call is rejected.
+    fn snapshot(w: &World, swapper: &Address) -> [i128; 5] {
+        [
+            w.tok_in.balance(&w.parent),
+            w.tok_in.balance(swapper),
+            w.tok_out.balance(swapper),
+            w.tok_out.balance(&w.next),
+            w.tok_out.balance(&w.pair),
+        ]
+    }
+
+    #[test]
+    fn protected_swap_forwards_exactly_the_delivered_output() {
+        let (w, swapper) = pworld();
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        let parent_before = w.tok_in.balance(&w.parent);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, out - 1_000, SEQ + 12),
+            None
+        );
+        assert_eq!(w.tok_out.balance(&w.next), out);
+        assert_eq!(w.tok_in.balance(&w.parent), parent_before - 10 * XLM);
+        assert_eq!(w.tok_in.balance(&swapper), 0);
+        assert_eq!(w.tok_out.balance(&swapper), 0);
+        assert_eq!(w.tok_out.balance(&w.pair), 100_000 * XLM - out);
+    }
+
+    #[test]
+    fn output_exactly_at_min_out_is_accepted() {
+        let (w, swapper) = pworld();
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, out, SEQ + 12),
+            None
+        );
+        assert_eq!(w.tok_out.balance(&w.next), out);
+    }
+
+    #[test]
+    fn min_out_above_the_output_is_rejected_by_the_router_and_nothing_moves() {
+        let (w, swapper) = pworld();
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        let before = snapshot(&w, &swapper);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, out + 1, SEQ + 12),
+            contract_err(507)
+        );
+        assert_eq!(snapshot(&w, &swapper), before);
+    }
+
+    #[test]
+    fn delivery_one_below_min_out_is_caught_by_the_balance_backstop() {
+        // The router reports `out` (passing its own check against min_out = out)
+        // but delivers out - 1: only the swapper's balance-increase check sees it.
+        let (w, swapper) = pworld();
+        MockRouterClient::new(&w.env, &w.router).set_shortchange(&1);
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        let before = snapshot(&w, &swapper);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, out, SEQ + 12),
+            contract_err(4)
+        );
+        assert_eq!(snapshot(&w, &swapper), before);
+    }
+
+    #[test]
+    fn idle_asset_out_never_counts_toward_min_out() {
+        // 3 units of asset_out already sit in the swapper. A short delivery
+        // would clear min_out if the swapper trusted its total balance.
+        let (w, swapper) = pworld();
+        token::StellarAssetClient::new(&w.env, &w.tok_out.address)
+            .mock_all_auths()
+            .mint(&swapper, &(3 * XLM));
+        MockRouterClient::new(&w.env, &w.router).set_shortchange(&1);
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        let before = snapshot(&w, &swapper);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, out, SEQ + 12),
+            contract_err(4)
+        );
+        assert_eq!(snapshot(&w, &swapper), before);
+    }
+
+    #[test]
+    fn idle_funds_are_neither_swapped_nor_forwarded() {
+        let (w, swapper) = pworld();
+        token::StellarAssetClient::new(&w.env, &w.tok_in.address)
+            .mock_all_auths()
+            .mint(&swapper, &(5 * XLM));
+        token::StellarAssetClient::new(&w.env, &w.tok_out.address)
+            .mock_all_auths()
+            .mint(&swapper, &(3 * XLM));
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, out, SEQ + 12),
+            None
+        );
+        assert_eq!(w.tok_out.balance(&w.next), out, "only this swap's output");
+        assert_eq!(
+            w.tok_in.balance(&swapper),
+            5 * XLM,
+            "idle asset_in untouched"
+        );
+        assert_eq!(
+            w.tok_out.balance(&swapper),
+            3 * XLM,
+            "idle asset_out untouched"
+        );
+    }
+
+    #[test]
+    fn expiry_boundaries() {
+        let (w, swapper) = pworld();
+        let out = quote(100_000 * XLM, 100_000 * XLM, 10 * XLM);
+        let before = snapshot(&w, &swapper);
+        for expires in [SEQ - 1, SEQ, SEQ + MAX_QUOTE_LEDGERS + 1] {
+            assert_eq!(
+                try_protected(&w, &w.parent, &swapper, 10 * XLM, out / 2, expires),
+                contract_err(9),
+                "expires_at_ledger = {expires}"
+            );
+        }
+        assert_eq!(snapshot(&w, &swapper), before);
+        for expires in [SEQ + 1, SEQ + MAX_QUOTE_LEDGERS] {
+            assert_eq!(
+                try_protected(&w, &w.parent, &swapper, 10 * XLM, out / 2, expires),
+                None,
+                "expires_at_ledger = {expires}"
+            );
+        }
+    }
+
+    #[test]
+    fn failed_swap_propagates_the_router_error_and_nothing_moves() {
+        let (w, swapper) = pworld();
+        MockRouterClient::new(&w.env, &w.router).set_skew(&301);
+        let before = snapshot(&w, &swapper);
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 10 * XLM, 1, SEQ + 12),
+            contract_err(503)
+        );
+        assert_eq!(snapshot(&w, &swapper), before);
+    }
+
+    #[test]
+    fn only_the_stored_parent_can_call_the_protected_path() {
+        let (w, swapper) = pworld();
+        // Another flow's trigger (a second parent, funded) is refused.
+        let foreign = w.env.register(MockParent, ());
+        token::StellarAssetClient::new(&w.env, &w.tok_in.address)
+            .mock_all_auths()
+            .mint(&foreign, &(10 * XLM));
+        let before = snapshot(&w, &swapper);
+        assert!(try_protected(&w, &foreign, &swapper, 10 * XLM, 1, SEQ + 12).is_some());
+        assert_eq!(snapshot(&w, &swapper), before);
+        assert_eq!(w.tok_in.balance(&foreign), 10 * XLM);
+        // A direct call with no parent authorization is refused too, even with
+        // funds already sitting in the swapper.
+        w.tok_in
+            .mock_all_auths()
+            .transfer(&w.parent, &swapper, &(10 * XLM));
+        let client = SwapperClient::new(&w.env, &swapper);
+        assert!(client
+            .try_execute_step_protected(
+                &w.tok_in.address,
+                &(10 * XLM),
+                &w.tok_out.address,
+                &1,
+                &(SEQ + 12)
+            )
+            .is_err());
+        assert_eq!(w.tok_in.balance(&swapper), 10 * XLM, "nothing moved");
+        assert_eq!(w.tok_out.balance(&w.next), 0);
+    }
+
+    #[test]
+    fn wrong_tokens_and_non_positive_amounts_are_rejected() {
+        let (w, swapper) = pworld();
+        let before = snapshot(&w, &swapper);
+        let other = w
+            .env
+            .register_stellar_asset_contract_v2(Address::generate(&w.env))
+            .address();
+        let parent = MockParentClient::new(&w.env, &w.parent);
+        // asset_out differs from the stored asset_out
+        assert_eq!(
+            parent
+                .try_run_protected(
+                    &swapper,
+                    &w.tok_in.address,
+                    &(10 * XLM),
+                    &other,
+                    &1,
+                    &(SEQ + 12)
+                )
+                .err(),
+            contract_err(2)
+        );
+        // min_out <= 0
+        for min_out in [0, -1] {
+            assert_eq!(
+                try_protected(&w, &w.parent, &swapper, 10 * XLM, min_out, SEQ + 12),
+                contract_err(3)
+            );
+        }
+        assert_eq!(snapshot(&w, &swapper), before);
+        // asset (input) differs from the stored asset_in: funds of the other
+        // token reach the swapper only to be refused, so the call reverts.
+        token::StellarAssetClient::new(&w.env, &other)
+            .mock_all_auths()
+            .mint(&w.parent, &(10 * XLM));
+        assert_eq!(
+            parent
+                .try_run_protected(
+                    &swapper,
+                    &other,
+                    &(10 * XLM),
+                    &w.tok_out.address,
+                    &1,
+                    &(SEQ + 12)
+                )
+                .err(),
+            contract_err(2)
+        );
+        // amount <= 0 never reaches the router: the parent's transfer of 0 is
+        // allowed by the token, and the swapper refuses it.
+        assert_eq!(
+            try_protected(&w, &w.parent, &swapper, 0, 1, SEQ + 12),
+            contract_err(3)
+        );
+        assert_eq!(snapshot(&w, &swapper), before);
     }
 }

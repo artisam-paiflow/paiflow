@@ -5,6 +5,7 @@ const flags = vi.hoisted(() => ({
   ALLOW_PUBLIC_REGISTRATION: false,
   GOOGLE_AUTH_ENABLED: false,
   ALLOW_GOOGLE_REGISTRATION: false,
+  GOOGLE_SIGNUP_REQUIRES_CODE: true,
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: "maria.santos" }) }),
@@ -26,6 +27,17 @@ describe("independent registration UI gates", () => {
     expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("maria.santos");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+  it("offers username-only signup when codes are switched off", async () => {
+    Object.assign(flags, {
+      GOOGLE_AUTH_ENABLED: true,
+      ALLOW_GOOGLE_REGISTRATION: true,
+      GOOGLE_SIGNUP_REQUIRES_CODE: false,
+    });
+    render(await GoogleSignupPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("maria.santos");
+    flags.GOOGLE_SIGNUP_REQUIRES_CODE = true;
+  });
   it("does not offer code entry when Google registration closes", async () => {
     Object.assign(flags, { GOOGLE_AUTH_ENABLED: true, ALLOW_GOOGLE_REGISTRATION: false });
     render(await GoogleSignupPage({ searchParams: Promise.resolve({}) }));
@@ -41,6 +53,21 @@ describe("independent registration UI gates", () => {
     render(<RegisterPage />);
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
     expect(screen.queryByText("Password registration form")).toBeNull();
+  });
+  it("shows the Google sign-up form on Create account with one Continue button (#1293)", () => {
+    Object.assign(flags, {
+      ALLOW_PUBLIC_REGISTRATION: false,
+      GOOGLE_AUTH_ENABLED: true,
+      ALLOW_GOOGLE_REGISTRATION: true,
+      GOOGLE_SIGNUP_REQUIRES_CODE: false,
+    });
+    render(<RegisterPage />);
+    expect(screen.getAllByRole("button", { name: "Continue with Google" })).toHaveLength(1);
+    expect(screen.getByLabelText("Username")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /I agree/ })).toBeTruthy();
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    expect(document.querySelector("dialog")).toBeNull();
+    flags.GOOGLE_SIGNUP_REQUIRES_CODE = true;
   });
   it("shows disabled registration when Google creation is closed", () => {
     Object.assign(flags, {

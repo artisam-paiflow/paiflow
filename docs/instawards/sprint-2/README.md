@@ -12,12 +12,12 @@ it, and updates the success metrics.
 | Project  | Paiflow — a visual, non-custodial payment-flow builder on Stellar / Soroban                                                    |
 | Builder  | Mychal Andres B. Pejana                                                                                                        |
 | Chapter  | Philippines — Chapter Lead Nelson Lumbres                                                                                      |
-| Sprint   | 17 December 2026 – 15 January 2027 (30 calendar days)                                                                          |
+| Sprint   | 17 December 2026 – 9 January 2027 (24 calendar days)                                                                           |
 | Live app | [beta.app.paiflow.xyz](https://beta.app.paiflow.xyz), which [paiflow.xyz](https://paiflow.xyz) points to — Stellar **testnet** |
 | Source   | [github.com/artisam-paiflow/paiflow](https://github.com/artisam-paiflow/paiflow)                                               |
 | Network  | Testnet only. Mainnet is out of scope for this Instaward.                                                                      |
 
-Sprint 1 (Phase 1) has its own book: [Paiflow — Instawards Phase 1](../README.md).
+Sprint 1 (Phase 1) has its own book: [Paiflow — Instawards Phase 1](https://paiflow.gitbook.io/paiflow-docs).
 
 ## How to read this book
 
@@ -38,7 +38,7 @@ address, WASM hash and transaction hash produced during the sprint.
 
 |                          | Deliverable                                                                                  | Issue | Week | Status      |
 | ------------------------ | -------------------------------------------------------------------------------------------- | ----- | ---- | ----------- |
-| [D1](deliverables/d1.md) | Guaranteed Minimum Payout: the payer-approved minimum and quote expiry enforced on-chain     | #1264 | 1    | Not started |
+| [D1](deliverables/d1.md) | Guaranteed Minimum Payout: the payer-approved minimum and quote expiry enforced on-chain     | #1264 | 1    | Evidenced   |
 | [D2](deliverables/d2.md) | Verified Payments: prepared and signed swap transactions checked against the approved intent | #1265 | 2    | Not started |
 | [D3](deliverables/d3.md) | Quote-Bound Transactions: quote approval at payment time, expiry and re-quote                | #1266 | 3    | Not started |
 | [D4](deliverables/d4.md) | API & SDK Support for Protected Swaps: API, OpenAPI, SDK, example, five testnet runs         | #1267 | 4    | Not started |
@@ -47,7 +47,7 @@ address, WASM hash and transaction hash produced during the sprint.
 section per row of the Statement of Work's checklist (§6.2), each with a link to every evidence
 item that §6.1 promises.
 
-The [Statement of Work](../../instawards-sprint-2-sow.md) is reproduced here verbatim as
+The [Statement of Work](sow.md) is reproduced here verbatim as
 submitted on 20 November 2026. It is never edited — where the engineering work turns out to need
 something the SOW did not describe, that is recorded in the weekly report, not by changing
 the SOW.

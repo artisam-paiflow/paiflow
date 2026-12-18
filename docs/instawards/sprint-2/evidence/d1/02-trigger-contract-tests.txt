@@ -1,0 +1,27 @@
+# cargo test -p deposit_trigger, conditional-v2 feature off (Rust 1.95.0, 2026-12-18)
+
+running 16 tests
+test test::conditional_v2_init_is_refused_without_the_feature - should panic ... ok
+test test::deposit_forwards_to_next ... ok
+test test::protected::a_failed_swap_reverts_everything_and_leaves_the_nonce_unused ... ok
+test test::protected::a_later_expiry_than_signed_is_refused_by_auth - should panic ... ok
+test test::protected::a_lower_min_out_than_signed_is_refused_by_auth - should panic ... ok
+test test::protected::a_next_step_without_the_protected_entry_point_reverts ... ok
+test test::protected::a_policy_configured_trigger_is_unsupported ... ok
+test test::protected::a_used_approval_is_replayed_in_a_new_transaction ... ok
+test test::protected::an_unsigned_call_is_refused_by_auth - should panic ... ok
+test test::protected::another_output_token_than_signed_is_refused_by_auth - should panic ... ok
+test test::protected::expiry_boundaries ... ok
+test test::protected::input_checks ... ok
+test test::protected::more_than_one_next_step_is_unsupported ... ok
+test test::protected::moves_the_funds_to_the_swapper_and_passes_the_signed_limits ... ok
+test test::protected::no_next_step_is_unsupported ... ok
+test test::protected::the_signed_arguments_go_through ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

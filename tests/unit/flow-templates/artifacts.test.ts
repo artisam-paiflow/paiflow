@@ -9,6 +9,7 @@ import {
 } from "@/lib/flow-templates/artifacts";
 import { FlowGraphSchema } from "@/lib/flows/schema";
 import {
+  ADDITIONAL_MUTATION_V1_WASM_HASHES,
   EXECUTION_V1_WASM_HASHES,
   MUTATION_V1_WASM_HASHES,
 } from "@/lib/stellar/execution-artifacts";
@@ -175,4 +176,197 @@ it("requires new guarded artifacts throughout a mutable template before publishi
   await expect(assertPinnedTemplateArtifacts(value, "testnet", pins, old.tx)).rejects.toMatchObject(
     { code: "CONFLICT" },
   );
+});
+
+it("publishes a mutable template whose trigger is the D1 protected-swap build (#1280)", async () => {
+  const value = graph();
+  value.fieldPolicies = {
+    version: 1,
+    nodes: [{ kind: "pay", nodeId: "p", recipient: "mutable", payoutValue: "constant" }],
+  };
+  const d1 = ADDITIONAL_MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER[0]!;
+  const withTrigger = (hash: string) => {
+    const r = registry(true);
+    r.rows.forEach((row) => {
+      row.wasmHash = row.kind === "DEPOSIT_TRIGGER" ? hash : MUTATION_V1_WASM_HASHES.PAYER;
+    });
+    return r;
+  };
+  const pins = await pinTemplateArtifacts(value, "testnet", withTrigger(d1).tx);
+  expect(pins.nodes.find((node) => node.templateKind === "DEPOSIT_TRIGGER")?.wasmHash).toBe(d1);
+  await expect(
+    assertPinnedTemplateArtifacts(value, "testnet", pins, withTrigger(d1).tx),
+  ).resolves.not.toThrow();
+  await expect(
+    pinTemplateArtifacts(value, "testnet", withTrigger("e".repeat(64)).tx),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+// #1307: replaced builds stay registered (retained, `active` NULL) alongside the active one.
+describe("pins with builds retained alongside the active one", () => {
+  type Row = {
+    kind: TemplateKind;
+    wasmHash: string;
+    abiJson: unknown;
+    active: boolean | null;
+  };
+  type Where = {
+    kind: { in: TemplateKind[] };
+    active?: boolean;
+    OR?: [{ active: boolean }, { wasmHash: { in: string[] } }];
+  };
+  /** A registry whose findMany applies the query's filters, as Postgres would. */
+  function filtering(rows: Row[]) {
+    const factoryDeployment = {
+      findUnique: vi.fn().mockResolvedValue({ address: factory, wasmHash: "c".repeat(64) }),
+    };
+    const contractTemplate = {
+      findMany: vi.fn(async ({ where }: { where: Where }) =>
+        rows.filter(
+          (row) =>
+            where.kind.in.includes(row.kind) &&
+            (where.active === undefined || row.active === where.active) &&
+            (where.OR === undefined ||
+              row.active === where.OR[0].active ||
+              where.OR[1].wasmHash.in.includes(row.wasmHash)),
+        ),
+      ),
+    };
+    return {
+      contractTemplate,
+      tx: { factoryDeployment, contractTemplate } as unknown as Prisma.TransactionClient,
+    };
+  }
+  const OLD = "b".repeat(64);
+  const NEW = "e".repeat(64);
+  const PAYER = "a".repeat(64);
+  const oldAbi = { specEntriesXdr: ["old-trigger"] };
+  const newAbi = { specEntriesXdr: ["new-trigger"] };
+  const payer: Row = { kind: "PAYER", wasmHash: PAYER, abiJson: {}, active: true };
+  const beforeSwitch = () =>
+    filtering([{ kind: "DEPOSIT_TRIGGER", wasmHash: OLD, abiJson: oldAbi, active: true }, payer]);
+  const afterSwitch = (retained: Row[] = []) =>
+    filtering([
+      { kind: "DEPOSIT_TRIGGER", wasmHash: NEW, abiJson: newAbi, active: true },
+      ...retained,
+      payer,
+    ]);
+  const retainedOld: Row = {
+    kind: "DEPOSIT_TRIGGER",
+    wasmHash: OLD,
+    abiJson: oldAbi,
+    active: null,
+  };
+
+  it("publication pins only the active build, never a retained one", async () => {
+    const r = afterSwitch([retainedOld]);
+    const pins = await pinTemplateArtifacts(graph(), "testnet", r.tx);
+    expect(pins.nodes.map((node) => [node.templateKind, node.wasmHash, node.abiHash])).toEqual([
+      ["DEPOSIT_TRIGGER", NEW, contentHash(newAbi)],
+      ["PAYER", PAYER, contentHash({})],
+    ]);
+    expect(r.contractTemplate.findMany).toHaveBeenCalledWith({
+      where: { network: "testnet", kind: { in: ["DEPOSIT_TRIGGER", "PAYER"] }, active: true },
+    });
+  });
+
+  it("a version pinned to a replaced build still passes while the build is retained", async () => {
+    const pins = await pinTemplateArtifacts(graph(), "testnet", beforeSwitch().tx);
+    expect(pins.nodes[0]!.wasmHash).toBe(OLD);
+    await expect(
+      assertPinnedTemplateArtifacts(graph(), "testnet", pins, afterSwitch([retainedOld]).tx),
+    ).resolves.toEqual(pins);
+    // The current build's pins keep passing too.
+    const current = await pinTemplateArtifacts(graph(), "testnet", afterSwitch([retainedOld]).tx);
+    await expect(
+      assertPinnedTemplateArtifacts(graph(), "testnet", current, afterSwitch([retainedOld]).tx),
+    ).resolves.toEqual(current);
+  });
+
+  it("a pin to a build that is not registered fails closed", async () => {
+    const pins = await pinTemplateArtifacts(graph(), "testnet", beforeSwitch().tx);
+    await expect(
+      assertPinnedTemplateArtifacts(graph(), "testnet", pins, afterSwitch().tx),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    // Another retained build of the kind does not stand in for it.
+    const other: Row = { ...retainedOld, wasmHash: "f".repeat(64) };
+    await expect(
+      assertPinnedTemplateArtifacts(graph(), "testnet", pins, afterSwitch([other]).tx),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("a retained build registered with another ABI digest fails closed", async () => {
+    const pins = await pinTemplateArtifacts(graph(), "testnet", beforeSwitch().tx);
+    for (const abiJson of [{}, { specEntriesXdr: ["old-trigger", "extra"] }])
+      await expect(
+        assertPinnedTemplateArtifacts(
+          graph(),
+          "testnet",
+          pins,
+          afterSwitch([{ ...retainedOld, abiJson }]).tx,
+        ),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("a node cannot borrow another kind's retained build", async () => {
+    const pins = await pinTemplateArtifacts(graph(), "testnet", afterSwitch([retainedOld]).tx);
+    const forged = structuredClone(pins);
+    forged.nodes[1] = { ...forged.nodes[1]!, wasmHash: OLD, abiHash: contentHash(oldAbi) };
+    await expect(
+      assertPinnedTemplateArtifacts(graph(), "testnet", forged, afterSwitch([retainedOld]).tx),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("policy checks still apply to a retained build", async () => {
+    const value = graph();
+    value.fieldPolicies = {
+      version: 1,
+      nodes: [{ nodeId: "p", kind: "pay", recipient: "constant", payoutValue: "constant" }],
+    };
+    const payerV1: Row = {
+      kind: "PAYER",
+      wasmHash: EXECUTION_V1_WASM_HASHES.PAYER,
+      abiJson: {},
+      active: true,
+    };
+    const triggerRow = (wasmHash: string, active: boolean | null): Row => ({
+      kind: "DEPOSIT_TRIGGER",
+      wasmHash,
+      abiJson: oldAbi,
+      active,
+    });
+    // A reviewed trigger (the pre-D1 build) pinned, then replaced and retained.
+    const reviewed = MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER;
+    const d1 = ADDITIONAL_MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER[0]!;
+    const pins = await pinTemplateArtifacts(
+      value,
+      "testnet",
+      filtering([triggerRow(reviewed, true), payerV1]).tx,
+    );
+    expect(pins.nodes.every((node) => node.policyVersion === 1)).toBe(true);
+    await expect(
+      assertPinnedTemplateArtifacts(
+        value,
+        "testnet",
+        pins,
+        filtering([triggerRow(d1, true), triggerRow(reviewed, null), payerV1]).tx,
+      ),
+    ).resolves.toEqual(pins);
+    // A retained build the app does not trust for policies is refused, even
+    // when its hash and ABI digest match the pin exactly.
+    const unreviewed = "f".repeat(64);
+    const forged = structuredClone(pins);
+    forged.nodes[0] = { ...forged.nodes[0]!, wasmHash: unreviewed };
+    await expect(
+      assertPinnedTemplateArtifacts(
+        value,
+        "testnet",
+        forged,
+        filtering([triggerRow(d1, true), triggerRow(unreviewed, null), payerV1]).tx,
+      ),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "Configured artifacts do not enforce this template's policies",
+    });
+  });
 });

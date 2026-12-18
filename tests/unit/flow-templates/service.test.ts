@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { db as realDb } from "@/lib/prisma";
@@ -9,6 +9,7 @@ import { FlowGraphSchema } from "@/lib/flows/schema";
 import { EXECUTION_V1_WASM_HASHES } from "@/lib/stellar/execution-artifacts";
 import { flowToPipeline } from "@/lib/flows/to-params";
 import { contentHash } from "@/lib/flow-templates/artifacts";
+import { retainWasmHashes, switchWasmHashes } from "@/lib/stellar/template-db";
 import {
   createFlowTemplate,
   updateFlowTemplate,
@@ -107,7 +108,7 @@ async function scratch(
         state.session.mockResolvedValue({ id: owner.id, role: "USER" });
         for (const kind of ["DEPOSIT_TRIGGER", "PAYER"] as const)
           await tx.contractTemplate.upsert({
-            where: { kind_network: { kind, network: "testnet" } },
+            where: { active_build: { kind, network: "testnet", active: true } },
             create: { kind, network: "testnet", wasmHash: "a".repeat(64), abiJson: {} },
             update: { wasmHash: "a".repeat(64), abiJson: {} },
           });
@@ -252,7 +253,7 @@ describe("private template owner API and PostgreSQL persistence", () => {
       ).rejects.toMatchObject({ code: "CONFLICT" });
       for (const kind of ["DEPOSIT_TRIGGER", "PAYER"] as const)
         await tx.contractTemplate.update({
-          where: { kind_network: { kind, network: "testnet" } },
+          where: { active_build: { kind, network: "testnet", active: true } },
           data: { wasmHash: EXECUTION_V1_WASM_HASHES[kind] },
         });
       const version = await publishFlowTemplate(
@@ -275,7 +276,7 @@ describe("private template owner API and PostgreSQL persistence", () => {
         policyVersion: 1,
       });
       await tx.contractTemplate.update({
-        where: { kind_network: { kind: "DEPOSIT_TRIGGER", network: "testnet" } },
+        where: { active_build: { kind: "DEPOSIT_TRIGGER", network: "testnet", active: true } },
         data: { wasmHash: "a".repeat(64) },
       });
       await expect(
@@ -316,7 +317,7 @@ describe("private template owner API and PostgreSQL persistence", () => {
     scratch(async (tx, owner) => {
       const { template, version, bindings } = await fixture(owner);
       await tx.contractTemplate.update({
-        where: { kind_network: { kind: "PAYER", network: "testnet" } },
+        where: { active_build: { kind: "PAYER", network: "testnet", active: true } },
         data: { abiJson: { changed: true } },
       });
       await expect(
@@ -326,19 +327,100 @@ describe("private template owner API and PostgreSQL persistence", () => {
         version.contentHash,
       );
       await tx.contractTemplate.update({
-        where: { kind_network: { kind: "PAYER", network: "testnet" } },
+        where: { active_build: { kind: "PAYER", network: "testnet", active: true } },
         data: { abiJson: {}, wasmHash: "c".repeat(64) },
       });
       await expect(
         resolveTemplateForPreparation(owner, template.id, version.id, bindings),
       ).rejects.toMatchObject({ code: "CONFLICT" });
       await tx.contractTemplate.update({
-        where: { kind_network: { kind: "PAYER", network: "testnet" } },
+        where: { active_build: { kind: "PAYER", network: "testnet", active: true } },
         data: { wasmHash: "a".repeat(64) },
       });
       await tx.factoryDeployment.update({
         where: { network: "testnet" },
         data: { address: StrKey.encodeContract(Buffer.alloc(32, 5)) },
+      });
+      await expect(
+        resolveTemplateForPreparation(owner, template.id, version.id, bindings),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+    }));
+  it("keeps preparing a version pinned to a replaced build while that build is retained (#1307)", () =>
+    scratch(async (tx, owner) => {
+      // Registry writers take a client; run them inside this test's rollback transaction.
+      const inTx = {
+        $transaction: ((fn: (client: Prisma.TransactionClient) => Promise<unknown>) =>
+          fn(tx)) as unknown as PrismaClient["$transaction"],
+      };
+      const oldAbi = { specEntriesXdr: ["old-trigger"] };
+      const newAbi = { specEntriesXdr: ["new-trigger"] };
+      await tx.contractTemplate.update({
+        where: { active_build: { kind: "DEPOSIT_TRIGGER", network: "testnet", active: true } },
+        data: { abiJson: oldAbi },
+      });
+      const { template, version, bindings } = await fixture(owner);
+      // A D1-style switch replaces the active trigger row in place.
+      await switchWasmHashes(
+        "testnet",
+        [
+          {
+            kind: "DEPOSIT_TRIGGER",
+            wasmHash: "e".repeat(64),
+            abiJson: newAbi,
+            expectedCurrentHash: "a".repeat(64),
+          },
+        ],
+        inTx,
+      );
+      await expect(
+        resolveTemplateForPreparation(owner, template.id, version.id, bindings),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(
+        retainWasmHashes(
+          "testnet",
+          [{ kind: "DEPOSIT_TRIGGER", wasmHash: "a".repeat(64), abiJson: oldAbi }],
+          inTx,
+        ),
+      ).resolves.toBe("retained");
+      const resolved = await resolveTemplateForPreparation(
+        owner,
+        template.id,
+        version.id,
+        bindings,
+      );
+      expect(resolved.artifacts).toEqual(version.artifacts);
+      expect(resolved.artifacts.nodes[0]).toMatchObject({
+        templateKind: "DEPOSIT_TRIGGER",
+        wasmHash: "a".repeat(64),
+        abiHash: contentHash(oldAbi),
+      });
+      // A new publication pins the active build, not the retained one.
+      const changed = structuredClone(definition);
+      const p = changed.graph.nodes[1]!;
+      if (p.type === "pay") p.config.amountStroops = "200";
+      await updateFlowTemplate(
+        owner,
+        template.id,
+        { expectedRevision: 1, definition: changed },
+        request("PATCH"),
+      );
+      const second = await publishFlowTemplate(
+        owner,
+        template.id,
+        { expectedRevision: 2 },
+        request("POST"),
+      );
+      expect(
+        (
+          await resolveTemplateForPreparation(owner, template.id, second.id, {
+            ...bindings,
+            templateVersionId: second.id,
+          })
+        ).artifacts.nodes[0],
+      ).toMatchObject({ wasmHash: "e".repeat(64), abiHash: contentHash(newAbi) });
+      // Removing the retained row makes the old pin fail closed again.
+      await tx.contractTemplate.deleteMany({
+        where: { kind: "DEPOSIT_TRIGGER", network: "testnet", active: null },
       });
       await expect(
         resolveTemplateForPreparation(owner, template.id, version.id, bindings),
@@ -394,7 +476,7 @@ describe("private template owner API and PostgreSQL persistence", () => {
         ],
       };
       await tx.contractTemplate.upsert({
-        where: { kind_network: { kind: "STREAMER", network: "testnet" } },
+        where: { active_build: { kind: "STREAMER", network: "testnet", active: true } },
         create: { kind: "STREAMER", network: "testnet", wasmHash: "d".repeat(64), abiJson: {} },
         update: { wasmHash: "d".repeat(64), abiJson: {} },
       });

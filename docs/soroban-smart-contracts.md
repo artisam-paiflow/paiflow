@@ -480,6 +480,57 @@ contracts/target/wasm32v1-none/release/
 Artifact names are the crate name with `-` replaced by `_`, e.g.
 `paiflow_splitter.wasm`, `paiflow_factory.wasm`, `payer.wasm`.
 
+#### The deposit trigger's `conditional-v2` feature (#1276)
+
+`contracts/triggers/deposit_trigger` compiles its conditional-v2 code (the `*_v2` methods,
+their types and the tagged constructor) only with the Cargo feature `conditional-v2`, which
+is **off by default**. The default build is the standard trigger registered in the legacy
+DEPOSIT_TRIGGER slot, which refuses any build exporting `*_v2` methods
+(`lib/stellar/conditional-artifact-config-schema.ts`). Conditional deployments use their
+own pinned builds, rebuilt from tag `conditional-v2-artifacts` with the recipe in the tag
+message and [`docs/conditional-v2-readiness.md`](conditional-v2-readiness.md).
+
+The payer's dev-dependency enables the feature, because the payer's conditional tests need
+the trigger's v2 code. The workspace uses Cargo's resolver 2, so dev-dependency features do
+not reach release builds: `pnpm contracts:build` produces the feature-off trigger, the same
+bytes as `cargo build --release --target wasm32v1-none -p deposit_trigger`. CI checks that
+the release trigger contains no `execute_v2`.
+
+#### Reproducible builds
+
+A release `.wasm` embeds the source path and line number of every panic location, and the
+**absolute** paths of the Cargo registry sources and the Rust standard library sources,
+e.g. `<HOME>/.cargo/registry/src/index.crates.io-…/soroban-sdk-26.0.1/…` and
+`<HOME>/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/…`.
+So a hash reproduces only when those absolute paths match exactly: the same home directory,
+`CARGO_HOME`, rustup toolchain directory name and installed components (the library path
+exists only with `rust-src`). Any edit to a contract's sources, even a comment, also
+changes its hash. The checkout's own location does not matter. To see the embedded paths:
+`strings -n 12 <file>.wasm | grep '^/'`.
+
+The registered builds reproduce with this recipe, from the `contracts/` directory of the
+pinned commit, on the machine that built them:
+
+```bash
+# Toolchain: rustup toolchain named "stable", currently rustc 1.95.0
+# (59807616e 2026-04-14), with components rust-src and wasm32v1-none.
+# Not "+1.95.0": a different toolchain directory name changes the embedded paths
+# (and here it has no wasm32v1-none target). If "stable" moves to a newer Rust,
+# install 1.95.0 under a toolchain directory with the same name, or the hashes change.
+# CARGO_HOME = <HOME>/.cargo (the default); RUSTUP_HOME = <HOME>/.rustup (the default).
+cargo build --locked --release --target wasm32v1-none --target-dir <empty dir>
+```
+
+| Pin commit                     | Build                                           | Hash                                                               |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------ |
+| `ebe8692e`                     | DEPOSIT_TRIGGER                                 | `2bd7fd8d6251092f49833513f50e3c04b9188f8da47a7cb73e5c84b521dc16ec` |
+| `ebe8692e`                     | PAYER                                           | `dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318` |
+| `e8b0cd42~1`                   | SWAPPER (Sprint 1)                              | `e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a` |
+| `e8b0cd42`                     | SWAPPER (registered on testnet until D1)        | `b26ca591192cf9c092447585f487a2b754e6285dfde7804df144f8116196fe46` |
+| `d6e3d68b`                     | D1 DEPOSIT_TRIGGER (protected swap, #1278)      | `9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf` |
+| `d6e3d68b`                     | D1 SWAPPER (protected swap, #1277)              | `0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e` |
+| tag `conditional-v2-artifacts` | conditional DEPOSIT_TRIGGER (recipe in the tag) | `8ad4a9072e7f3bb2e708a0124e764843599badd5d2cef964e47d7e367a0453e9` |
+
 The size/safety `[profile.release]` — size-optimized, `overflow-checks = true` so integer overflow
 traps rather than wraps, `panic = "abort"`, stripped, LTO — is declared **once** on the workspace in
 [`contracts/Cargo.toml`](../contracts/Cargo.toml), not per crate. Don't add one to a crate.
@@ -497,12 +548,21 @@ cd contracts
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --workspace
+# the deposit trigger again with its conditional-v2 feature off (the workspace
+# run above has it on, through the payer's dev-dependency)
+cargo clippy -p deposit_trigger --all-targets -- -D warnings
+cargo test -p deposit_trigger
 ```
 
-CI runs exactly these three commands in its `rust` lane, pinned to the Rust
-toolchain in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+CI runs these commands in its `rust` lane, plus the release-build check above, pinned to
+the Rust toolchain in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 ### 4.3 WASM upload (bootstrap)
+
+> To replace only some registry rows with new builds, as in the protected-swap rollout,
+> use `pnpm contracts:upload-only` and `pnpm contracts:switch-registry` instead: see
+> [`protected-swap-rollout.md`](protected-swap-rollout.md). The script below switches each
+> row as soon as its upload lands.
 
 `scripts/upload-wasm.ts` uploads the built Wasm to a Stellar network. It needs
 `UPLOADER_SECRET` — a funded Stellar secret key for that network — in the
@@ -526,7 +586,7 @@ Flow, per artifact:
 4. Build `Operation.uploadContractWasm({ wasm })`, simulate against Soroban
    RPC, assemble with the simulation result (sets resource fees), sign with the
    `UPLOADER_SECRET` keypair, submit, and wait for finality.
-5. Record the hash in `ContractTemplate` for the network.
+5. Record the hash in `ContractTemplate` as the kind's active row for the network.
 6. Extend the new code entry to the network's maximum TTL (`extendFootprintTtl`,
    shared with `pnpm contracts:extend-ttl` via `scripts/wasm-ttl.ts`), logging the
    fee first. A fresh upload otherwise lives only the minimum persistent TTL (~7 days

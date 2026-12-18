@@ -128,22 +128,33 @@ model AnalyticsDelivery {
 }
 
 model User {
-  id             String    @id @default(uuid()) @db.Uuid
-  username       String    @unique
-  email          String?   @unique
-  passwordHash   String?
-  role           Role      @default(USER)
-  isActive       Boolean   @default(true)
-  failedLogins   Int       @default(0)
-  lockedUntil    DateTime?
+  id               String    @id @default(uuid()) @db.Uuid
+  username         String    @unique
+  email            String?   @unique
+  passwordHash     String?
+  role             Role      @default(USER)
+  isActive         Boolean   @default(true)
+  failedLogins     Int       @default(0)
+  lockedUntil      DateTime?
   /// Sessions are stateless JWTs, so nothing server-side can be deleted to end
   /// one. Each token carries the value this had at login and getSessionUser()
   /// refuses a token whose value differs; incrementing it signs the user out
   /// everywhere.
-  sessionVersion Int       @default(0)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  lastLoginAt    DateTime?
+  sessionVersion   Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  lastLoginAt      DateTime?
+  /// Set when the account came from a Google sign-up that used no access code
+  /// (`GOOGLE_SIGNUP_REQUIRES_CODE=false`, #1293). Like a sandbox session, such
+  /// an account may only deploy `SANDBOX_TEMPLATE_KINDS`: pipelines its own
+  /// wallet signs end to end, never one the relayer later acts on.
+  walletSignedOnly Boolean   @default(false)
+  /// When and which Terms of Service and Privacy Policy versions a Google
+  /// sign-up accepted (`lib/auth/terms.ts`, #1293). Null for accounts created
+  /// before the step.
+  termsAcceptedAt  DateTime?
+  termsVersion     String?
+  privacyVersion   String?
 
   googleIdentities    GoogleIdentity[]
   googleLinkIntents   GoogleLinkIntent[]
@@ -326,9 +337,16 @@ model ContractTemplate {
   wasmHash   String
   network    String
   abiJson    Json
+  /// `true` on the build new deployments and new publications use; NULL on a
+  /// replaced build kept registered alongside it, so template versions that
+  /// pinned it still prepare (#1307). Never `false` (CHECK in the migration), so
+  /// `active_build` allows one active row per kind and network and any number
+  /// of retained ones.
+  active     Boolean?     @default(true)
   uploadedAt DateTime     @default(now())
 
-  @@unique([kind, network])
+  @@unique([kind, network, active], name: "active_build")
+  @@unique([kind, network, wasmHash], name: "registered_build")
 }
 
 /// Explicit conditional deployment activation. Legacy ContractTemplate slots stay unchanged.
@@ -902,12 +920,17 @@ model GoogleSignupCode {
 
 // A single browser authorization, never the reusable invitation itself.
 model GoogleSignupIntent {
-  username  String?
-  id        String           @id @default(uuid()) @db.Uuid
-  tokenHash String           @unique
-  codeId    String           @db.Uuid
-  expiresAt DateTime
-  code      GoogleSignupCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  username       String?
+  id             String            @id @default(uuid()) @db.Uuid
+  tokenHash      String            @unique
+  /// The Terms and Privacy versions accepted on the signup form; both are
+  /// required at account creation.
+  termsVersion   String?
+  privacyVersion String?
+  /// Null when the sign-up used no access code (`GOOGLE_SIGNUP_REQUIRES_CODE=false`).
+  codeId         String?           @db.Uuid
+  expiresAt      DateTime
+  code           GoogleSignupCode? @relation(fields: [codeId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
   @@index([codeId])

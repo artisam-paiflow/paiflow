@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
 import { GoogleUsernameSchema, googleUsernameSuggestion } from "@/lib/auth/google-username";
-import { signupHash } from "@/lib/auth/google-signup";
+import { googleSignupRequiresCode, signupHash } from "@/lib/auth/google-signup";
 
 export const GOOGLE_LINK_COOKIE =
   process.env.NODE_ENV === "production" ? "__Host-paiflow.google-link" : "paiflow.google-link";
@@ -224,11 +224,18 @@ export async function resolveGoogleUser(
                 include: { code: true },
               })
             : null;
+          // A code-less intent counts only while codes are switched off: turning
+          // them back on voids any code-less sign-up still in flight.
+          // A grant from before the Terms step (#1293) has no accepted version:
+          // the person goes back to Complete your signup to accept it.
           if (
             !intent ||
+            !intent.termsVersion ||
+            !intent.privacyVersion ||
             intent.expiresAt <= new Date() ||
-            intent.code.disabledAt ||
-            intent.code.expiresAt <= new Date()
+            (intent.code
+              ? intent.code.disabledAt || intent.code.expiresAt <= new Date()
+              : googleSignupRequiresCode())
           )
             throw new GoogleAuthError(
               "signup-code-required",
@@ -258,12 +265,33 @@ export async function resolveGoogleUser(
               email: profile.email,
               passwordHash: null,
               role: "USER",
+              // No access code vouched for this account (#1293): limit it to
+              // pipelines its own wallet signs, like a sandbox session.
+              walletSignedOnly: !intent.code,
+              termsAcceptedAt: new Date(),
+              termsVersion: intent.termsVersion,
+              privacyVersion: intent.privacyVersion,
               analyticsAudience: "EXTERNAL",
               googleIdentities: { create: { provider: "google", providerAccountId: profile.sub } },
             },
           });
           await tx.auditLog.create({
-            data: { userId: user.id, action: "USER_REGISTER", metadata: { method: "google" } },
+            data: {
+              userId: user.id,
+              action: "USER_REGISTER",
+              metadata: { method: "google", accessCode: Boolean(intent.code) },
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              userId: user.id,
+              action: "TERMS_ACCEPTED",
+              metadata: {
+                termsVersion: intent.termsVersion,
+                privacyVersion: intent.privacyVersion,
+                method: "google",
+              },
+            },
           });
           return user;
         },

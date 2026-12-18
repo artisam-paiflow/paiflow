@@ -1,8 +1,8 @@
 # Evidence handoff
 
 For the Ambassador Chapter Lead, Philippines chapter. This page is the evidence package for
-Paiflow's Instawards Sprint 2 (17 December 2026 – 15 January 2027). It follows the
-checklist in section 6.2 of the [Statement of Work](../../instawards-sprint-2-sow.md): one section
+Paiflow's Instawards Sprint 2 (17 December 2026 – 9 January 2027). It follows the
+checklist in section 6.2 of the [Statement of Work](sow.md): one section
 per deliverable, each listing the evidence that section 6.1 promises, with a link to each item.
 
 **Everything below will open without an account.** Transactions open on
@@ -11,12 +11,12 @@ per deliverable, each listing the evidence that section 6.1 promises, with a lin
 [beta.app.paiflow.xyz](https://beta.app.paiflow.xyz), which [paiflow.xyz](https://paiflow.xyz)
 points to. All of it runs on Stellar **testnet**; mainnet is out of scope for this Instaward.
 
-**Status: the sprint started on 17 December 2026; no evidence has been recorded yet.** Every
-evidence slot below is pending and is filled in as each deliverable closes.
+**Status, 18 December 2026: Deliverable 1 is evidenced; Deliverables 2 to 4 are not started.**
+Each evidence slot is filled in as its deliverable closes.
 
 | SOW §6.2 row  | What it is                                                                                   | Status      | Detail page              |
 | ------------- | -------------------------------------------------------------------------------------------- | ----------- | ------------------------ |
-| Deliverable 1 | Guaranteed Minimum Payout: the payer-approved minimum and quote expiry enforced on-chain     | Not started | [D1](deliverables/d1.md) |
+| Deliverable 1 | Guaranteed Minimum Payout: the payer-approved minimum and quote expiry enforced on-chain     | Evidenced   | [D1](deliverables/d1.md) |
 | Deliverable 2 | Verified Payments: prepared and signed swap transactions checked against the approved intent | Not started | [D2](deliverables/d2.md) |
 | Deliverable 3 | Quote-Bound Transactions: quote approval at payment time, expiry and re-quote                | Not started | [D3](deliverables/d3.md) |
 | Deliverable 4 | API & SDK Support for Protected Swaps: API, OpenAPI, SDK release, example, five testnet runs | Not started | [D4](deliverables/d4.md) |
@@ -28,11 +28,11 @@ implements it, and the evidence that proves it. The rest of this page is the sho
 
 SOW §6.1: "Repository links or PRs; contract test results; testnet contract IDs and wasm hashes".
 
-| Evidence                             | Link    | What to look for                                                                                                                                                                                 |
-| ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository links or PRs              | Pending | The new trigger and swapper contract source                                                                                                                                                      |
-| Contract test results                | Pending | A successful swap meeting the approved minimum; rejection of below-minimum output, expired quotes, failed swaps, replayed approvals and unauthorized callers; no USDC paid after a rejected swap |
-| Testnet contract IDs and wasm hashes | Pending | The new trigger and swapper on stellar.expert                                                                                                                                                    |
+| Evidence                             | Link                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | What to look for                                                                                                                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository links or PRs              | Trigger [`deposit_trigger/src/lib.rs`](https://github.com/artisam-paiflow/paiflow/blob/b42574aa/contracts/triggers/deposit_trigger/src/lib.rs), swapper [`swapper/src/lib.rs`](https://github.com/artisam-paiflow/paiflow/blob/b42574aa/contracts/actions/swapper/src/lib.rs); commits on the [D1 page](deliverables/d1.md#traceability)                                                                                                                                                                                                                                                                                                                                         | The new trigger and swapper contract source                                                                                                                                                      |
+| Contract test results                | [Swapper](evidence/d1/01-swapper-contract-tests.txt), [trigger](evidence/d1/02-trigger-contract-tests.txt), [end to end](evidence/d1/03-end-to-end-contract-tests.txt)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | A successful swap meeting the approved minimum; rejection of below-minimum output, expired quotes, failed swaps, replayed approvals and unauthorized callers; no USDC paid after a rejected swap |
+| Testnet contract IDs and wasm hashes | Trigger [`9404daa6…`](https://api.stellar.expert/explorer/testnet/wasm/9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf) / [`CDR232…37W6`](https://stellar.expert/explorer/testnet/contract/CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6); swapper [`0d39bd89…`](https://api.stellar.expert/explorer/testnet/wasm/0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e) / [`CC6IJ3…JRCS`](https://stellar.expert/explorer/testnet/contract/CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS); a [protected payment](https://stellar.expert/explorer/testnet/tx/f3494fd952f25f46e3814d389766d61d39326a6c87b9155320ae8cece6279525) | The new trigger and swapper on stellar.expert; each contract page shows its WASM hash. The payment paid 5.8748414 USDC against a signed minimum of 5.8160929                                     |
 
 ## Deliverable 2 — Verified Payments
 
@@ -74,22 +74,22 @@ link; five testnet transaction hashes; demo recording".
 The targets from SOW §6.3. Several are 0 because they count failures the safeguards prevent; each
 is checked by an automated test that deliberately attempts the failure.
 
-| Metric                                                              | Target                                         | Result  | Evidence |
-| ------------------------------------------------------------------- | ---------------------------------------------- | ------- | -------- |
-| New trigger and swapper versions deployed on testnet                | Yes (contract IDs and wasm hashes)             | Pending | Pending  |
-| Swaps executed below the payer-approved minimum                     | 0 (contract tests)                             | Pending | Pending  |
-| Expired quotes executed on-chain                                    | 0 (contract tests)                             | Pending | Pending  |
-| USDC payments made after a rejected or failed swap                  | 0 (end-to-end contract test)                   | Pending | Pending  |
-| Altered or mismatched swap transactions submitted to RPC            | 0 (one test per new check, app and API)        | Pending | Pending  |
-| Expired quotes signable in the app                                  | 0 (UI test)                                    | Pending | Pending  |
-| Previewed values match the signed transaction                       | 100% (integration test)                        | Pending | Pending  |
-| API/SDK support for approved minimum, expiry and validation errors  | Released (SDK version on npm, OpenAPI updated) | Pending | Pending  |
-| Successful testnet runs through the API/SDK, each with its own hash | ≥ 5                                            | Pending | Pending  |
-| End-to-end demo with a rejected case                                | 1 recording                                    | Pending | Pending  |
+| Metric                                                              | Target                                         | Result  | Evidence                                                                                                                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New trigger and swapper versions deployed on testnet                | Yes (contract IDs and wasm hashes)             | Yes     | [06](evidence/d1/06-testnet-uploads.json), [08](evidence/d1/08-wallet-checks.json)                                                                   |
+| Swaps executed below the payer-approved minimum                     | 0 (contract tests)                             | 0       | [01](evidence/d1/01-swapper-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt)                                                  |
+| Expired quotes executed on-chain                                    | 0 (contract tests)                             | 0       | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt) |
+| USDC payments made after a rejected or failed swap                  | 0 (end-to-end contract test)                   | 0       | [03](evidence/d1/03-end-to-end-contract-tests.txt)                                                                                                   |
+| Altered or mismatched swap transactions submitted to RPC            | 0 (one test per new check, app and API)        | Pending | Pending                                                                                                                                              |
+| Expired quotes signable in the app                                  | 0 (UI test)                                    | Pending | Pending                                                                                                                                              |
+| Previewed values match the signed transaction                       | 100% (integration test)                        | Pending | Pending                                                                                                                                              |
+| API/SDK support for approved minimum, expiry and validation errors  | Released (SDK version on npm, OpenAPI updated) | Pending | Pending                                                                                                                                              |
+| Successful testnet runs through the API/SDK, each with its own hash | ≥ 5                                            | Pending | Pending                                                                                                                                              |
+| End-to-end demo with a rejected case                                | 1 recording                                    | Pending | Pending                                                                                                                                              |
 
 ## Where everything is
 
-- [Statement of Work](../../instawards-sprint-2-sow.md), verbatim.
+- [Statement of Work](sow.md), verbatim.
 - Weekly reports: [week 1](week-1.md) · [week 2](week-2.md) · [week 3](week-3.md) ·
   [week 4](week-4.md).
 - Deliverables: [D1](deliverables/d1.md) · [D2](deliverables/d2.md) · [D3](deliverables/d3.md) ·
