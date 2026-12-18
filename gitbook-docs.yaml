@@ -1,6 +1,6 @@
 $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
-  title: Paiflow — Instawards Phase 1
+  title: Paiflow — Instawards
   structure:
     # Listed first so it heads the variant menu; Phase 1 stays the default
     # (served at the site root, so its links never change).
