@@ -6,10 +6,10 @@
 
 ## Weekly reports
 
-- [Week 1 — 17–23 Dec](week-1.md)
-- [Week 2 — 24–30 Dec](week-2.md)
-- [Week 3 — 31 Dec – 6 Jan](week-3.md)
-- [Week 4 — 7–15 Jan](week-4.md)
+- [Week 1 — 17–19 Dec](week-1.md)
+- [Week 2 — 21–26 Dec](week-2.md)
+- [Week 3 — 28 Dec – 2 Jan](week-3.md)
+- [Week 4 — 4–9 Jan](week-4.md)
 
 ## Deliverables
 

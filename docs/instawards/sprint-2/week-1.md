@@ -1,10 +1,10 @@
-# Week 1 — 17–23 December 2026
+# Week 1 — 17–19 December 2026
 
-**Window:** 17–23 December 2026 · **Focus:** D1 — Guaranteed Minimum Payout
+**Window:** 17–19 December 2026 · **Focus:** D1 — Guaranteed Minimum Payout
 
 **Deliverable:** [D1 — Guaranteed Minimum Payout](deliverables/d1.md) · **Evidence:** [evidence index](evidence/README.md)
 
-_In progress: D1 is complete and evidenced (18 December 2026). This report closes on 23 December
+_In progress: D1 is complete and evidenced (18 December 2026). This report closes on 19 December
 with the week's final changelog and metrics._
 
 ## Summary
@@ -116,6 +116,10 @@ has the reasoning.
   published in November pin the old trigger, so no new flow can be created from them until they
   are republished; flows already deployed from them keep working, and none has been created
   since November. Details: [record](evidence/d1/07-registry-switch.txt).
+- **Sprint schedule** (18 December). Week 1 runs Thursday 17 to Saturday 19 December; weeks 2–4
+  run Monday to Saturday (21–26 December, 28 December – 2 January, 4–9 January), so the sprint
+  ends on 9 January 2027. The SOW sets week numbers and a limit of 30 days or less, not dates. Work
+  merged on a Sunday is reported in the following week, whose changelog starts on that Sunday.
 - **Error codes** (18 December): the trigger reuses execution-v1's codes for the same conditions;
   the swapper adds one, `Expired`.
 

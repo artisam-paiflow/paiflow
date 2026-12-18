@@ -1,6 +1,6 @@
-# Week 3 — 31 December 2026 – 6 January 2027
+# Week 3 — 28 December 2026 – 2 January 2027
 
-**Window:** 31 December 2026 – 6 January 2027 · **Focus:** D3 — Quote-Bound Transactions
+**Window:** 28 December 2026 – 2 January 2027 · **Focus:** D3 — Quote-Bound Transactions
 
 **Deliverable:** [D3 — Quote-Bound Transactions](deliverables/d3.md) · **Evidence:** [evidence index](evidence/README.md)
 

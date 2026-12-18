@@ -1,6 +1,6 @@
-# Week 4 — 7–15 January 2027
+# Week 4 — 4–9 January 2027
 
-**Window:** 7–15 January 2027 · **Focus:** D4 — API & SDK Support for Protected Swaps
+**Window:** 4–9 January 2027 · **Focus:** D4 — API & SDK Support for Protected Swaps
 
 **Deliverable:** [D4 — API & SDK Support for Protected Swaps](deliverables/d4.md) · **Evidence:** [evidence index](evidence/README.md)
 

@@ -1,6 +1,6 @@
-# Week 2 — 24–30 December 2026
+# Week 2 — 21–26 December 2026
 
-**Window:** 24–30 December 2026 · **Focus:** D2 — Verified Payments
+**Window:** 21–26 December 2026 · **Focus:** D2 — Verified Payments
 
 **Deliverable:** [D2 — Verified Payments](deliverables/d2.md) · **Evidence:** [evidence index](evidence/README.md)
 
