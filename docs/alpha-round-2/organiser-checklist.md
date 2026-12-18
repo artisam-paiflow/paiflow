@@ -14,13 +14,12 @@ Files:
 
 ## Before the first tester
 
-- [ ] **Contract expiry.** The On Receive and Pay contract code staging deploys expires on
-      **24 December 2026** (checked on testnet, 18 December). Extend it before then, or every new
-      deployment fails. The Soroswap XLM/USDC pair and factory expire on **17 January 2027**, one
-      day after the window; extend them by 7 January to be safe. The Paiflow factory and swapper
-      code last until March 2027. (Planned by the implementation stream; confirm it's done.)
-- [ ] **Split contract expiry.** Not yet checked: look up the Split code's expiry from any staging
-      deployment that uses Split.
+- [x] **Contract expiry** (done 18 December 2026, testnet). Every contract the cards use now lives
+      past the round: On Receive and Split code to 14 March 2027; Pay and swapper code, and the
+      Soroswap XLM/USDC pair and factory, to 16 June 2027; the Paiflow factory to 11 March 2027;
+      the Soroswap router to 28 February 2027 (its code) and 5 April 2027 (the contract). The
+      Split and swapper code had already expired and were restored first. Re-check before any
+      later round; staging's automatic TTL maintenance is still off.
 - [ ] **Staging healthy.** `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
 - [ ] **One end-to-end dry run** on staging with a real Freighter wallet: one XLM-only card (for
