@@ -52,9 +52,9 @@ Refer to [Auth.js Google configuration](https://authjs.dev/getting-started/provi
 
 ## Invited Google signup
 
-Apply migration `20261011120000_google_signup_codes` through `pnpm db:migrate:deploy` before
-running this release. It adds invitation codes and browser signup intents; it does not enable
-Google availability or registration.
+Invitation codes come from migration `20261011120000_google_signup_codes`; it does not enable
+Google availability or registration. (Its browser signup intents were replaced by pending sign-ups
+in `20261218120000_google_pending_signup`.)
 
 Admins open **Admin → Google signup codes** (`/admin/google-signup-codes`) to create a code with
 an event label and an expiry of **1, 7 or 30 days**. Expiry starts at creation, using elapsed 24-hour
@@ -65,22 +65,47 @@ immediately prevents that code from authorizing new or unfinished signups. It ca
 create a replacement code instead. Creation and disable actions record IDs in the audit log,
 never raw codes.
 
-Participants use **Create account → Continue with Google → Enter code**. Validating an active
-code automatically starts Google OAuth. A code is reusable by multiple participants until its
-expiry or disable time. Each validation creates a separate, single-use browser grant valid for
-at most ten minutes (and never beyond code expiry), carried in a protected HttpOnly cookie.
-Auth.js still checks state, PKCE and nonce. The server rechecks the invitation in the account
-creation transaction and consumes only that browser grant. OAuth cancellation clears the browser
-cookie; retry starts with another code validation. Expired intents are pruned during validation.
+Participants use **Continue with Google** on **Create account** or **Sign in**, pick their Google
+account once, then enter the code on **Complete your signup** (#1293). A code is reusable by multiple
+participants until its expiry or disable time. The server checks it inside the account-creation
+transaction, so a code disabled or expired after the Google step is refused there. A wrong code is
+shown on the field and the person can correct it without going back to Google.
 
 Existing linked Google users sign in normally without a code, including while Google registration
 is closed. The official light **Continue with Google** button appears beside password **Sign in**.
-New identities entering through **Sign in** are directed to **Complete your signup** (`/auth/signup`),
-with the access-code field immediately available and safe return navigation preserved. Validating
-the code starts a fresh Google OAuth flow to finish account creation. Invalid, expired or disabled
-codes show inline feedback. Older `signup-code-required` error links redirect to this screen.
-New identities cannot create accounts without a valid browser grant. Codes do not override closed registration,
-link accounts by email, change roles, or affect username/password registration.
+Codes do not override closed registration, link accounts by email, change roles, or affect
+username/password registration. Older `signup-code-required` error links redirect to Complete your
+signup.
+
+### One Google account pick
+
+Google confirms a new person once (#1293). Create account and Sign in show the same Continue with
+Google button; the login page also links to Create account ("New to Paiflow? Create account") while
+any registration is open (`newAccountsOpen()`, `lib/auth/registration.ts`).
+
+1. After Auth.js has validated Google's response (state, PKCE, nonce), the sign-in callback finds no
+   account for the identity. It stores the confirmed Google subject and email as a
+   `GooglePendingSignup` row (ten minutes, single use) and sets an HttpOnly cookie
+   (`__Host-paiflow.google-pending` in production) holding a random token whose SHA-256 is the row's
+   key. No session is issued, and Auth.js redirects to **Complete your signup** (`/auth/signup`),
+   keeping a safe return path.
+2. Complete your signup shows the username (email prefix suggested), the Terms box and, while codes
+   are on, the access code, with a **Create account** button.
+3. `POST /api/auth/google/signup` (origin check, per-browser and per-IP rate limits, refused for a
+   signed-in browser) runs `completeGoogleSignup()` in one serializable transaction: it consumes
+   the pending row and checks registration, that the identity and email have no account yet, the
+   code and the username, then creates the user with its Google identity. A correctable error
+   (taken username, wrong code) rolls the consumption back. The response carries a single-use,
+   five-minute ticket that the browser exchanges through the Credentials provider's ticket branch,
+   as the sandbox and passkey logins do. The pending cookie is cleared.
+4. An expired, replayed or unknown pending sign-up returns 404 and the page offers Continue with
+   Google again; starting again replaces any earlier pending row for the same identity. If the
+   ticket cannot be issued, the account still exists and Continue with Google signs the person in.
+5. A pending sign-up belongs to whoever was at the browser when Google confirmed them. Any other
+   successful sign-in (Google, password, passkey or sandbox) and any sign-out delete it and its
+   cookie, and a conflict (the identity or email already has an account) ends it too. The
+   remaining exposure is someone using an unattended browser within those ten minutes, the same
+   as an unattended signed-in session.
 
 ### Signing up without a code
 
@@ -90,34 +115,26 @@ link accounts by email, change roles, or affect username/password registration.
 
 - **Complete your signup** then shows only the username field, and the server neither shows nor
   checks codes. A code a stale form still sends is ignored.
-- Each sign-up still creates a single-use browser grant (now without a code) that lives at most
-  ten minutes and is consumed in the account-creation transaction. Rate limits are unchanged.
+- Rate limits are unchanged.
 - An account created this way gets `User.walletSignedOnly = true`. Like a sandbox session it may
   only deploy `SANDBOX_TEMPLATE_KINDS` (On Receive, Pay, Split, Swap): pipelines its own wallet
   signs end to end. Conditional deployments and private template instances are refused. Nobody
   vouched for the person, so nothing they deploy may later spend the relayer's fees. Accounts
   created with a code are unaffected, and the marker is never cleared automatically.
 - The `USER_REGISTER` audit entry records `accessCode: true|false`.
-- Switching codes back on voids any code-less grant still in flight: that sign-up has to start
-  again with a code. Accounts already created keep working.
+- Switching codes back on takes effect immediately: a sign-up still on Complete your signup must
+  then enter a code. Accounts already created keep working.
 - Paiflow's upkeep is limited for these accounts as for sandbox sessions: `cron/maintain-ttl`
   never extends their contracts on the relayer's fees, and `cron/poll-events` stops polling a
   deployment `SANDBOX_POLL_WINDOW_MS` (24 hours) after it was created. The builder does not offer
   conditional flows to them.
 - The switch fails closed: only the exact value `false` (any case) drops the code. Unset, blank or
   any other value, including a typo, keeps the code required.
-- **Before rolling back** to a release without this switch, set `GOOGLE_SIGNUP_REQUIRES_CODE=true`
-  and wait ten minutes. The older code cannot read a code-less grant (its callback fails) and
-  ignores `walletSignedOnly`, so a rollback lifts the deploy limit from every code-less account.
-
-### One Google account pick
-
-**Create account** (`/register`) shows the sign-up form on the page: username, the Terms box and one
-**Continue with Google** button. Starting there, a new person picks a Google account once. The
-login page links to it ("New to Paiflow? Create account") while any registration is open
-(`newAccountsOpen()`, `lib/auth/registration.ts`). A new person who instead presses Continue with
-Google on **Sign in** still picks twice: the first trip only finds that no account exists and sends
-them to Complete your signup, which starts a second trip to create it.
+- **Before rolling back** to a release without this switch, set `GOOGLE_SIGNUP_REQUIRES_CODE=true`.
+  The older code ignores `walletSignedOnly`, so a rollback lifts the deploy limit from every
+  code-less account. A rollback to a release before the one-pick flow also needs the
+  `GoogleSignupIntent` table that migration `20261218120000_google_pending_signup` drops; restore it
+  with a new migration rather than editing that one.
 
 ### Accepting the Terms
 
@@ -126,12 +143,10 @@ Every new Google account accepts the [Terms of Service](https://beta.paiflow.xyz
 a code (#1293). The checkbox is required in the form and by the server (`acceptTerms: true` in
 `GoogleSignupSchema`).
 
-- The grant carries `TERMS_VERSION` and `PRIVACY_VERSION` (`lib/auth/terms.ts`: each page's
-  "Last updated" date). Account creation copies both to `User.termsVersion` and
-  `User.privacyVersion` with `User.termsAcceptedAt`, and writes a `TERMS_ACCEPTED` audit entry
-  holding both versions.
-- A grant without both versions (from before this step) sends the person back to Complete your
-  signup.
+- Account creation records the current `TERMS_VERSION` and `PRIVACY_VERSION` (`lib/auth/terms.ts`:
+  each page's "Last updated" date) as `User.termsVersion` and `User.privacyVersion` with
+  `User.termsAcceptedAt`, and writes a `TERMS_ACCEPTED` audit entry holding both versions. The box
+  is ticked on the same request that creates the account, so the versions are the ones shown.
 - Existing accounts are not asked again; their terms fields stay null.
 - When either page changes, update its version in the same change. `tests/unit/auth/terms.test.ts`
   fails while a version and its page's "LAST UPDATED" date disagree.
@@ -191,14 +206,12 @@ scratch-database tests cannot certify a configured Google client or consent-scre
 
 ### Google usernames
 
-New Google accounts use a normalized email prefix (3–32 characters; letters,
-numbers, dots, underscores and hyphens). After a first Google sign-in redirects
-to **Complete your signup**, the verified email prefix is suggested in an editable
-Username field alongside the access code. Direct registration can choose a name
-or leave it blank to use the email prefix after Google verifies the account.
-Taken names receive a short random suffix. The chosen name is stored with the
-short-lived signup grant and applied atomically when the account is created.
-Existing names stay unchanged, including when a Google email changes; Google
-identity continues to use the provider's subject ID.
+New Google accounts choose a username on **Complete your signup** (3–32 characters;
+letters, numbers, dots, underscores and hyphens). The verified email prefix is
+suggested in the editable field. A name the person types that is already taken is
+refused on the field (case-insensitively), never silently changed; a blank field
+uses the email prefix, with a short random suffix if that is taken. Existing names
+stay unchanged, including when a Google email changes; Google identity continues
+to use the provider's subject ID.
 
 Deploy migration `20261011150000_google_signup_username` before the new code.

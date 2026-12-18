@@ -915,25 +915,23 @@ model GoogleSignupCode {
   createdAt  DateTime             @default(now())
   expiresAt  DateTime
   disabledAt DateTime?
-  intents    GoogleSignupIntent[]
 }
 
-// A single browser authorization, never the reusable invitation itself.
-model GoogleSignupIntent {
-  username       String?
-  id             String            @id @default(uuid()) @db.Uuid
-  tokenHash      String            @unique
-  /// The Terms and Privacy versions accepted on the signup form; both are
-  /// required at account creation.
-  termsVersion   String?
-  privacyVersion String?
-  /// Null when the sign-up used no access code (`GOOGLE_SIGNUP_REQUIRES_CODE=false`).
-  codeId         String?           @db.Uuid
-  expiresAt      DateTime
-  code           GoogleSignupCode? @relation(fields: [codeId], references: [id], onDelete: Cascade)
+// A Google identity Google has just confirmed that has no Paiflow account yet
+// (#1293). The person finishes sign-up (username, Terms, access code when codes
+// are on) against this row, without a second Google trip. Single use, ten
+// minutes, reached only through the browser's httpOnly cookie, whose hash is
+// `tokenHash`.
+model GooglePendingSignup {
+  id                String   @id @default(uuid()) @db.Uuid
+  tokenHash         String   @unique
+  providerAccountId String
+  email             String
+  createdAt         DateTime @default(now())
+  expiresAt         DateTime
 
   @@index([expiresAt])
-  @@index([codeId])
+  @@index([providerAccountId])
 }
 
 enum WalletControlState {
