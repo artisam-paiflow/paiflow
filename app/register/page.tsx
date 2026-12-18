@@ -22,14 +22,14 @@ export default function RegisterPage() {
       </h1>
 
       {env().GOOGLE_AUTH_ENABLED && env().ALLOW_GOOGLE_REGISTRATION ? (
-        // The form sits on the page, not behind a second button and dialog, so a
-        // new user presses Continue with Google once and picks an account once.
-        <GoogleButton
-          signup
-          codeScreen
-          codeRequired={env().GOOGLE_SIGNUP_REQUIRES_CODE}
-          authOrigin={new URL(env().AUTH_URL).origin}
-        />
+        // Same button as Sign in (#1293): Google confirms the person once, then
+        // Complete your signup asks for a username and the Terms.
+        <>
+          <p className="text-on-surface-variant mt-md">
+            Continue with Google, then choose a username and accept the terms.
+          </p>
+          <GoogleButton authOrigin={new URL(env().AUTH_URL).origin} />
+        </>
       ) : null}
 
       {allowed ? (

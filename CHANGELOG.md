@@ -5,6 +5,17 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- A new person picks their Google account once (#1293). Create account and
+  Sign in now share one **Continue with Google** button; when Google confirms
+  an identity with no account, Paiflow keeps that result as a ten-minute,
+  single-use pending sign-up (`GooglePendingSignup`, HttpOnly cookie) and
+  **Complete your signup** asks for the username, the Terms and, while codes
+  are on, the access code. **Create account** creates the account and signs the
+  person in without a second Google trip. A taken username is now refused on
+  the field instead of being given a suffix. Migration
+  `20261218120000_google_pending_signup` drops the old pre-Google grant table
+  (`GoogleSignupIntent`); a sign-up in progress during the deploy starts again.
+
 - The contract registry keeps a replaced build registered alongside the new
   one (#1307, Sprint 2 D1: "registered alongside the existing ones"). Each
   kind has one active `ContractTemplate` row per network, which new

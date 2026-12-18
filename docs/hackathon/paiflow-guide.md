@@ -73,7 +73,7 @@ Keep wallet secrets in Freighter. Never paste a secret key or recovery phrase in
 **Video walkthrough:** [Sign in with Google and use your access code](https://youtu.be/j80Izb2qiSU).
 
 1. Open [Paiflow](https://beta.app.paiflow.xyz) and choose **Continue with Google**. Use the Google account you want to use for Paiflow.
-2. If this is your first signup, follow **Complete your signup** and enter the **Access code** supplied by your organiser. You can also start from **Create account → Continue with Google**, which asks for the code before Google sign-in.
+2. If this is your first signup, Google sends you to **Complete your signup**: enter the **Access code** supplied by your organiser, choose a username, accept the terms and click **Create account**. You pick your Google account only once.
 3. Review the **Username** field. Choose a name or leave it blank to use your verified email prefix; a short suffix is added if the name is taken.
 4. Submit the form to continue with Google and complete signup. If Google asks you to choose an account again, use the intended account and finish the flow.
 5. When you return to Paiflow, confirm you are signed in before creating your flow. On later visits, an already linked Google account signs in without a new access code.

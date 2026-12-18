@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { User } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
@@ -7,8 +7,6 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
-import { GoogleUsernameSchema, googleUsernameSuggestion } from "@/lib/auth/google-username";
-import { googleSignupRequiresCode, signupHash } from "@/lib/auth/google-signup";
 
 export const GOOGLE_LINK_COOKIE =
   process.env.NODE_ENV === "production" ? "__Host-paiflow.google-link" : "paiflow.google-link";
@@ -33,7 +31,6 @@ export class GoogleAuthError extends Error {
       | "unavailable"
       | "rate-limited"
       | "signup-code-required",
-    public readonly suggestedUsername?: string,
   ) {
     super(reason);
   }
@@ -135,7 +132,6 @@ export async function resolveGoogleUser(
   providerAccountId: string,
   session: GoogleSession | null,
   linkToken?: string,
-  signupToken?: string,
 ): Promise<User> {
   if (!env().GOOGLE_AUTH_ENABLED) throw new GoogleAuthError("unavailable");
   const profile = GoogleProfileSchema.parse(profileInput);
@@ -218,82 +214,10 @@ export async function resolveGoogleUser(
             })
           )
             throw new GoogleAuthError("email-conflict");
-          const intent = signupToken
-            ? await tx.googleSignupIntent.findUnique({
-                where: { tokenHash: signupHash(signupToken) },
-                include: { code: true },
-              })
-            : null;
-          // A code-less intent counts only while codes are switched off: turning
-          // them back on voids any code-less sign-up still in flight.
-          // A grant from before the Terms step (#1293) has no accepted version:
-          // the person goes back to Complete your signup to accept it.
-          if (
-            !intent ||
-            !intent.termsVersion ||
-            !intent.privacyVersion ||
-            intent.expiresAt <= new Date() ||
-            (intent.code
-              ? intent.code.disabledAt || intent.code.expiresAt <= new Date()
-              : googleSignupRequiresCode())
-          )
-            throw new GoogleAuthError(
-              "signup-code-required",
-              googleUsernameSuggestion(profile.email),
-            );
-          const consumed = await tx.googleSignupIntent.deleteMany({
-            where: { id: intent.id, expiresAt: { gt: new Date() } },
-          });
-          if (consumed.count !== 1)
-            throw new GoogleAuthError(
-              "signup-code-required",
-              googleUsernameSuggestion(profile.email),
-            );
-          const preferred = intent.username
-            ? GoogleUsernameSchema.parse(intent.username)
-            : googleUsernameSuggestion(profile.email);
-          const occupied = await tx.user.findFirst({
-            where: { username: { equals: preferred, mode: "insensitive" } },
-            select: { id: true },
-          });
-          const username = occupied
-            ? `${preferred.slice(0, 25)}-${randomUUID().replaceAll("-", "").slice(0, 6)}`
-            : preferred;
-          const user = await tx.user.create({
-            data: {
-              username,
-              email: profile.email,
-              passwordHash: null,
-              role: "USER",
-              // No access code vouched for this account (#1293): limit it to
-              // pipelines its own wallet signs, like a sandbox session.
-              walletSignedOnly: !intent.code,
-              termsAcceptedAt: new Date(),
-              termsVersion: intent.termsVersion,
-              privacyVersion: intent.privacyVersion,
-              analyticsAudience: "EXTERNAL",
-              googleIdentities: { create: { provider: "google", providerAccountId: profile.sub } },
-            },
-          });
-          await tx.auditLog.create({
-            data: {
-              userId: user.id,
-              action: "USER_REGISTER",
-              metadata: { method: "google", accessCode: Boolean(intent.code) },
-            },
-          });
-          await tx.auditLog.create({
-            data: {
-              userId: user.id,
-              action: "TERMS_ACCEPTED",
-              metadata: {
-                termsVersion: intent.termsVersion,
-                privacyVersion: intent.privacyVersion,
-                method: "google",
-              },
-            },
-          });
-          return user;
+          // No account yet (#1293). The callback records this identity as a
+          // pending sign-up; the person finishes it on Complete your signup
+          // without a second Google trip (lib/auth/google-signup.ts).
+          throw new GoogleAuthError("signup-code-required");
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
