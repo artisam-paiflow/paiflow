@@ -3,7 +3,7 @@ import { TemplateKind } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env, soroswapRouterAddress } from "@/lib/env";
-import { serverFeatures } from "@/lib/features";
+import { privateTemplatesUiEnabled, serverFeatures } from "@/lib/features";
 import { OrdinaryFlowGraphSchema } from "@/lib/flows/ordinary-schema";
 import { ordinarySandboxNotifications } from "@/lib/flows/ordinary-flow";
 import { getConditionalWasmHashes } from "@/lib/stellar/conditional-artifact-config";
@@ -61,6 +61,7 @@ export default async function FlowBuilderPage({ params }: { params: Promise<{ fl
             : { nodes: [], edges: [] }
         }
         sandbox={user.role === "SANDBOX"}
+        privateTemplates={privateTemplatesUiEnabled()}
         accountEmail={account?.email}
         network={env().STELLAR_NETWORK}
         routerContractId={soroswapRouterAddress()}
