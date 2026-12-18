@@ -2,7 +2,7 @@
 
 For the Ambassador Chapter Lead, Philippines chapter. This page is the evidence package for
 Paiflow's Instawards Sprint 2 (17 December 2026 – 15 January 2027). It follows the
-checklist in section 6.2 of the [Statement of Work](../../instawards-sprint-2-sow.md): one section
+checklist in section 6.2 of the [Statement of Work](sow.md): one section
 per deliverable, each listing the evidence that section 6.1 promises, with a link to each item.
 
 **Everything below will open without an account.** Transactions open on
@@ -89,7 +89,7 @@ is checked by an automated test that deliberately attempts the failure.
 
 ## Where everything is
 
-- [Statement of Work](../../instawards-sprint-2-sow.md), verbatim.
+- [Statement of Work](sow.md), verbatim.
 - Weekly reports: [week 1](week-1.md) · [week 2](week-2.md) · [week 3](week-3.md) ·
   [week 4](week-4.md).
 - Deliverables: [D1](deliverables/d1.md) · [D2](deliverables/d2.md) · [D3](deliverables/d3.md) ·

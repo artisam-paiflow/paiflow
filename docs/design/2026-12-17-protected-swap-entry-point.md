@@ -22,7 +22,7 @@
 > `contracts/triggers/deposit_trigger/src/lib.rs` and
 > `contracts/actions/swapper/src/lib.rs`, not this file.
 
-**SOW:** Deliverable 1, [`../instawards-sprint-2-sow.md`](../instawards-sprint-2-sow.md)
+**SOW:** Deliverable 1, [`../instawards/sprint-2/sow.md`](../instawards/sprint-2/sow.md)
 §4.1, §5.1 week 1, §6.1, §6.3 · **Date:** 2026-12-17 · **Network:** Stellar testnet only
 
 ## Problem

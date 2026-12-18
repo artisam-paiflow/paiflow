@@ -71,7 +71,7 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
     // Sprint 2 started 17 December 2026 (30 calendar days).
     start: "2026-12-17",
     evidenceDir: "docs/instawards/sprint-2/evidence",
-    sowPath: "docs/instawards-sprint-2-sow.md",
+    sowPath: "docs/instawards/sprint-2/sow.md",
     archiveFlows: null,
     contracts: {
       // SOW §4.1 (D1) and §5.1 week 1: the new trigger and swapper versions "are

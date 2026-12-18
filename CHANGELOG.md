@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Create account shows the Google sign-up form (username, Terms box, one
+  Continue with Google button) on the page instead of behind a second button
+  and dialog, and the login page links new people to Create account while
+  registration is open. A new person starting from Create account presses
+  Continue with Google once and picks a Google account once (#1293).
+
 - New Google accounts must tick a box accepting the Terms of Service and
   Privacy Policy (linked to beta.paiflow.xyz) on Complete your signup (#1293).
   The server enforces it; the accepted Terms (`2026-09-15`) and Privacy
