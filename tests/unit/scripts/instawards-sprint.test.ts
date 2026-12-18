@@ -52,14 +52,15 @@ describe("sprint config", () => {
     });
   });
 
-  it("deploys Sprint 2 through the existing factory (SOW §4.1) and records no new binary until D1", () => {
+  it("deploys Sprint 2's D1 builds through the existing factory (SOW §4.1)", () => {
     expect(SPRINTS[2].contracts).toEqual({
       factory: SPRINTS[1].contracts.factory,
-      swapperWasm: null,
-      triggerWasm: null,
-      swapperContract: null,
-      triggerContract: null,
+      swapperWasm: "0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
+      triggerWasm: "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+      swapperContract: "CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS",
+      triggerContract: "CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6",
     });
+    expect(SPRINTS[2].contracts.swapperWasm).not.toBe(SPRINTS[1].contracts.swapperWasm);
     expect(SPRINTS[2].routerVerifyAnchor).toBeNull();
   });
 

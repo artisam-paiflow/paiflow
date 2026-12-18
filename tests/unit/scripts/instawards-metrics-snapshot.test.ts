@@ -55,14 +55,16 @@ describe("Sprint 2 metrics", () => {
   it("use the Sprint 2 SOW targets", () => {
     expect(metrics.swapRunsThroughApiSdk).toMatchObject({ value: 5, target: "≥ 5", met: true });
     expect(metrics.swapRunsThroughApp).toMatchObject({ value: 1, target: "≥ 2", met: false });
+    // D1 recorded its builds and deployed contract IDs (#1282).
     expect(metrics.newTriggerAndSwapperVersionsDeployed).toMatchObject({
-      value: false,
+      value: true,
       target: "Yes (contract IDs and wasm hashes)",
-      met: false,
+      met: true,
     });
-    expect(metrics.newTriggerAndSwapperVersionsDeployed!.definition).toMatch(
-      /to be recorded after the D1 upload/,
-    );
+    const { triggerWasm, swapperWasm, triggerContract, swapperContract } = SPRINTS[2].contracts;
+    for (const id of [triggerWasm, swapperWasm, triggerContract, swapperContract]) {
+      expect(metrics.newTriggerAndSwapperVersionsDeployed!.definition).toContain(id!);
+    }
     expect(metrics.endToEndDemoWithRejectedCase).toMatchObject({
       target: "1 recording",
       met: false,
@@ -101,6 +103,8 @@ describe("Sprint 2 metrics", () => {
           ...SPRINTS[2].contracts,
           swapperWasm: "a".repeat(64),
           triggerWasm: "b".repeat(64),
+          swapperContract: null,
+          triggerContract: null,
         },
       },
       counts,

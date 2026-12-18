@@ -1,0 +1,14 @@
+# Soroswap XLM/USDC liquidity on Stellar testnet, read before the D1 upload (#1282).
+# pnpm soroswap:check: simulation only, no transaction. Times are UTC.
+
+start 2026-12-18T02:26:01Z
+latest ledger 6307421
+[soroswap-check] network=testnet rpc=https://soroban-testnet.stellar.org
+[soroswap-check] router   CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD
+[soroswap-check] factory  CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY
+[soroswap-check] pair     CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS (token_0 = USDC)
+[soroswap-check] reserves 1,673,991.38 XLM / 986,408.48 USDC
+[soroswap-check] 10 XLM → 5.87 USDC (router quote)
+[soroswap-check] spot     10 XLM → 5.89 USDC
+latest ledger 6307421
+end 2026-12-18T02:26:05Z
