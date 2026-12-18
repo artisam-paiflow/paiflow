@@ -1,6 +1,6 @@
 //! Shared test support: a mock Soroswap router and pair for contract tests.
-//! Test-only; included with `#[path]` by the swapper's unit tests and the
-//! payer crate's end-to-end tests. Never part of a release build.
+//! Test-only; included with `#[path]` by the swapper's unit tests, and meant
+//! for the end-to-end tests (#1279). Never part of a release build.
 #![allow(dead_code)]
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, token, vec, Address,
@@ -144,7 +144,7 @@ impl MockRouter {
             .storage()
             .instance()
             .get(&RouterKey::Shortchange)
-            .unwrap_or(0);
+            .unwrap();
         token::Client::new(&env, &token_in).transfer(&to, &pair_addr, &amount_in);
         pair.pay_out(&token_out, &to, &(out - shortchange));
         vec![&env, amount_in, out]
