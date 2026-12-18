@@ -5,6 +5,19 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The app trusts the Sprint 2 D1 deposit trigger build (`9404daa6…`) for
+  execution-v1 and guarded mutation-v1 flows, through a separate list of
+  further reviewed builds; the original trusted builds are unchanged and still
+  accepted. Once a deployment uses the new build, do not roll the app back
+  below this release. `scripts/check-execution-artifacts.ts` accepts several
+  reviewed builds per kind, `--kind=` and `--dir=` (#1280).
+
+- Flow validation refuses a fixed-amount Split anywhere after a swap ("After a
+  swap, a split must use percentages"): new swaps are paid only through the
+  protected path, which guarantees each payment's minimum, and a fixed-amount
+  split pays only once its total is reached. Percentage Split and every Pay
+  setting stay allowed; existing deployments are unaffected (#1280).
+
 - The deposit trigger contract gains `execute_swap_v1`, the payer-signed
   protected swap (Sprint 2 D1). The payer's signature covers every argument:
   input token and amount, a single-use nonce, the quote-expiry ledger (at most

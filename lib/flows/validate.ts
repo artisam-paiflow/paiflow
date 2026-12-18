@@ -125,6 +125,8 @@ const FRIENDLY = {
     `${noun === "amount" ? "An amount" : "A time"} condition's output can't lead straight into another condition. Connect each output to a Pay or Split step.`,
   BRANCH_MERGE: (label: string, noun: BranchNoun) =>
     `${label} is reached from both sides of ${noun === "amount" ? "an amount" : "a time"} condition through different steps. A step only accepts money from the one step before it, so one of the two sides would always fail. Give each side its own step.`,
+  SWAP_FIXED_SPLIT:
+    "After a swap, a split must use percentages. A fixed-amount split waits until its total is reached before paying anyone, so it can't guarantee the minimum each payment's payer approves. Switch this split's recipients to percentages.",
   YIELD_TERMINAL:
     "A Yield step is the end of the line for now — nothing can come after it except an email notification. Remove the connections coming out of it.",
 } as const;
@@ -714,6 +716,44 @@ function validateFlowStructure(rawGraph: unknown, ignoreOwnerEmail = false): Val
           triggerAsset,
         }),
       );
+    }
+  }
+  // After a swap, a split must use percentages (Sprint 2 D1, #1280). Every new
+  // swap is paid through the payer-signed protected path, which guarantees each
+  // payment's approved minimum output. A fixed-amount splitter accumulates
+  // and pays only once its fixed total is reached, so no single payment has a
+  // minimum to guarantee. Anywhere downstream counts, not just the next step.
+  // Existing deployments are unaffected: this runs on validate and prepare.
+  if (swaps.length) {
+    const parents = new Map<string, string[]>();
+    for (const e of graph.edges) {
+      const list = parents.get(e.target);
+      if (list) list.push(e.source);
+      else parents.set(e.target, [e.source]);
+    }
+    const followsSwap = (id: string): boolean => {
+      const seen = new Set<string>([id]);
+      const queue = [...(parents.get(id) ?? [])];
+      while (queue.length) {
+        const next = queue.pop()!;
+        if (seen.has(next)) continue; // cycles are reported below
+        seen.add(next);
+        if (nodesById.get(next)?.type === "swap") return true;
+        queue.push(...(parents.get(next) ?? []));
+      }
+      return false;
+    };
+    for (const n of graph.nodes) {
+      if (n.type !== "split" || !n.config.recipients.some((r) => r.mode === "fixed")) continue;
+      if (!followsSwap(n.id)) continue;
+      errors.push({
+        path: `nodes.${n.id}.config.recipients`,
+        message: "A split after a swap must use percentage recipients",
+        friendlyMessage: FRIENDLY.SWAP_FIXED_SPLIT,
+        code: "SWAP_FIXED_SPLIT",
+        nodeId: n.id,
+        field: "recipients",
+      });
     }
   }
   const checkEmail = (email: string | undefined, path: string) => {

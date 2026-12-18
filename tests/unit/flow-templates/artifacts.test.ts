@@ -9,6 +9,7 @@ import {
 } from "@/lib/flow-templates/artifacts";
 import { FlowGraphSchema } from "@/lib/flows/schema";
 import {
+  ADDITIONAL_MUTATION_V1_WASM_HASHES,
   EXECUTION_V1_WASM_HASHES,
   MUTATION_V1_WASM_HASHES,
 } from "@/lib/stellar/execution-artifacts";
@@ -175,4 +176,28 @@ it("requires new guarded artifacts throughout a mutable template before publishi
   await expect(assertPinnedTemplateArtifacts(value, "testnet", pins, old.tx)).rejects.toMatchObject(
     { code: "CONFLICT" },
   );
+});
+
+it("publishes a mutable template whose trigger is the D1 protected-swap build (#1280)", async () => {
+  const value = graph();
+  value.fieldPolicies = {
+    version: 1,
+    nodes: [{ kind: "pay", nodeId: "p", recipient: "mutable", payoutValue: "constant" }],
+  };
+  const d1 = ADDITIONAL_MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER[0]!;
+  const withTrigger = (hash: string) => {
+    const r = registry(true);
+    r.rows.forEach((row) => {
+      row.wasmHash = row.kind === "DEPOSIT_TRIGGER" ? hash : MUTATION_V1_WASM_HASHES.PAYER;
+    });
+    return r;
+  };
+  const pins = await pinTemplateArtifacts(value, "testnet", withTrigger(d1).tx);
+  expect(pins.nodes.find((node) => node.templateKind === "DEPOSIT_TRIGGER")?.wasmHash).toBe(d1);
+  await expect(
+    assertPinnedTemplateArtifacts(value, "testnet", pins, withTrigger(d1).tx),
+  ).resolves.not.toThrow();
+  await expect(
+    pinTemplateArtifacts(value, "testnet", withTrigger("e".repeat(64)).tx),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
 });

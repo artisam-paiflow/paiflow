@@ -14,18 +14,46 @@ export const MUTATION_V1_WASM_HASHES = {
   PAYER: "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
   SPLITTER: "589df78f21dfacceaefb59a2b66b019afb487090c3cd31beaf04d5f540768da9",
 } as const;
+/** Further reviewed builds, each trusted for guarded mutation v1 and so for
+ * execution v1. Kept apart from the pins above, which fixtures and stored
+ * snapshots read as one string per kind. Add a build only after its ABI review
+ * and the hash-bound mutation acceptance pass against it. Never remove one a
+ * deployment may use: readers must keep serving every deployed contract. */
+export const ADDITIONAL_MUTATION_V1_WASM_HASHES: {
+  readonly [K in keyof typeof MUTATION_V1_WASM_HASHES]: readonly string[];
+} = {
+  // Sprint 2 D1 protected swap trigger (#1278): adds execute_swap_v1, every
+  // other entry point unchanged. Rust 1.95.0 `stable` with rust-src, locked,
+  // release/wasm32v1-none, conditional-v2 off; 41,765 bytes. Mutation
+  // acceptance: docs/instawards/sprint-2/evidence/d1/04-mutation-acceptance.txt.
+  DEPOSIT_TRIGGER: ["9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf"],
+  PAYER: [],
+  SPLITTER: [],
+};
+type ArtifactKind = keyof typeof MUTATION_V1_WASM_HASHES;
+function isArtifactKind(kind: string): kind is ArtifactKind {
+  return Object.hasOwn(MUTATION_V1_WASM_HASHES, kind);
+}
+/** Whether `wasmHash` is a reviewed build of `kind` that enforces guarded mutation v1. */
+export function isMutationArtifact(kind: string, wasmHash: string): boolean {
+  return (
+    isArtifactKind(kind) &&
+    (MUTATION_V1_WASM_HASHES[kind] === wasmHash ||
+      ADDITIONAL_MUTATION_V1_WASM_HASHES[kind].includes(wasmHash))
+  );
+}
+/** Whether `wasmHash` is any kind's reviewed mutation-v1 build. */
+export function isAnyMutationArtifactHash(wasmHash: string): boolean {
+  return Object.keys(MUTATION_V1_WASM_HASHES).some((kind) => isMutationArtifact(kind, wasmHash));
+}
 export function assertMutationArtifact(kind: string, wasmHash: string): void {
-  if (
-    !Object.hasOwn(MUTATION_V1_WASM_HASHES, kind) ||
-    MUTATION_V1_WASM_HASHES[kind as keyof typeof MUTATION_V1_WASM_HASHES] !== wasmHash
-  )
+  if (!isMutationArtifact(kind, wasmHash))
     throw new Error(`The pinned ${kind} artifact does not enforce guarded mutation v1`);
 }
 export function assertExecutionArtifact(kind: string, wasmHash: string): void {
   if (
-    !Object.hasOwn(EXECUTION_V1_WASM_HASHES, kind) ||
-    (EXECUTION_V1_WASM_HASHES[kind as keyof typeof EXECUTION_V1_WASM_HASHES] !== wasmHash &&
-      MUTATION_V1_WASM_HASHES[kind as keyof typeof MUTATION_V1_WASM_HASHES] !== wasmHash)
+    !isArtifactKind(kind) ||
+    (EXECUTION_V1_WASM_HASHES[kind] !== wasmHash && !isMutationArtifact(kind, wasmHash))
   )
     throw new Error(`The pinned ${kind} artifact does not enforce execution v1 policies`);
 }
@@ -36,9 +64,7 @@ export function executionArtifactMetadata(kind: string, wasmHash: string): Artif
     wasmHash,
     executionAbi: 1,
     execution: true,
-    mutation:
-      Object.hasOwn(MUTATION_V1_WASM_HASHES, kind) &&
-      MUTATION_V1_WASM_HASHES[kind as keyof typeof MUTATION_V1_WASM_HASHES] === wasmHash,
+    mutation: isMutationArtifact(kind, wasmHash),
     immutablePolicies: true,
     revisionBinding: true,
   };
