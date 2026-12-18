@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { GoogleUsernameSchema } from "@/lib/auth/google-username";
+import { PRIVACY_URL, TERMS_REQUIRED_MESSAGE, TERMS_URL } from "@/lib/auth/terms";
 import { googleStartUrl } from "@/lib/auth/google-navigation";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ export default function GoogleButton({
   signup = false,
   compact = false,
   codeScreen = false,
+  codeRequired = true,
   suggestedUsername = "",
 }: {
   from?: string;
@@ -22,11 +24,14 @@ export default function GoogleButton({
   signup?: boolean;
   compact?: boolean;
   codeScreen?: boolean;
+  /** Mirrors `GOOGLE_SIGNUP_REQUIRES_CODE`; the server enforces it either way. */
+  codeRequired?: boolean;
   suggestedUsername?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [username, setUsername] = useState(suggestedUsername);
   const [code, setCode] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   useEffect(() => {
     if (signup && new URL(window.location.href).searchParams.get("googleSignup") === "1") {
       dialog.current?.showModal();
@@ -61,6 +66,7 @@ export default function GoogleButton({
         return;
       }
       if (signup) {
+        if (!acceptTerms) throw new Error(TERMS_REQUIRED_MESSAGE);
         if (username && !GoogleUsernameSchema.safeParse(username).success)
           throw new Error(
             "Use 3–32 letters, numbers, dots, underscores or hyphens for your username.",
@@ -68,15 +74,20 @@ export default function GoogleButton({
         const response = await fetch("/api/auth/google/signup", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code, ...(username.trim() ? { username: username.trim() } : {}) }),
+          body: JSON.stringify({
+            ...(codeRequired ? { code } : {}),
+            ...(username.trim() ? { username: username.trim() } : {}),
+            acceptTerms,
+          }),
         });
         const result = await response.json();
         if (!response.ok)
           throw new Error(
             result.error?.fields?.username?.[0] ??
               result.error?.fields?.code?.[0] ??
+              result.error?.fields?.acceptTerms?.[0] ??
               result.error?.message ??
-              "Could not validate this code.",
+              (codeRequired ? "Could not validate this code." : "Could not start signup."),
           );
       }
       if (link) {
@@ -114,28 +125,33 @@ export default function GoogleButton({
     >
       {!codeScreen ? (
         <h2 id="google-signup-title" className="font-display text-2xl">
-          Enter signup code
+          {codeRequired ? "Enter signup code" : "Create your account"}
         </h2>
       ) : null}
       <p className="text-on-surface-variant">
-        Enter the access code from your organizer to create your account with Google.
+        {codeRequired
+          ? "Enter the access code from your organizer to create your account with Google."
+          : "Choose a username to create your account with Google."}
       </p>
-      <label className="grid gap-2">
-        Access code
-        <input
-          autoFocus
-          required
-          maxLength={128}
-          autoComplete="off"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          disabled={busy}
-          className="border-outline-variant rounded-lg border bg-transparent p-3"
-        />
-      </label>
+      {codeRequired ? (
+        <label className="grid gap-2">
+          Access code
+          <input
+            autoFocus
+            required
+            maxLength={128}
+            autoComplete="off"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            disabled={busy}
+            className="border-outline-variant rounded-lg border bg-transparent p-3"
+          />
+        </label>
+      ) : null}
       <label className="grid gap-2">
         Username
         <input
+          autoFocus={!codeRequired}
           minLength={3}
           maxLength={32}
           autoComplete="username"
@@ -151,6 +167,39 @@ export default function GoogleButton({
         Choose what appears in Paiflow. Leave blank to use your email prefix. If taken, we’ll add a
         short suffix.
       </span>
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          required
+          checked={acceptTerms}
+          onChange={(event) => setAcceptTerms(event.target.checked)}
+          disabled={busy}
+          className="accent-primary mt-1 h-4 w-4 shrink-0"
+        />
+        <span>
+          I agree to the{" "}
+          <a
+            href={TERMS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-4"
+          >
+            Terms of Service
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>{" "}
+          and the{" "}
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-4"
+          >
+            Privacy Policy
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          .
+        </span>
+      </label>
       {error ? (
         <p role="alert" className="text-error">
           {error}
@@ -205,6 +254,7 @@ export default function GoogleButton({
           aria-labelledby="google-signup-title"
           onClose={() => {
             setCode("");
+            setAcceptTerms(false);
             setError(undefined);
           }}
           onCancel={(event) => {

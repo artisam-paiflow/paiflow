@@ -414,7 +414,10 @@ history is the git log.
 - New Google accounts require reusable admin-managed access codes with 1/7/30-day expiry and
   manual disable. Server-validated browser signup grants expire within ten minutes and are
   consumed atomically at account creation; invitation expiry/disable is rechecked there. Existing
-  linked users sign in without codes.
+  linked users sign in without codes. With `GOOGLE_SIGNUP_REQUIRES_CODE=false` (#1293) new Google accounts
+  sign up without a code; such accounts may only deploy `SANDBOX_TEMPLATE_KINDS`
+  (`User.walletSignedOnly`). New Google accounts must accept the Terms of Service and Privacy
+  Policy at sign-up; both accepted versions and the time are stored on the user.
 - Google-only accounts recover through Google. Local password change/reset and admin reset cannot
   enroll a password. Existing password recovery remains available. Configuration and hosted
   verification: [`docs/google-sign-in.md`](./docs/google-sign-in.md).

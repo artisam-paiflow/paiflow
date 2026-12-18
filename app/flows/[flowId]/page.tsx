@@ -49,7 +49,7 @@ export default async function FlowBuilderPage({ params }: { params: Promise<{ fl
     <>
       <Topbar username={user.username} />
       <BuilderClient
-        allowConditional
+        allowConditional={!user.walletSignedOnly}
         conditionalArtifactHashes={Object.fromEntries(conditionalHashes)}
         flowId={flow.id}
         initialName={flow.name}

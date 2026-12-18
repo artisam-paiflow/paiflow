@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     previous && /^[a-f0-9]{64}$/.test(previous) ? previous : randomBytes(32).toString("hex");
   const response = await withErrorHandler(async () => {
     if (req.headers.get("origin") !== new URL(env().AUTH_URL).origin)
-      throw new AppError("FORBIDDEN", "Use the configured signup page to enter your code.");
+      throw new AppError("FORBIDDEN", "Use the configured signup page to sign up.");
     // A venue can share one IP. Tight browser budgets and a looser IP backstop
     // bound guessing without blocking an entire hackathon after a few signups.
     await enforceRateLimit({
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     try {
       input = await req.json();
     } catch {
-      throw new AppError("VALIDATION", "Enter a valid access code to continue.");
+      throw new AppError("VALIDATION", "Enter your signup details to continue.");
     }
     const token = await createGoogleSignupIntent(
       input,

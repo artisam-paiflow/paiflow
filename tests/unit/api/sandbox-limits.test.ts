@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Role, TemplateKind } from "@prisma/client";
-import { SANDBOX_TEMPLATE_KINDS } from "@/lib/sandbox";
+import { limitedToWalletSignedKinds, SANDBOX_TEMPLATE_KINDS } from "@/lib/sandbox";
 // env() memoizes its parse on first call, and importing the route triggers one,
 // so these have to be in place before the imports below rather than in a
 // beforeEach. tests/unit/setup.ts scrubs them again for the next file; afterAll
@@ -229,5 +229,65 @@ describe("a sandbox session cannot deploy a relayer-driven pipeline", () => {
     for (const kind of [TemplateKind.SUBSCRIPTION, TemplateKind.STREAMER, TemplateKind.WEBHOOK]) {
       expect(SANDBOX_TEMPLATE_KINDS).not.toContain(kind);
     }
+  });
+});
+describe("an account from a code-less Google sign-up has the sandbox's deploy limit (#1293)", () => {
+  function asCodelessUser(graph: unknown) {
+    mockRequireSession.mockResolvedValue({
+      id: "u1",
+      username: "tester",
+      role: Role.USER,
+      walletSignedOnly: true,
+    });
+    mockDb.flow.findFirst.mockResolvedValue({ id: FLOW_ID, ownerId: "u1", graph });
+  }
+  it("refuses a SUBSCRIPTION flow with an account-specific message", async () => {
+    asCodelessUser(subscriptionGraph);
+    const { res, body } = await post();
+    expect(res.status).toBe(403);
+    expect(body.error?.code).toBe("FORBIDDEN");
+    expect(body.error?.message).toContain("SUBSCRIPTION");
+    expect(body.error?.message).toContain("without an access code");
+    expect(body.error?.message).not.toContain("sandbox");
+    expect(mockDb.deployment.create).not.toHaveBeenCalled();
+  });
+  it("refuses the webhook flow that classifies as SWAPPER", async () => {
+    asCodelessUser(webhookSwapGraph);
+    const { res, body } = await post();
+    expect(res.status).toBe(403);
+    expect(body.error?.message).toContain(TemplateKind.WEBHOOK);
+    expect(mockDb.deployment.create).not.toHaveBeenCalled();
+  });
+  it("deploys the swap flow the alpha cards use", async () => {
+    asCodelessUser(swapGraph);
+    const res = await POST(req({ flowId: FLOW_ID, sourceAccount: SOURCE }));
+    expect(res.status).toBe(200);
+    expect(mockDb.deployment.create).toHaveBeenCalled();
+  });
+  it("refuses conditional deployment outright", async () => {
+    mockRequireSession.mockResolvedValue({
+      id: "u1",
+      username: "tester",
+      role: Role.USER,
+      walletSignedOnly: true,
+    });
+    const res = await POST(
+      req({
+        version: 2,
+        flowId: "44444444-4444-4444-8444-444444444444",
+        preparationKey: "33333333-3333-4333-8333-333333333333",
+        sourceAccount: SOURCE,
+      }),
+    );
+    const body = (await res.json()) as { error?: { code: string; message: string } };
+    expect(res.status).toBe(403);
+    expect(body.error?.message).toContain("without an access code");
+    expect(mockDb.deployment.create).not.toHaveBeenCalled();
+  });
+  it("limits exactly sandbox sessions and code-less accounts", () => {
+    expect(limitedToWalletSignedKinds({ role: Role.SANDBOX })).toBe(true);
+    expect(limitedToWalletSignedKinds({ role: Role.USER, walletSignedOnly: true })).toBe(true);
+    expect(limitedToWalletSignedKinds({ role: Role.USER, walletSignedOnly: false })).toBe(false);
+    expect(limitedToWalletSignedKinds({ role: Role.ADMIN, walletSignedOnly: false })).toBe(false);
   });
 });

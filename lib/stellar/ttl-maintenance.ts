@@ -441,7 +441,9 @@ export async function runTtlMaintenance(): Promise<TtlSummary> {
         status: "CONFIRMED",
         flow: { templateKind: { not: "PAYROLL" } },
         serviceState: "ACTIVE",
-        owner: { role: { not: "SANDBOX" } },
+        // The relayer pays this rent. Sandbox sessions and code-less Google
+        // sign-ups (#1293) pay their own deploy but never Paiflow's upkeep.
+        owner: { role: { not: "SANDBOX" }, walletSignedOnly: false },
       },
       orderBy: [{ ttlCheckedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
       take: TTL_LIMITS.batch + 1,

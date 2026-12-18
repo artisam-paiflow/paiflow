@@ -82,6 +82,51 @@ codes show inline feedback. Older `signup-code-required` error links redirect to
 New identities cannot create accounts without a valid browser grant. Codes do not override closed registration,
 link accounts by email, change roles, or affect username/password registration.
 
+### Signing up without a code
+
+`GOOGLE_SIGNUP_REQUIRES_CODE` (default `true`) decides whether new Google accounts need a code
+(#1293). Set it to `false` to let anyone with a Google account sign up while
+`ALLOW_GOOGLE_REGISTRATION` is on; the switch never opens registration by itself.
+
+- **Complete your signup** then shows only the username field, and the server neither shows nor
+  checks codes. A code a stale form still sends is ignored.
+- Each sign-up still creates a single-use browser grant (now without a code) that lives at most
+  ten minutes and is consumed in the account-creation transaction. Rate limits are unchanged.
+- An account created this way gets `User.walletSignedOnly = true`. Like a sandbox session it may
+  only deploy `SANDBOX_TEMPLATE_KINDS` (On Receive, Pay, Split, Swap): pipelines its own wallet
+  signs end to end. Conditional deployments and private template instances are refused. Nobody
+  vouched for the person, so nothing they deploy may later spend the relayer's fees. Accounts
+  created with a code are unaffected, and the marker is never cleared automatically.
+- The `USER_REGISTER` audit entry records `accessCode: true|false`.
+- Switching codes back on voids any code-less grant still in flight: that sign-up has to start
+  again with a code. Accounts already created keep working.
+- Paiflow's upkeep is limited for these accounts as for sandbox sessions: `cron/maintain-ttl`
+  never extends their contracts on the relayer's fees, and `cron/poll-events` stops polling a
+  deployment `SANDBOX_POLL_WINDOW_MS` (24 hours) after it was created. The builder does not offer
+  conditional flows to them.
+- The switch fails closed: only the exact value `false` (any case) drops the code. Unset, blank or
+  any other value, including a typo, keeps the code required.
+- **Before rolling back** to a release without this switch, set `GOOGLE_SIGNUP_REQUIRES_CODE=true`
+  and wait ten minutes. The older code cannot read a code-less grant (its callback fails) and
+  ignores `walletSignedOnly`, so a rollback lifts the deploy limit from every code-less account.
+
+### Accepting the Terms
+
+Every new Google account accepts the [Terms of Service](https://beta.paiflow.xyz/terms.html) and
+[Privacy Policy](https://beta.paiflow.xyz/privacy.html) on **Complete your signup**, with or without
+a code (#1293). The checkbox is required in the form and by the server (`acceptTerms: true` in
+`GoogleSignupSchema`).
+
+- The grant carries `TERMS_VERSION` and `PRIVACY_VERSION` (`lib/auth/terms.ts`: each page's
+  "Last updated" date). Account creation copies both to `User.termsVersion` and
+  `User.privacyVersion` with `User.termsAcceptedAt`, and writes a `TERMS_ACCEPTED` audit entry
+  holding both versions.
+- A grant without both versions (from before this step) sends the person back to Complete your
+  signup.
+- Existing accounts are not asked again; their terms fields stay null.
+- When either page changes, update its version in the same change. `tests/unit/auth/terms.test.ts`
+  fails while a version and its page's "LAST UPDATED" date disagree.
+
 ## Linking and recovery
 
 Sign in to an existing Paiflow account, then use **Account → Link Google** within five minutes.

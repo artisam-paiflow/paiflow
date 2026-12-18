@@ -201,7 +201,9 @@ describe("TTL inventory", () => {
           status: "CONFIRMED",
           flow: { templateKind: { not: "PAYROLL" } },
           serviceState: "ACTIVE",
-          owner: { role: { not: "SANDBOX" } },
+          // The relayer pays this rent: never for sandbox sessions or
+          // code-less Google sign-ups (#1293).
+          owner: { role: { not: "SANDBOX" }, walletSignedOnly: false },
         },
         orderBy: [{ ttlCheckedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
       }),
