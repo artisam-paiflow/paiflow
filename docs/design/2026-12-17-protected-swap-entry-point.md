@@ -56,7 +56,9 @@ and ledger-expiry pattern, and leave the existing entry points unchanged.
   authoritative and can be cached, because neither contract can upgrade itself. D2
   reads it.
 - **New event kinds.** The existing `deposit` and `swap` events are kept.
-- **Other flow shapes or assets.** Receive XLM → Swap → Pay (or Split) USDC only.
+- **Other flow shapes or assets.** Receive XLM → Swap → Pay (or percentage Split) USDC
+  only. Swap → fixed-amount Split is not offered for new flows (see "What `min_out`
+  protects").
 - **Smart-contract (`C…`) payers.** See "Authorization".
 - **Mainnet.**
 
@@ -198,12 +200,26 @@ guaranteed minimum follows from that step's setting (payer:
 `contracts/actions/payer/src/lib.rs:434-444`; splitter:
 `contracts/actions/splitter/src/lib.rs:599-621`):
 
-| Next step                                  | Recipient's guaranteed minimum                                                                                                         |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Pay, full amount                           | `min_out`                                                                                                                              |
-| Pay, percentage                            | that share of `min_out`                                                                                                                |
-| Pay, fixed amount                          | min(fixed, `min_out`)                                                                                                                  |
-| Split (covered, owner decision 2026-12-18) | each recipient's share of `min_out` under the splitter's rules: percentage shares rounded down; the last recipient takes the remainder |
+| Next step                                               | Recipient's guaranteed minimum                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Pay, full amount                                        | `min_out`                                                                                                                              |
+| Pay, percentage                                         | that share of `min_out`                                                                                                                |
+| Pay, fixed amount                                       | min(fixed, `min_out`)                                                                                                                  |
+| Split, percentages (covered, owner decision 2026-12-18) | each recipient's share of `min_out` under the splitter's rules: percentage shares rounded down; the last recipient takes the remainder |
+| Split, fixed amounts                                    | **none per payment**: not offered after a swap (owner decision 2026-12-18, below)                                                      |
+
+**Fixed-amount Split after a swap is not offered** (owner decision 2026-12-18). A
+fixed-amount splitter does not pay per payment: it adds each incoming amount to a running
+balance and pays every recipient only once that balance reaches the fixed total;
+otherwise it emits `shortfall` and keeps the USDC
+(`contracts/actions/splitter/src/lib.rs:625-667`, `:724-725`). A protected swap into one
+can meet `min_out` and still pay every recipient 0 in that transaction, so no per-payment
+minimum exists. Because new swap flows are paid only through the protected path, the
+builder's flow validation refuses a fixed-amount Split downstream of a swap in new flows
+(an app rule, tracked on #1280); percentage Split and every Pay setting stay allowed.
+Existing deployments are unaffected: they run the old swapper and plain `deposit`. D2
+also refuses a protected-swap transaction whose deployment has a fixed-mode splitter
+after the swapper, in case such a flow was created before the rule.
 
 The SOW's promise, "the recipient never receives less USDC than the minimum the payer
 approved", applies directly to full-amount Pay, which is the SOW's workflow. The D3/D4
@@ -255,6 +271,7 @@ again at submission:
 - the wiring from `pipelineSnapshot`: trigger → swapper, the swapper's parent is the
   trigger, swapper → payer or splitter, and the recipient(s) against the deployed
   configuration;
+- that no fixed-mode splitter follows the swapper (see "What `min_out` protects");
 - the signed arguments against the stored intent: amount, `asset`, `asset_out`,
   `min_out`, `expires_at_ledger`, the transaction's time bounds, and the authorization
   entries (root `execute_swap_v1` on the trigger, with the nested
@@ -328,19 +345,19 @@ Each SOW §6.1 / §6.3 item and the test that proves it. Unit tests are in the s
 payer are under `contracts/actions/payer/tests/` (#1279), including a variant on the
 shipped `.wasm` files.
 
-| SOW item                                                  | Test                                                                                                                                        |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Successful swap meeting the approved minimum              | #1277 output ≥ `min_out` forwarded in full; output exactly `min_out` accepted. #1279 full-amount Pay: recipient ≥ minimum, balances exact   |
-| Rejection of below-minimum output                         | #1277 output one unit below rejected; #1279 no-payment proof                                                                                |
-| Rejection of expired quotes                               | #1277/#1278 `now` and `now + 721` rejected, `now + 1` and `now + 720` accepted; #1279 no-payment proof                                      |
-| Rejection of failed swaps                                 | #1277 router error propagates; #1279 no-payment proof                                                                                       |
-| Rejection of replayed approvals                           | #1278 same approval in a new transaction → `Replayed`; #1279 no second payment                                                              |
-| Rejection of unauthorized callers                         | #1277 non-parent and another flow's trigger rejected; #1278 unsigned call, and changed `asset_out`, `min_out` or expiry under the signature |
-| No USDC paid after a rejected swap                        | #1279: recipient USDC and payer XLM unchanged, no contract keeps funds (below minimum, expired, failed swap)                                |
-| Wrong output token                                        | #1277 `asset_out` ≠ stored → rejected, nothing swapped                                                                                      |
-| Idle funds untouched                                      | #1277 idle `asset_in`/`asset_out` in the swapper are neither swapped nor forwarded                                                          |
-| Percentage, fixed and Split minimums                      | #1279 each recipient ≥ its derived minimum                                                                                                  |
-| §6.3 "Swaps executed below the payer-approved minimum: 0" | Below-minimum tests above                                                                                                                   |
-| §6.3 "Expired quotes executed on-chain: 0"                | Expiry tests above                                                                                                                          |
-| Existing entry points unchanged                           | "Unchanged entry points" above; #1276 recipe proof and spec equality                                                                        |
-| Deployed through the factory and registry; IDs and hashes | #1282 testnet rollout and evidence                                                                                                          |
+| SOW item                                                  | Test                                                                                                                                                           |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Successful swap meeting the approved minimum              | #1277 output ≥ `min_out` forwarded in full; output exactly `min_out` accepted. #1279 full-amount Pay: recipient ≥ minimum, balances exact                      |
+| Rejection of below-minimum output                         | #1277 output one unit below rejected; #1279 no-payment proof                                                                                                   |
+| Rejection of expired quotes                               | #1277/#1278 `now` and `now + 721` rejected, `now + 1` and `now + 720` accepted; #1279 no-payment proof                                                         |
+| Rejection of failed swaps                                 | #1277 router error propagates; #1279 no-payment proof                                                                                                          |
+| Rejection of replayed approvals                           | #1278 same approval in a new transaction → `Replayed`; #1279 no second payment                                                                                 |
+| Rejection of unauthorized callers                         | #1277 non-parent and another flow's trigger rejected; #1278 unsigned call, and changed `asset_out`, `min_out` or expiry under the signature                    |
+| No USDC paid after a rejected swap                        | #1279: recipient USDC and payer XLM unchanged, no contract keeps funds (below minimum, expired, failed swap)                                                   |
+| Wrong output token                                        | #1277 `asset_out` ≠ stored → rejected, nothing swapped                                                                                                         |
+| Idle funds untouched                                      | #1277 idle `asset_in`/`asset_out` in the swapper are neither swapped nor forwarded                                                                             |
+| Percentage, fixed and Split minimums                      | #1279 each recipient ≥ its derived minimum (Pay: percentage, fixed; Split: percentages). Fixed-amount Split after a swap is refused by flow validation (#1280) |
+| §6.3 "Swaps executed below the payer-approved minimum: 0" | Below-minimum tests above                                                                                                                                      |
+| §6.3 "Expired quotes executed on-chain: 0"                | Expiry tests above                                                                                                                                             |
+| Existing entry points unchanged                           | "Unchanged entry points" above; #1276 recipe proof and spec equality                                                                                           |
+| Deployed through the factory and registry; IDs and hashes | #1282 testnet rollout and evidence                                                                                                                             |
