@@ -3,6 +3,9 @@
 # SWAPPER rows of one network, in one database transaction, and only if each row still holds
 # the expected current hash. PAYER, SPLITTER and every other row are left alone. No on-chain
 # transaction: the registry is the app's database table that new deployments read.
+# Update, 18 December 2026 (#1307): the replaced trigger and swapper builds were registered
+# again as retained rows, so both builds are registered. See "Both builds registered (#1307)"
+# at the end; the paragraphs marked [superseded] are kept as the record of the switch.
 
 Staging release before the switch: 6c48ac7 (public commit 9d3cc7b0), which already trusts the
 new trigger (#1280). Health: status ok, db ok, redis ok, rpc ok, network testnet.
@@ -28,13 +31,18 @@ Published flow-template versions (read-only database check, 18 December 2026, af
   fails closed ("publish a new version") rather than using other builds.
   - 10 published testnet versions are live; 6 contain a deposit trigger.
   - 3 pin the pre-D1 trigger 2bd7fd8d: the switch stopped new preparations from them.
-  - 3 pin an older trigger, 501864f2: they already failed closed before D1.
+    [superseded: they prepare again since 12:15, when 2bd7fd8d was registered as a retained
+    row; see the last section]
+  - 3 pin an older trigger, 501864f2: they already failed closed before D1, and still do
+    (501864f2 is not re-added).
   - None of the six pins a swapper, so the swapper switch affects none of them.
   - All six are live-testing fixtures published on 4-5 November 2026; the last deployment from
     any of them was on 5 November. Deployments already made from them, and payments into those
     deployments, are unaffected.
   Owner decision (18 December 2026): leave them as they are; no republish and no retirement.
   A template owner who needs one again publishes a new version.
+  [superseded the same day by the owner's decision in #1307: keep both builds registered, so
+  the three versions pinning 2bd7fd8d prepare again without a republish; see the last section]
 
 Already-deployed contracts are not upgraded: a Soroban contract keeps the code it was created
 with. Existing flows keep their old trigger and swapper.
@@ -53,3 +61,61 @@ The registered swapper was b26ca591, not e9482ff0
     - execute_step_protected: added.
   The swapper's runtime source is the same from a2acf0da to the commit before D1, apart from
   that comment. Existing swap flows are unaffected.
+
+Both builds registered (#1307), 18 December 2026
+  SOW §4.1 says the new versions are "registered alongside the existing ones". The switch above
+  replaced the two rows in place, so the owner chose to keep both builds registered (#1307).
+  The registry now holds exactly one active row per kind and network, which new deployments
+  and new flow-template publications use, plus retained rows. A retained row is read only by
+  the pin check of published flow-template versions: a version that pinned the build prepares
+  again if its pinned ABI digest equals the retained row's, and every other check still
+  applies. The tools never make a retained build active again. Only the two builds D1
+  replaced are retained; the older trigger 501864f2 is not re-added. Deployed contracts are
+  untouched: this is a database change only, with no on-chain transaction.
+
+  Release: the code and migration from PR #1309, promoted to staging by PR #1314: staging
+  release 341017b6 (private; public ID added at the next mirror sync, which also brings #1309),
+  Railway deployment e81f51c9. Migration 20261218090000_registry_retained_builds applied at
+  app start, 11:53:39; existing rows became active, nothing else changed.
+
+Steps (owner-approved; through a temporary database proxy, deleted afterwards)
+  1. Fetched the two old builds read-only from testnet; nothing signed or submitted. sha256:
+       deposit_trigger.wasm   2bd7fd8d6251092f49833513f50e3c04b9188f8da47a7cb73e5c84b521dc16ec
+       paiflow_swapper.wasm   b26ca591192cf9c092447585f487a2b754e6285dfde7804df144f8116196fe46
+  2. Dry run: pnpm contracts:retain-registry --network=testnet, both builds "will-retain".
+  3. --apply at 12:15. Output, per build:
+                       DEPOSIT_TRIGGER 2bd7fd8d          SWAPPER b26ca591
+       size            39,407 bytes                      25,371 bytes
+       liveUntilLedger 7807726                           9418119
+       ABI entries     42                                12
+       ABI digest      8188a51448cc91ee66286acba8db7c24  da8aeffe3cb93dc07fbf819b2124283e
+                       902c0231011256f0ce82504243cd6717  f631f5d09f273d64ab777a7aa525eccf
+       active build    9404daa6…                         0d39bd89…
+       status          will-retain                       will-retain
+     The ABI digest is the sha256 of the canonical ABI JSON extracted from the exact bytes.
+     Ends "[retain-registry] retained". No restart is needed: the pin check reads the registry
+     on every preparation, and new deployments keep using the active rows.
+  4. Read-only read-back (database session with default_transaction_read_only=on), below.
+  5. Idempotency: the dry run re-run reports "already-retained" for both builds; nothing written.
+  6. Proxy deleted. Health afterwards: status ok.
+
+ContractTemplate rows, network TESTNET, after (active t = active; NULL = retained)
+  kind             wasmHash                                                          active  uploadedAt
+  DEPOSIT_TRIGGER  9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf  t       2026-09-15 09:09:58
+  DEPOSIT_TRIGGER  2bd7fd8d6251092f49833513f50e3c04b9188f8da47a7cb73e5c84b521dc16ec  NULL    2026-12-18 12:15:15
+  SWAPPER          0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e  t       2026-09-15 09:17:09
+  SWAPPER          b26ca591192cf9c092447585f487a2b754e6285dfde7804df144f8116196fe46  NULL    2026-12-18 12:15:16
+  The active rows hold the hashes the switch set; the switch updated them in place, and
+  uploadedAt is set only when a row is created. Rows per network:
+    network   rows   active   retained
+    mainnet      3        3          0
+    testnet     18       16          2
+
+Published flow-template versions pinning the old trigger, from the --apply output
+  version    node   pinned build              pinned ABI digest   retired  expired
+  3423e14e   root   DEPOSIT_TRIGGER 2bd7fd8d  8188a514…6717       no       no
+  583b0302   root   DEPOSIT_TRIGGER 2bd7fd8d  8188a514…6717       no       no
+  3b1cbe4b   root   DEPOSIT_TRIGGER 2bd7fd8d  8188a514…6717       no       no
+  All three are under "matching" (pinned digest equals the retained trigger's), "differing" is
+  empty, so all three prepare again. No published version pins the old swapper b26ca591
+  (matching and differing both empty).
