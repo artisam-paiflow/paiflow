@@ -1,5 +1,9 @@
 # Paiflow quick test
 
+> **Superseded.** This guide is from the September 2026 alpha round and is kept because that
+> round's metrics and evidence refer to it. The current round uses the
+> [round 2 guide](alpha-round-2/guide.md).
+
 Thanks for helping test Paiflow. This takes **about 25 minutes**. You don't need to know how to
 code, you don't need a crypto wallet, and you don't record anything.
 

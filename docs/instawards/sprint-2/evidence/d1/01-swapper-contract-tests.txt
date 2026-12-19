@@ -1,4 +1,5 @@
-# cargo test -p paiflow-swapper (Rust 1.95.0, commit 4bf63967 + review fixes, 2026-12-18)
+# cargo test -p paiflow-swapper (Rust 1.95.0, commit 4bf63967 (public a0176aee) + review fixes, 2026-12-18)
+# The review fixes are in the #1286 merge c98da996 (public 1e2a42a7, the same tree).
 
 running 28 tests
 test test::authenticated_stranger_can_swap_idle_funds_only_to_stored_destination ... ok

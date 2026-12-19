@@ -5,6 +5,14 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
+  leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
+  recording, a short survey), its designed PDF, 50 unique scenario cards whose
+  flows pass `validateFlow`, the survey spec with an Apps Script that builds the
+  Google Form (`create-survey-form.gs`), and an organiser checklist. The
+  September guides stay, marked superseded, because Sprint 1 evidence links to
+  them.
+
 - A new person picks their Google account once (#1293). Create account and
   Sign in now share one **Continue with Google** button; when Google confirms
   an identity with no account, Paiflow keeps that result as a ten-minute,

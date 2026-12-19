@@ -7,6 +7,10 @@
 > keeps every entry point of both. Record:
 > `docs/instawards/sprint-2/evidence/d1/07-registry-switch.txt`.
 >
+> **Amended 2026-12-18 (#1307):** the switch replaced the DEPOSIT_TRIGGER and SWAPPER
+> rows in place (Goal 5, "Cutover"); the replaced builds were then registered again as
+> retained rows, so both builds are registered. See "SOW wording, as read here".
+>
 > **Amended 2026-12-18 (#1277 implementation):** in `execute_step_protected`, the swapper
 > reads its `asset_out` balance **before** the pre-authorization (steps 4–5 below), because
 > `authorize_as_current_contract` covers only the next contract call; a read in between
@@ -337,16 +341,21 @@ again at submission:
 
 ### SOW wording, as read here
 
-- **"Registered alongside the existing ones."** The registry holds one row per
-  `(kind, network)`, so the DEPOSIT_TRIGGER and SWAPPER rows are **replaced**. The old
-  builds stay installed on-chain and trusted, and existing deployments keep their code.
-  A new template kind would be a "new contract template", which SOW §3.7 puts out of
-  scope. TTL maintenance keeps extending the code deployed instances run
+- **"Registered alongside the existing ones."** The registry keeps one **active** row
+  per `(kind, network)`, which new deployments and new flow-template publications use,
+  plus **retained** rows (#1307). The new builds are the active DEPOSIT_TRIGGER and
+  SWAPPER rows; the builds they replaced, trigger `2bd7fd8d…` and swapper `b26ca591…`,
+  are retained, so both are registered, and published template versions that pinned the
+  old trigger prepare again
+  ([runbook](../protected-swap-rollout.md#keep-the-replaced-builds-registered-1307);
+  record: `docs/instawards/sprint-2/evidence/d1/07-registry-switch.txt`). The old builds
+  stay installed on-chain and trusted, and existing deployments keep their code. A new
+  template kind would be a "new contract template", which SOW §3.7 puts out of scope.
+  TTL maintenance keeps extending the code deployed instances run
   (`lib/stellar/ttl-maintenance.ts:353,419`), so old builds stay covered after the
   switch.
-  Follow-up (#1307, 18 December 2026): the registry now holds one active row per
-  `(kind, network)` and any number of retained ones; the two replaced builds are
-  registered again as retained rows ([runbook](../protected-swap-rollout.md#keep-the-replaced-builds-registered-1307)).
+  [Superseded by #1307, 18 December 2026; as first written:] "The registry holds one row
+  per `(kind, network)`, so the DEPOSIT_TRIGGER and SWAPPER rows are **replaced**."
 - **"The existing execute_v1 and execute_v2 entry points are unchanged."**
   `execute_v1`: its code is not edited, and regression tests run it on the shipped
   bytes. `execute_v2`: the registered trigger `2bd7fd8d…` never had it (it predates

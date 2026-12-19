@@ -77,7 +77,7 @@ export const SPRINTS: Record<SprintNumber, SprintConfig> = {
     contracts: {
       // SOW §4.1 (D1) and §5.1 week 1: the new trigger and swapper versions "are
       // deployed through the existing factory and template registry on Stellar
-      // testnet". The factory is kind-agnostic, so this is Sprint 1's testnet factory.
+      // testnet". The factory is kind-agnostic, so this is the existing testnet factory.
       factory: "CBFZTEZZN2M7PV3LHM5TSHO6K45RDKT4ICX2YUNWRX6RXWVIOJ3KZJNK",
       // The D1 builds (uploaded 18 December 2026, #1282) and the trigger and swapper
       // of the protected swap flow deployed with them: evidence/d1/06-testnet-uploads.json
