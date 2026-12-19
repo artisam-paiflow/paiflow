@@ -44,8 +44,8 @@ Timeline
 Result
   status            FAILED: txFailed, operation InvokeHostFunction Trapped (Horizon: successful false)
   error             Error(Contract, #108) from the trigger CDR232…37W6: execution-v1 Replayed. The trigger's
-                    checks ran in order (asset, amount, expiry, payer wallet, next step, payer authorization)
-                    and all passed; then it found the stored Nonce entry for (GA4YWRGU…AZKY3RX, 99747b16…8af609)
+                    checks ran in order after its mode guards (asset, amount, expiry, payer wallet, next step,
+                    payer authorization) and all passed; then it found the stored Nonce entry for (GA4YWRGU…AZKY3RX, 99747b16…8af609)
                     and refused the call before any transfer. The swapper, router and payer contract were never
                     called
   fee charged       24093 stroops (0.0024093 XLM) of a 229714 maximum: 100 inclusion + 23993 non-refundable resource fee
