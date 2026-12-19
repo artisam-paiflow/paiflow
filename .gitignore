@@ -28,6 +28,9 @@ hackathon-teams/
 # Local cross-session memory
 /temp-memory.md
 
+# local-only working notes; CLAUDE.md §17
+/.codex/pending-questions/
+
 # Local organiser policies; excluded from participant publications.
 /docs/hackathon/internal-judging-notes.md
 
