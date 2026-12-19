@@ -1,6 +1,6 @@
 # mutate_v1 acceptance on the D1 trigger build (Rust 1.95.0, Node v22.23.4, 2026-12-18)
 # Hash-bound mutation acceptance (docs/mutation-readiness.md, 'Reproduce the local bridge'),
-# run in a throwaway checkout of develop d6e3d68b with one change: MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER
+# run in a throwaway checkout of develop d6e3d68b (public b42574aa, the same tree) with one change: MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER
 # set to the D1 build, so the packets bind 9404daa6. The committed fixtures stay bound to 2bd7fd8d.
 # Result summary: 04-mutation-readiness-d1-trigger.json. No network, no upload.
 
