@@ -76,7 +76,7 @@ Both builds registered (#1307), 18 December 2026
   untouched: this is a database change only, with no on-chain transaction.
 
   Release: the code and migration from PR #1309, promoted to staging by PR #1314: staging
-  release 341017b6 (private; public ID added at the next mirror sync, which also brings #1309),
+  release 341017b6 (public 9be96164; the #1309 merge 7b6a9b24 is public 2f01c675),
   Railway deployment e81f51c9. Migration 20261218090000_registry_retained_builds applied at
   app start, 11:53:39; existing rows became active, nothing else changed.
 
