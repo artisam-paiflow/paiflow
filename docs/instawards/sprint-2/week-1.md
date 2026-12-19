@@ -44,13 +44,13 @@ or the swap fails, the whole transaction is refused and no USDC is paid.
 ## Changelog
 
 Generated from the public repository (`pnpm instawards:changelog`); regenerated at the week's
-close on 19 December.
+close on 19 December. The #1319 title gives the public commit ID of the staging release.
 
 | Date       | Change                                                                                                 | Issues | Commit                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------- |
 | 2026-12-19 | docs(instawards): note per-recipient minimum reading in D1 (#1266)                                     | #1322  | [`ce000d7`](https://github.com/artisam-paiflow/paiflow/commit/ce000d7a9bb78da28ef50b82b12c850ce7f17814) |
 | 2026-12-19 | docs(instawards): D1 replayed approval refused on testnet (SOW §3.9)                                   | #1321  | [`7de1c88`](https://github.com/artisam-paiflow/paiflow/commit/7de1c880d148871236ee2a4fcccfbb08f7df6c3b) |
-| 2026-12-19 | docs(instawards): add public IDs for #1309 and staging release 341017b6                                | #1319  | [`407f9b0`](https://github.com/artisam-paiflow/paiflow/commit/407f9b01a5b3372a4943b2bb5ab302afd2194e3a) |
+| 2026-12-19 | docs(instawards): add public IDs for #1309 and staging release 9be96164                                | #1319  | [`407f9b0`](https://github.com/artisam-paiflow/paiflow/commit/407f9b01a5b3372a4943b2bb5ab302afd2194e3a) |
 | 2026-12-19 | chore: keep .codex/pending-questions notes local-only                                                  | #1318  | [`7d75795`](https://github.com/artisam-paiflow/paiflow/commit/7d75795325834422c348437ea8bf5671963c9e41) |
 | 2026-12-19 | docs(instawards): week 1 report notes both builds registered (#1307)                                   | #1317  | [`709ed5a`](https://github.com/artisam-paiflow/paiflow/commit/709ed5a59ad4a2aa3e016bb99ad02f0528f3a7c7) |
 | 2026-12-19 | docs(instawards): D1 registry keeps both builds registered (#1307)                                     | #1307  | [`bdc4918`](https://github.com/artisam-paiflow/paiflow/commit/bdc4918b15fc0a493ba9b65f736353a999609d36) |
@@ -138,7 +138,7 @@ usage metrics (runs through the app and the API/SDK) start with D3 and D4.
 ## Decisions
 
 Owner decisions made during the week. The [design record](https://github.com/artisam-paiflow/paiflow/blob/develop/docs/design/2026-12-17-protected-swap-entry-point.md)
-has the reasoning.
+has the reasoning for the D1 design decisions.
 
 - **The registry rows are switched, not added** (17 December). The template registry holds one row
   per contract kind; the new builds replace the deposit trigger and swapper rows, and existing
