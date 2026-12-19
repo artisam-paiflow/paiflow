@@ -66,10 +66,12 @@ Both builds registered (#1307), 18 December 2026
   SOW §4.1 says the new versions are "registered alongside the existing ones". The switch above
   replaced the two rows in place, so the owner chose to keep both builds registered (#1307).
   The registry now holds exactly one active row per kind and network, which new deployments
-  and new flow-template publications use, plus retained rows. A retained row is read only by
-  the pin check of published flow-template versions: a version that pinned the build prepares
-  again if its pinned ABI digest equals the retained row's, and every other check still
-  applies. The tools never make a retained build active again. Only the two builds D1
+  and new flow-template publications use, plus retained rows. New deployments and new
+  publications never use a retained row. The pin check of published flow-template versions
+  accepts it: a version that pinned the build prepares again if its pinned ABI digest equals
+  the retained row's, and every other check still applies. TTL maintenance keeps a retained
+  build's code alive, as it does for the active builds. The tools never make a retained build
+  active again. Only the two builds D1
   replaced are retained; the older trigger 501864f2 is not re-added. Deployed contracts are
   untouched: this is a database change only, with no on-chain transaction.
 
@@ -117,5 +119,7 @@ Published flow-template versions pinning the old trigger, from the --apply outpu
   583b0302   root   DEPOSIT_TRIGGER 2bd7fd8d  8188a514…6717       no       no
   3b1cbe4b   root   DEPOSIT_TRIGGER 2bd7fd8d  8188a514…6717       no       no
   All three are under "matching" (pinned digest equals the retained trigger's), "differing" is
-  empty, so all three prepare again. No published version pins the old swapper b26ca591
-  (matching and differing both empty).
+  empty, so all three prepare again. That follows from the pin check, which a unit test in
+  #1309 covers; no flow was prepared or deployed from them on testnet (owner decision in
+  #1307). No published version pins the old swapper b26ca591 (matching and differing both
+  empty).

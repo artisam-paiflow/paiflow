@@ -353,8 +353,9 @@ again at submission:
   template kind would be a "new contract template", which SOW §3.7 puts out of scope.
   TTL maintenance keeps extending the code deployed instances run
   (`lib/stellar/ttl-maintenance.ts:353,419`), so old builds stay covered after the
-  switch. As first written, this read the registry as one row per `(kind, network)`,
-  replaced in place by the switch; #1307 superseded that on 18 December 2026.
+  switch.
+  [Superseded by #1307, 18 December 2026; as first written:] "The registry holds one row
+  per `(kind, network)`, so the DEPOSIT_TRIGGER and SWAPPER rows are **replaced**."
 - **"The existing execute_v1 and execute_v2 entry points are unchanged."**
   `execute_v1`: its code is not edited, and regression tests run it on the shipped
   bytes. `execute_v2`: the registered trigger `2bd7fd8d…` never had it (it predates
