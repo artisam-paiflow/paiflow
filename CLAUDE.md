@@ -492,8 +492,9 @@ app version bump; preparing a release does.
 - During implementation, if a question blocks correct work, explain what depends on the answer,
   ask it, and end the turn. Do not continue implementation until answered.
 - For non-blocking questions discovered during implementation, record each question and the
-  reasonable assumption used in `.codex/pending-questions/<task>.md`, then continue. Include all
-  unresolved questions and assumptions in the final response; retain the file until resolved.
+  reasonable assumption used in `.codex/pending-questions/<task>.md` (local and git-ignored; never
+  commit them), then continue. Include all unresolved questions and assumptions in the final
+  response; retain the file until resolved.
 - Ask questions requiring a wait directly in the response; do not use asynchronous question tools.
 
 ### Change workflow
