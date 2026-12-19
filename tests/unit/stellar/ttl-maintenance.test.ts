@@ -201,7 +201,9 @@ describe("TTL inventory", () => {
           status: "CONFIRMED",
           flow: { templateKind: { not: "PAYROLL" } },
           serviceState: "ACTIVE",
-          owner: { role: { not: "SANDBOX" } },
+          // The relayer pays this rent: never for sandbox sessions or
+          // code-less Google sign-ups (#1293).
+          owner: { role: { not: "SANDBOX" }, walletSignedOnly: false },
         },
         orderBy: [{ ttlCheckedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
       }),
@@ -697,6 +699,36 @@ describe("TTL inventory", () => {
       });
     const result = await mod.runTtlMaintenance();
     expect(result.details.filter((d) => d.target === OLD_HASH)).toHaveLength(1);
+  });
+  it("maintains retained builds' code and uses the env fallback only for kinds without an active row (#1307)", async () => {
+    const ENV_TRIGGER = "ef".repeat(32);
+    const ENV_SWAPPER = "12".repeat(32);
+    const RETAINED_SWAPPER = "34".repeat(32);
+    process.env.STELLAR_WASM_HASH_DEPOSIT_TRIGGER_TESTNET = ENV_TRIGGER;
+    process.env.STELLAR_WASM_HASH_SWAPPER_TESTNET = ENV_SWAPPER;
+    try {
+      const mod = await load();
+      mockDb.contractTemplate.findMany.mockResolvedValue([
+        { kind: TemplateKind.DEPOSIT_TRIGGER, wasmHash: HASH, active: true },
+        { kind: TemplateKind.DEPOSIT_TRIGGER, wasmHash: OLD_HASH, active: null },
+        // A retained row alone is not an active build: the kind still falls back.
+        { kind: TemplateKind.SWAPPER, wasmHash: RETAINED_SWAPPER, active: null },
+      ]);
+      const result = await mod.runTtlMaintenance();
+      const code = result.details
+        .filter((detail) => detail.kind === "code")
+        .map((detail) => detail.target)
+        .sort();
+      expect(code).toEqual([HASH, OLD_HASH, ENV_SWAPPER, RETAINED_SWAPPER].sort());
+      expect(code).not.toContain(ENV_TRIGGER);
+      expect(mockDb.contractTemplate.findMany).toHaveBeenCalledWith({
+        where: { network: "testnet", kind: { not: "PAYROLL" } },
+        select: { kind: true, wasmHash: true, active: true },
+      });
+    } finally {
+      delete process.env.STELLAR_WASM_HASH_DEPOSIT_TRIGGER_TESTNET;
+      delete process.env.STELLAR_WASM_HASH_SWAPPER_TESTNET;
+    }
   });
   it("skips deployment work at the time budget without advancing its cursor", async () => {
     const mod = await load();

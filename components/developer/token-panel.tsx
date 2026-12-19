@@ -29,6 +29,8 @@ function status(token: DeveloperToken) {
     ? "Active"
     : "Suspended (no resources)";
 }
+const templateGrantNote = (count: number) =>
+  `Also grants ${count} private ${count === 1 ? "template" : "templates"}.`;
 const isLive = (token: DeveloperToken) =>
   !token.revokedAt && (!token.expiresAt || Date.parse(token.expiresAt) > Date.now());
 
@@ -39,6 +41,7 @@ function SelectionEditor({
   startRequest,
   finishRequest,
   disabled,
+  privateTemplates,
 }: {
   token: DeveloperToken;
   onSaved: (token: DeveloperToken) => void;
@@ -46,6 +49,7 @@ function SelectionEditor({
   startRequest: () => boolean;
   finishRequest: () => void;
   disabled: boolean;
+  privateTemplates: boolean;
 }) {
   const [selected, setSelected] = useState(token.deploymentIds);
   const [templates, setTemplates] = useState(token.templateIds ?? []);
@@ -54,10 +58,13 @@ function SelectionEditor({
   const [fields, setFields] = useState<Fields>({});
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = UpdateDeveloperTokenSchema.safeParse({
-      deploymentIds: selected,
-      templateIds: templates,
-    });
+    // With the templates UI off, templateIds is left out so the server keeps the
+    // key's current template grants as they are (including any changed through the API).
+    const parsed = UpdateDeveloperTokenSchema.safeParse(
+      privateTemplates
+        ? { deploymentIds: selected, templateIds: templates }
+        : { deploymentIds: selected },
+    );
     if (!parsed.success) {
       setFields(parsed.error.flatten().fieldErrors);
       return;
@@ -94,7 +101,10 @@ function SelectionEditor({
       <h3 className="font-semibold">Edit deployment selection</h3>
       <p className="text-on-surface-muted text-sm">
         Permission: {permissionName(token.permission)}. Permission, label and expiry are fixed;
-        create a replacement token to change them. Saving both selections empty suspends access.
+        create a replacement token to change them.{" "}
+        {privateTemplates
+          ? "Saving both selections empty suspends access."
+          : "Saving with no deployments selected removes deployment access."}{" "}
         Remove unavailable or retired deployments before saving.
       </p>
       <DeploymentPicker
@@ -103,13 +113,16 @@ function SelectionEditor({
         disabled={busy || disabled}
         error={fields.deploymentIds?.join(" ")}
       />
-      <TemplatePicker
-        selected={templates}
-        onChange={setTemplates}
-        disabled={busy || disabled}
-        otherCount={selected.length}
-        error={fields.templateIds?.join(" ")}
-      />
+      {/* Hidden, the save leaves templateIds out, so the server keeps template grants as they are. */}
+      {privateTemplates ? (
+        <TemplatePicker
+          selected={templates}
+          onChange={setTemplates}
+          disabled={busy || disabled}
+          otherCount={selected.length}
+          error={fields.templateIds?.join(" ")}
+        />
+      ) : null}
       {!selected.length ? <p role="status">This token will have no deployment access.</p> : null}
       {!selected.length && !templates.length ? (
         <p role="status">This token will have no resource access.</p>
@@ -131,7 +144,12 @@ function SelectionEditor({
   );
 }
 
-export default function DeveloperTokenPanel() {
+export default function DeveloperTokenPanel({
+  privateTemplates = true,
+}: {
+  /** `FEATURE_PRIVATE_TEMPLATES_UI_ENABLED`; off hides the template pickers. */
+  privateTemplates?: boolean;
+} = {}) {
   const [tab, setTab] = useState<"tokens" | "quickstart">("tokens");
   const [createOpen, setCreateOpen] = useState(false);
   const createRef = useRef<HTMLElement>(null);
@@ -251,7 +269,13 @@ export default function DeveloperTokenPanel() {
     setFormError(null);
     setFields({});
     if (!parsed.success) {
-      setFields(parsed.error.flatten().fieldErrors);
+      const errors = parsed.error.flatten().fieldErrors;
+      // The schema's "deployment or template" message names a section that is hidden.
+      setFields(
+        privateTemplates || selected.length
+          ? errors
+          : { ...errors, deploymentIds: ["Select at least one deployment"] },
+      );
       return;
     }
     if (!startRequest()) return;
@@ -480,7 +504,9 @@ export default function DeveloperTokenPanel() {
             repositories.
           </p>
           <p className="text-on-surface-muted mt-2 text-sm">
-            Up to 10 active tokens, with up to 100 selected templates and deployments combined.
+            {privateTemplates
+              ? "Up to 10 active tokens, with up to 100 selected templates and deployments combined."
+              : "Up to 10 active tokens, with up to 100 selected deployments each."}{" "}
             Permission, label and expiry are fixed after creation; generate a replacement to change
             them.
           </p>
@@ -581,14 +607,18 @@ export default function DeveloperTokenPanel() {
                 disabled={requestPending || !!revealed}
                 error={fields.deploymentIds?.join(" ")}
               />
-              <h3 className="font-semibold">4. Private templates</h3>
-              <TemplatePicker
-                selected={templates}
-                onChange={setTemplates}
-                disabled={requestPending || !!revealed}
-                otherCount={selected.length}
-                error={fields.templateIds?.join(" ")}
-              />
+              {privateTemplates ? (
+                <>
+                  <h3 className="font-semibold">4. Private templates</h3>
+                  <TemplatePicker
+                    selected={templates}
+                    onChange={setTemplates}
+                    disabled={requestPending || !!revealed}
+                    otherCount={selected.length}
+                    error={fields.templateIds?.join(" ")}
+                  />
+                </>
+              ) : null}
               <button type="submit" className={primaryClass}>
                 {busy ? "Creating…" : "Generate token"}
               </button>
@@ -684,6 +714,11 @@ export default function DeveloperTokenPanel() {
                       <span className="text-on-surface-variant mt-1 block font-mono text-xs">
                         {token.tokenPrefix}…
                       </span>
+                      {!privateTemplates && token.templateIds?.length ? (
+                        <span className="text-on-surface-variant mt-1 block text-xs">
+                          {templateGrantNote(token.templateIds.length)}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="text-on-surface-variant text-sm">
                       {permissionName(token.permission)}
@@ -715,10 +750,14 @@ export default function DeveloperTokenPanel() {
                   </summary>
                   <div className="border-outline-variant/20 mx-4 border-t py-4">
                     <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                      <dt>Selected templates</dt>
-                      <dd className="font-mono text-xs break-all">
-                        {token.templateIds?.join(", ") || "No template access"}
-                      </dd>
+                      {privateTemplates ? (
+                        <>
+                          <dt>Selected templates</dt>
+                          <dd className="font-mono text-xs break-all">
+                            {token.templateIds?.join(", ") || "No template access"}
+                          </dd>
+                        </>
+                      ) : null}
                       <dt>Created</dt>
                       <dd className="font-mono break-words">{date(token.createdAt, "—")}</dd>
                       <dt>Last used</dt>
@@ -807,6 +846,7 @@ export default function DeveloperTokenPanel() {
                         startRequest={startRequest}
                         finishRequest={finishRequest}
                         disabled={requestPending}
+                        privateTemplates={privateTemplates}
                         onClose={() => setEditing(null)}
                         onSaved={(updated) => {
                           update(updated);

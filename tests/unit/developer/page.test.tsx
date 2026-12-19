@@ -18,6 +18,7 @@ vi.mock("@/components/developer/token-panel", () => ({
 }));
 import DeveloperPage from "@/app/account/developer/page";
 import Topbar from "@/components/app/topbar";
+import TopbarClient from "@/components/app/topbar-client";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,4 +53,14 @@ describe("developer API page and navigation", () => {
     await user.click(screen.getByRole("button", { name: "Visitor (SANDBOX)" }));
     expect(screen.queryByRole("link", { name: "Developer API" })).toBeNull();
   });
+  it.each([true, false])(
+    "shows the Private templates menu item only when the UI switch is on (%s)",
+    async (on) => {
+      const user = userEvent.setup();
+      render(<TopbarClient username="Campus" privateTemplates={on} />);
+      await user.click(screen.getByRole("button", { name: "Campus" }));
+      expect(Boolean(screen.queryByRole("link", { name: "Private templates" }))).toBe(on);
+      expect(screen.getByRole("link", { name: "Developer API" })).toBeTruthy();
+    },
+  );
 });

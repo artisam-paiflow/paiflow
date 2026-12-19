@@ -1,0 +1,84 @@
+# D1 failure case on testnet: output below the payer-approved minimum, refused on-chain (SOW §3.9). The same
+# execute_swap_v1 case as the simulation in 17 (fresh quote, expiry and nonce), this time signed and submitted, so
+# the refusal is a real failed testnet transaction. Signed with the Stellar CLI by test account GA4YWRGU…AZKY3RX on
+# 18 December 2026 (UTC).
+# Transaction aefa710828c5ea38a3de1485fb10da15b36d085432c79b1f5a835e31711ca7b2, ledger 6314790, FAILED.
+# https://stellar.expert/explorer/testnet/tx/aefa710828c5ea38a3de1485fb10da15b36d085432c79b1f5a835e31711ca7b2
+# Raw RPC record (signed envelope removed): 23-below-minimum-failure.getTransaction.json.
+# Balances before and after both on-chain failure runs (23, 24): "Balances" below.
+
+Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, the same flow as 09, 16 and 17
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…)
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…)
+Payer    CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT (WASM dcfc03ef…)
+Router   CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD (Soroswap), pair CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  amount            100000000   (10 XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           87953070    (1.5 x the router quote 58635380 at ledger 6314789: more than the pool can deliver,
+                                 the same rule as 17)
+  expires_at_ledger 6314849     (60 ledgers ahead: a valid quote, so the expiry check of 16 passes)
+  nonce             d708d846fe019dd113f222c3151a1d5e9e7bb0556d17cf0ff4702dd25e869b05 (fresh, random)
+
+How it was built (script using @stellar/stellar-sdk 16.4.1; signed and sent with Stellar CLI 26.0.0)
+  A call that fails in simulation gets no footprint back, so it cannot be submitted as it stands. So:
+  1. The same call with a satisfiable min_out 58049026 (the quote less 1%) was simulated at ledger 6314789. It
+     succeeded and gave the footprint (14 read-only and 10 read-write entries) and the payer's source-account
+     authorization for the full swap-and-pay path, as in 09.
+  2. The transaction was built with min_out 87953070 instead, reusing that footprint, with the authorization's
+     arguments changed to match, instructions raised 10% (8,323,611) and the resource fee raised 30% (49030).
+     Source and payer: GA4YWRGU…AZKY3RX, so its own signature authorizes the call.
+  3. That exact transaction was simulated once more before signing: Error(Contract, #507), as in 17.
+  4. Signed with `stellar tx sign` and sent with `stellar tx send`; the envelope went straight from one to the
+     other and was not saved.
+
+Result
+  status            FAILED: txFailed, operation InvokeHostFunction Trapped (Horizon: successful false)
+  error             Error(Contract, #507) from the Soroswap router CCJUD55A…7BRD: RouterInsufficientOutputAmount.
+                    The pool (reserves 9854605050811 XLM / 16756065475340 USDC stroops) would return about
+                    58635380, below the signed minimum 87953070. The error unwound through the swapper's
+                    execute_step_protected and the trigger's execute_swap_v1, so the whole call was reverted:
+                    the 10 XLM pulled from the payer, its transfer to the swapper and the nonce. The payer
+                    contract was never called and no USDC moved
+  fee charged       24090 stroops (0.0024090 XLM) of a 49130 maximum: 100 inclusion + 23990 non-refundable resource fee
+  payer XLM change  -24090 (the fee only; no 10 XLM transfer)
+  recipient USDC    unchanged (91454491 before and after)
+  trigger, swapper, payer contract balances: 0 XLM and 0 USDC before and after
+  nonce             not stored (the trigger's temporary Nonce entry for this payer and nonce does not exist after the call)
+  ledger writes     none apart from the payer account's fee and sequence number
+
+Diagnostic events, in order, from the RPC record: core_metrics and the balance reads left out, the transfer and
+lookup events summarised on one line each, long argument lists shortened with "…". The transfers happened inside
+the call and were reverted with it; "Balances" shows that none of them stuck.
+  fn_call  execute_swap_v1 ["GA4YWRGUWH2IBDH33723I5UTZZWV3NKCYN7G3L73TM7GC76CJAZKY3RX","CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","d708d846fe019dd113f222c3151a1d5e9e7bb0556d17cf0ff4702dd25e869b05",6314849,"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","87953070"]
+  XLM transfer  GA4YWRGU…AZKY3RX -> trigger CDR232…37W6  100000000
+  XLM transfer  trigger CDR232…37W6 -> swapper CC6IJ3…JRCS 100000000
+  fn_call  execute_step_protected ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","87953070",6314849]
+  fn_call  router get_factory, factory get_pair => CCBX3NZT…7RQS, USDC balance(swapper) => 0
+  fn_call  swap_exact_tokens_for_tokens ["100000000","87953070",["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"],"CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS","1797597905"]
+  fn_call  pair get_reserves => ["9854605050811","16756065475340"]
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD error {"type":"contract","code":507} => "escalating Ok(ScErrorType::Contract) frame-exit to Err"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS error {"type":"contract","code":507} => ["contract call failed","swap_exact_tokens_for_tokens",…]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS log => ["VM call trapped with HostError","execute_step_protected",{"type":"contract","code":507}]
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 error {"type":"contract","code":507} => ["contract call failed","execute_step_protected",…]
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 log => ["VM call trapped with HostError","execute_swap_v1",{"type":"contract","code":507}]
+  host_fn_failed {"type":"contract","code":507}
+  (The full list, with every balance read, is in the JSON record's diagnosticEventsXdr.)
+
+Same code as 17 (simulation), 01 (min_out_above_the_output_is_rejected_by_the_router_and_nothing_moves asserts 507)
+and 03 ("below minimum 507").
+
+Balances (stroops), read from Soroban RPC (SAC balance) and Horizon before the first run (ledger 6314777) and after
+the last (ledger 6314796). Only the two fees moved: 24090 for this transaction and 22947 for 24.
+  holder                                   XLM before    XLM after     USDC before  USDC after
+  payer account   GA4YWRGU…AZKY3RX          99594905305   99594881215   (no trustline)
+  recipient       GC5Q654O…NIN3L6O6         99999999900   99999976953   91454491     91454491
+  trigger         CDR232…37W6               0             0             0            0
+  swapper         CC6IJ3…JRCS               0             0             0            0
+  payer contract  CC6DL6…3XHT               0             0             0            0
+  difference: payer account -24090 XLM stroops = the fee charged above; recipient -22947 = the fee of 24 (it was
+  that transaction's source). Nothing else moved.
+The router quoted 58635380 USDC stroops for 10 XLM at ledger 6314779 and again at ledger 6314797: the pool was
+not touched.

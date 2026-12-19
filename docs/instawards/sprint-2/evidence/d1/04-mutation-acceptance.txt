@@ -1,0 +1,29 @@
+# mutate_v1 acceptance on the D1 trigger build (Rust 1.95.0, Node v22.23.4, 2026-12-18)
+# Hash-bound mutation acceptance (docs/mutation-readiness.md, 'Reproduce the local bridge'),
+# run in a throwaway checkout of develop d6e3d68b (public b42574aa, the same tree) with one change: MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER
+# set to the D1 build, so the packets bind 9404daa6. The committed fixtures stay bound to 2bd7fd8d.
+# Result summary: 04-mutation-readiness-d1-trigger.json. No network, no upload.
+
+## Staged release files (contracts/target/wasm32v1-none/release)
+9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf  target/wasm32v1-none/release/deposit_trigger.wasm
+589df78f21dfacceaefb59a2b66b019afb487090c3cd31beaf04d5f540768da9  target/wasm32v1-none/release/paiflow_splitter.wasm
+dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318  target/wasm32v1-none/release/payer.wasm
+
+## cargo test --locked -p payer --test mutation-acceptance (native)
+test compiled_packets_export_real_getter_and_configuration_event_observations ... ignored, requires three locally rebuilt mutation WASMs; exports deterministic local observations; no network
+test production_packets_enforce_atomic_revisions_auth_and_accounted_obligations ... ok
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+## ... -- --ignored --nocapture (guest: the staged .wasm files, each hash asserted against the packet)
+MUTATION_RESOURCES_percentage-grouped-update:InvocationResources { instructions: 7596331, mem_bytes: 6449664, disk_read_entries: 0, memory_read_entries: 6, write_entries: 2, disk_read_bytes: 0, write_bytes: 3800, contract_events_size_bytes: 1744, persistent_rent_ledger_bytes: 1659262352923, persistent_entry_rent_bumps: 6, temporary_rent_ledger_bytes: 0, temporary_entry_rent_bumps: 0 }
+MUTATION_RESOURCES_fixed-accounted-obligations:InvocationResources { instructions: 7581435, mem_bytes: 6446856, disk_read_entries: 0, memory_read_entries: 6, write_entries: 2, disk_read_bytes: 0, write_bytes: 3824, contract_events_size_bytes: 1756, persistent_rent_ledger_bytes: 478000000, persistent_entry_rent_bumps: 2, temporary_rent_ledger_bytes: 0, temporary_entry_rent_bumps: 0 }
+test compiled_packets_export_real_getter_and_configuration_event_observations ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.00s
+
+## Cross-layer: acceptance-packets, cross-layer-acceptance, guest-editor-acceptance (regenerated packets and observations)
+ Test Files  3 passed (3)
+      Tests  16 passed (16)
+
+## Resources vs the current trigger 2bd7fd8d (docs/evidence/2026-11-01-mutation-readiness.json)
+percentage-grouped-update:  instructions 7593969 -> 7596331, memoryBytes 6449178 -> 6449664
+fixed-accounted-obligations: instructions 7579073 -> 7581435, memoryBytes 6446370 -> 6446856

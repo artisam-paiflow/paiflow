@@ -409,12 +409,18 @@ history is the git log.
   with recent authentication while retaining their role, classification, email and resources.
   Matching email alone never merges accounts; sandbox accounts cannot link Google.
 - New Google accounts suggest a normalized email prefix as an editable Paiflow username during
-  signup. Taken names receive a short random suffix; existing usernames remain stable when a
-  Google email changes. Google identity continues to use the provider subject ID.
+  signup. A typed name that is taken is refused; a blank one uses the prefix, with a short random
+  suffix if taken. Existing usernames remain stable when a Google email changes. Google identity
+  continues to use the provider subject ID.
 - New Google accounts require reusable admin-managed access codes with 1/7/30-day expiry and
-  manual disable. Server-validated browser signup grants expire within ten minutes and are
-  consumed atomically at account creation; invitation expiry/disable is rechecked there. Existing
-  linked users sign in without codes.
+  manual disable. A new person picks their Google account once (#1293): the identity Google
+  confirmed is held as a single-use pending sign-up for ten minutes, and username, Terms and code
+  are submitted against it; the account is created and signed in without a second Google trip.
+  The code is checked atomically at account creation. Existing
+  linked users sign in without codes. With `GOOGLE_SIGNUP_REQUIRES_CODE=false` (#1293) new Google accounts
+  sign up without a code; such accounts may only deploy `SANDBOX_TEMPLATE_KINDS`
+  (`User.walletSignedOnly`). New Google accounts must accept the Terms of Service and Privacy
+  Policy at sign-up; both accepted versions and the time are stored on the user.
 - Google-only accounts recover through Google. Local password change/reset and admin reset cannot
   enroll a password. Existing password recovery remains available. Configuration and hosted
   verification: [`docs/google-sign-in.md`](./docs/google-sign-in.md).
@@ -523,7 +529,9 @@ Headers, CSP, rate limiting, and redaction are implemented in `next.config.ts`, 
 - Team / org features beyond admin and user.
 - A marketplace of community-shared flows.
 - A mobile native app.
-- Mainnet by default. Testnet is the default everywhere except the production environment.
+- Mainnet by default. Testnet is the default everywhere, including the Railway environment named
+  `production`; `production` moves to mainnet when mainnet is supported (see
+  `docs/mainnet-cutover.md`).
 
 ---
 

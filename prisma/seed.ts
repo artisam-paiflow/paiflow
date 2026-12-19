@@ -173,8 +173,16 @@ async function main() {
       );
       continue;
     }
+    const registered = await db.contractTemplate.findUnique({
+      where: { registered_build: { kind: t.kind, network, wasmHash: hash } },
+    });
+    // A retained build (#1307) is never made active again.
+    if (registered?.active === null)
+      throw new Error(
+        `[seed] ${t.envKey} names a retained ${t.kind}@${network} build; set it to the active build`,
+      );
     await db.contractTemplate.upsert({
-      where: { kind_network: { kind: t.kind, network } },
+      where: { active_build: { kind: t.kind, network, active: true } },
       update: { wasmHash: hash, abiJson: t.abi },
       create: { kind: t.kind, network, wasmHash: hash, abiJson: t.abi },
     });

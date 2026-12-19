@@ -47,6 +47,17 @@ export function serverFeatures(): FeatureFlags {
     ),
   };
 }
+/**
+ * Whether the private templates screens and links show. UI only: the page
+ * answers not-found and the links are hidden, while the template API routes
+ * keep working, so existing integrations are unaffected.
+ */
+export function privateTemplatesUiEnabled(): boolean {
+  return switchOn(
+    "FEATURE_PRIVATE_TEMPLATES_UI_ENABLED",
+    env().FEATURE_PRIVATE_TEMPLATES_UI_ENABLED,
+  );
+}
 export function isFeatureEnabled(surface: FeatureSurface): boolean {
   return serverFeatures()[surface];
 }

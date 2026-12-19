@@ -226,7 +226,7 @@ async function fixture(
     "MULTISIG",
   ] as const)
     await mocks.client.contractTemplate.upsert({
-      where: { kind_network: { kind, network: "testnet" } },
+      where: { active_build: { kind, network: "testnet", active: true } },
       create: { kind, network: "testnet", wasmHash: "a".repeat(64), abiJson: {} },
       update: { wasmHash: "a".repeat(64), abiJson: {} },
     });
@@ -1239,7 +1239,7 @@ describe("private template instance durable lifecycle", () => {
     ).toBe(state.prepared!.xdr);
     expect(await mocks.client.deployment.count({ where: { ownerId: f.owner.id } })).toBe(1);
   });
-  it.each(["inactive", "sandbox"])(
+  it.each(["inactive", "sandbox", "wallet-signed-only"])(
     "ordinary submit alias rechecks %s owner at first-send admission",
     async (mode) => {
       const f = await fixture();
@@ -1252,7 +1252,12 @@ describe("private template instance durable lifecycle", () => {
       );
       await mocks.client.user.update({
         where: { id: f.owner.id },
-        data: mode === "inactive" ? { isActive: false } : { role: "SANDBOX" },
+        data:
+          mode === "inactive"
+            ? { isActive: false }
+            : mode === "sandbox"
+              ? { role: "SANDBOX" }
+              : { walletSignedOnly: true },
       });
       const response = await ordinarySubmit(
         req("POST", { signedXdr: signed(state.prepared!.xdr) }),
@@ -1265,6 +1270,20 @@ describe("private template instance durable lifecycle", () => {
       );
     },
   );
+});
+
+describe("accounts from a code-less Google sign-up (#1293)", () => {
+  it("cannot prepare a private instance", async () => {
+    const f = await fixture();
+    await mocks.client.user.update({
+      where: { id: f.owner.id },
+      data: { walletSignedOnly: true },
+    });
+    await expect(
+      prepareTemplateInstance(f.actor, f.template.id, f.version.id, f.input, req("POST")),
+    ).rejects.toThrow("without an access code");
+    expect(await mocks.client.deployment.count({ where: { ownerId: f.owner.id } })).toBe(0);
+  });
 });
 
 describe("explicit private-template credentials and owner API", () => {

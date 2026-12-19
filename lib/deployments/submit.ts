@@ -214,9 +214,10 @@ export async function submitOwnedDeployment(
     if (assertAdmission) await assertAdmission(tx);
     if (deployment.templateVersionId) {
       const owners = await tx.$queryRaw<
-        { isActive: boolean; role: Role }[]
-      >`SELECT "isActive", role FROM "User" WHERE id = ${user.id}::uuid FOR SHARE`;
-      if (!owners[0]?.isActive || owners[0].role === "SANDBOX")
+        { isActive: boolean; role: Role; walletSignedOnly: boolean }[]
+      >`SELECT "isActive", role, "walletSignedOnly" FROM "User" WHERE id = ${user.id}::uuid FOR SHARE`;
+      // A code-less Google sign-up (#1293) is limited like a sandbox session.
+      if (!owners[0]?.isActive || owners[0].role === "SANDBOX" || owners[0].walletSignedOnly)
         throw new AppError("FORBIDDEN", "Private instance owner admission is closed");
     }
     try {

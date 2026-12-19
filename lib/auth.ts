@@ -12,10 +12,15 @@ import {
   googleAdapter,
   resolveGoogleUser,
   GoogleAuthError,
+  GoogleProfileSchema,
   GOOGLE_LINK_COOKIE,
 } from "@/lib/auth/google";
-import { GOOGLE_SIGNUP_COOKIE, GOOGLE_SIGNUP_INTENT_MS } from "@/lib/auth/google-signup";
-import { GOOGLE_USERNAME_COOKIE } from "@/lib/auth/google-username";
+import {
+  createGooglePendingSignup,
+  discardGooglePendingSignup,
+  GOOGLE_PENDING_COOKIE,
+  GOOGLE_PENDING_SIGNUP_MS,
+} from "@/lib/auth/google-signup";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { isSessionCurrent } from "@/lib/auth/session-version";
 import { db } from "@/lib/db";
@@ -140,6 +145,23 @@ async function authorizeUser(input: unknown): Promise<{
   };
 }
 
+/** A pending Google sign-up (#1293) belongs to whoever was at the browser when
+ * Google confirmed them. Any other sign-in or a sign-out ends it, so the next
+ * person at a shared computer cannot finish it as theirs. */
+async function endPendingGoogleSignup() {
+  const jar = await cookies();
+  const raw = jar.get(GOOGLE_PENDING_COOKIE)?.value;
+  if (!raw) return;
+  await discardGooglePendingSignup(raw);
+  jar.set(GOOGLE_PENDING_COOKIE, "", {
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 0,
+  });
+}
+
 export const fullAuthConfig = {
   ...edgeConfig,
   adapter: googleAdapter,
@@ -156,7 +178,10 @@ export const fullAuthConfig = {
   callbacks: {
     ...edgeConfig.callbacks,
     async signIn({ account, profile }) {
-      if (account?.provider !== "google") return true;
+      if (account?.provider !== "google") {
+        await endPendingGoogleSignup();
+        return true;
+      }
       const current = await auth();
       const user = current?.user as
         | { id?: string; sessionVersion?: number; authenticatedAt?: unknown }
@@ -173,15 +198,6 @@ export const fullAuthConfig = {
         return `${env().AUTH_URL.replace(/\/$/, "")}/auth/error?error=account-disabled`;
       const jar = await cookies();
       const intent = jar.get(GOOGLE_LINK_COOKIE)?.value;
-      const signupToken = jar.get(GOOGLE_SIGNUP_COOKIE)?.value;
-      if (signupToken)
-        jar.set(GOOGLE_SIGNUP_COOKIE, "", {
-          path: "/",
-          secure: process.env.NODE_ENV === "production",
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 0,
-        });
       // Clear regardless of success. Database consumption is atomic and remains
       // authoritative if two callbacks carry the same browser cookie.
       if (intent)
@@ -193,26 +209,27 @@ export const fullAuthConfig = {
           maxAge: 0,
         });
       try {
-        await resolveGoogleUser(profile, account.providerAccountId, session, intent, signupToken);
-        jar.set(GOOGLE_USERNAME_COOKIE, "", {
-          path: "/",
-          secure: process.env.NODE_ENV === "production",
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 0,
-        });
+        await resolveGoogleUser(profile, account.providerAccountId, session, intent);
+        await endPendingGoogleSignup();
         return true;
       } catch (error) {
         if (error instanceof GoogleAuthError) {
           if (!session && error.reason === "signup-code-required") {
-            if (error.suggestedUsername)
-              jar.set(GOOGLE_USERNAME_COOKIE, error.suggestedUsername, {
+            // Google has confirmed this identity and it has no account. Keep
+            // that result so Complete your signup needs no second Google trip
+            // (#1293). The schema normalises the email as resolveGoogleUser did.
+            const confirmed = GoogleProfileSchema.parse(profile);
+            jar.set(
+              GOOGLE_PENDING_COOKIE,
+              await createGooglePendingSignup({ sub: confirmed.sub, email: confirmed.email }),
+              {
                 path: "/",
                 secure: process.env.NODE_ENV === "production",
                 httpOnly: true,
                 sameSite: "lax",
-                maxAge: GOOGLE_SIGNUP_INTENT_MS / 1000,
-              });
+                maxAge: GOOGLE_PENDING_SIGNUP_MS / 1000,
+              },
+            );
             const origin = new URL(env().AUTH_URL).origin;
             const target = new URL("/auth/signup", origin);
             const callbackUrl = jar.get(
@@ -242,6 +259,9 @@ export const fullAuthConfig = {
     },
   },
   events: {
+    async signOut() {
+      await endPendingGoogleSignup();
+    },
     async signIn({ user, account }) {
       if (account?.provider !== "google" || !user.id) return;
       const version = (user as { sessionVersion?: number }).sessionVersion;
@@ -300,6 +320,8 @@ export type SessionUser = {
   id: string;
   username: string;
   role: Role;
+  /** From the row: an account from a code-less Google sign-up (#1293). */
+  walletSignedOnly: boolean;
 };
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -310,7 +332,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   // price of being able to end a stateless session at all.
   const row = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { isActive: true, role: true, sessionVersion: true },
+    select: { isActive: true, role: true, sessionVersion: true, walletSignedOnly: true },
   });
   if (!row || !isSessionCurrent(session.user as { sessionVersion?: unknown }, row)) return null;
   return {
@@ -320,6 +342,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     // that trusted the token's copy would be one missed bump away from letting
     // a demoted admin through.
     role: row.role,
+    walletSignedOnly: row.walletSignedOnly,
   };
 }
 

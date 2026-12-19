@@ -1,0 +1,40 @@
+# cargo test -p paiflow-swapper (Rust 1.95.0, commit 4bf63967 (public a0176aee) + review fixes, 2026-12-18)
+# The review fixes are in the #1286 merge c98da996 (public 1e2a42a7, the same tree).
+
+running 28 tests
+test test::authenticated_stranger_can_swap_idle_funds_only_to_stored_destination ... ok
+test test::deadline_expiry_is_the_routers_inclusive_check - should panic ... ok
+test test::delivery_one_below_min_out_is_caught_by_the_balance_backstop ... ok
+test test::expiry_boundaries ... ok
+test test::failed_swap_propagates_the_router_error_and_nothing_moves ... ok
+test test::happy_path_swaps_and_forwards_to_the_single_next_step ... ok
+test test::idle_asset_out_never_counts_toward_min_out ... ok
+test test::idle_funds_are_neither_swapped_nor_forwarded ... ok
+test test::large_trade_reverts_on_price_impact - should panic ... ok
+test test::min_out_above_the_output_is_rejected_by_the_router_and_nothing_moves ... ok
+test test::more_than_one_next_step_is_rejected_at_construction - should panic ... ok
+test test::non_positive_amount_is_rejected - should panic ... ok
+test test::only_the_stored_parent_can_call_the_protected_path ... ok
+test test::output_exactly_at_min_out_is_accepted ... ok
+test test::protected_swap_forwards_exactly_the_delivered_output ... ok
+test test::receive_and_forward_ignores_caller_supplied_next_steps ... ok
+test test::receive_and_forward_path_swaps_too ... ok
+test test::receive_and_forward_requires_the_callers_auth ... ok
+test test::reserves_are_oriented_by_token_0_when_asset_in_is_token_1 ... ok
+test test::router_under_delivery_is_caught_by_the_swapper_backstop - should panic ... ok
+test test::slippage_above_100_percent_is_rejected_at_construction - should panic ... ok
+test test::unauthenticated_caller_cannot_execute_step ... ok
+test test::without_a_next_step_construction_is_rejected - should panic ... ok
+test test::wrong_asset_is_rejected - should panic ... ok
+test test::wrong_tokens_and_non_positive_amounts_are_rejected ... ok
+test test::zero_deadline_is_rejected_at_construction - should panic ... ok
+test test::zero_output_is_rejected - should panic ... ok
+test test::zero_slippage_reverts_on_the_pool_fee_alone - should panic ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

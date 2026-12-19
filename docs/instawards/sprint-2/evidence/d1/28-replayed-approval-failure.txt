@@ -1,0 +1,91 @@
+# D1 replayed approval on testnet, part 2 of 2 (SOW §3.9: "Tested by resubmitting a used approval in a new
+# transaction"): the approval already used in 27, resubmitted in a new transaction before its expiry ledger.
+# The trigger refused it on-chain with Error(Contract, #108) (Replayed); only the network fee was charged.
+# Signed with the Stellar CLI by test account GA4YWRGU…AZKY3RX on 19 December 2026 (UTC).
+# Transaction 24781e7bbae7f285cfca2897ee1318c9576b7a28898621e49674dabfc4ffca02, ledger 6327293, FAILED.
+# https://stellar.expert/explorer/testnet/tx/24781e7bbae7f285cfca2897ee1318c9576b7a28898621e49674dabfc4ffca02
+# Raw RPC record (signed envelope removed): 28-replayed-approval-failure.getTransaction.json.
+# Balances before 27 and after this transaction: "Balances" below.
+
+Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, the same flow as 09 and 27
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…)
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…)
+Payer    CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT (WASM dcfc03ef…)
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+
+The resubmitted approval: byte for byte the call and authorization of 27
+  amount 100000000 (10 XLM), asset_out USDC CBIELTK6…DAMA, min_out 58026168, expires_at_ledger 6327403,
+  nonce 99747b16e54988321d42fb8825756b426b171f5dbeb863ed40607b555f8af609, payer GA4YWRGU…AZKY3RX as the
+  transaction source (source-account authorization, as in 27).
+  What is new: the sequence number (19437965419741198, the next after 27's 19437965419741197), the declared
+  resources and fee, the time bounds, and therefore the transaction hash and the envelope signature. Only the
+  payer can send this: the authorization is the transaction source's own, so the same call from any other
+  source account carries no authorization from the payer.
+
+How it was built (script using @stellar/stellar-sdk 16.4.1; signed and sent with Stellar CLI 26.0.0)
+  A call that fails in simulation gets no footprint back, so it cannot be submitted as it stands (the method of 23):
+  1. The transaction was built from 27's prepared, unsigned transaction: the same host function and
+     authorization entry (checked equal byte for byte), the same footprint (14 read-only and 10 read-write
+     entries, checked equal), instructions raised 10% (8,335,685) and the resource fee raised 30% (229614),
+     source GA4YWRGU…AZKY3RX with the next sequence number, time bounds 300 seconds.
+  2. That exact transaction was simulated once at ledger 6327290, after 27 had landed:
+     "HostError: Error(Contract, #108)".
+  3. Signed with `stellar tx sign` and sent with `stellar tx send` at ledger 6327291, 112 ledgers before the
+     signed expiry 6327403; the envelope went straight from one to the other and was not saved.
+
+Timeline
+  ledger 6327283    quote taken; 27 built and simulated (expiry 6327403)
+  ledger 6327286    27 applied, SUCCESS; Nonce entry for this payer and nonce stored
+  ledger 6327290    this transaction built from 27 and simulated: Error(Contract, #108)
+  ledger 6327291    signed and sent
+  ledger 6327293    applied, FAILED (2026-12-19 06:02:00 UTC), 110 ledgers before the expiry, so the expiry check
+                    (#107, which the trigger runs before the nonce check) passed and the nonce check refused it
+
+Result
+  status            FAILED: txFailed, operation InvokeHostFunction Trapped (Horizon: successful false)
+  error             Error(Contract, #108) from the trigger CDR232…37W6: execution-v1 Replayed. The trigger's
+                    checks ran in order after its mode guards (asset, amount, expiry, payer wallet, next step,
+                    payer authorization) and all passed; then it found the stored Nonce entry for (GA4YWRGU…AZKY3RX, 99747b16…8af609)
+                    and refused the call before any transfer. The swapper, router and payer contract were never
+                    called
+  fee charged       24093 stroops (0.0024093 XLM) of a 229714 maximum: 100 inclusion + 23993 non-refundable resource fee
+  payer XLM change  -24093 (the fee only; no second 10 XLM transfer)
+  recipient USDC    no second payment: +58612291 across 27 and 28, exactly 27's swap output
+  trigger, swapper, payer contract balances: 0 XLM and 0 USDC before and after
+  ledger writes     none apart from the payer account's fee and sequence number (meta: no operation changes;
+                    stellar.expert: entries read 24, entries write 0)
+
+Nonce entry read back after this transaction (Soroban RPC getLedgerEntries, ledger 6327295)
+  key               trigger CDR232…37W6, temporary storage, Nonce(GA4YWRGU…AZKY3RX, 99747b16…8af609)
+  value             6327403 (the signed expiry)
+  last modified     ledger 6327286 (27; this transaction did not touch it)
+  live until        ledger 6328005. The trigger asks for the entry to live until the signed expiry; the network's
+                    minimum lifetime for a new temporary entry (720 ledgers) keeps it a little longer. Either way
+                    it outlives the approval: from ledger 6327403 on, the expiry check refuses the call (#107)
+                    before the nonce is looked up
+
+Diagnostic events, in order, as returned by RPC (core_metrics omitted):
+  fn_call  execute_swap_v1 ["GA4YWRGUWH2IBDH33723I5UTZZWV3NKCYN7G3L73TM7GC76CJAZKY3RX","CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","99747b16e54988321d42fb8825756b426b171f5dbeb863ed40607b555f8af609",6327403,"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","58026168"]
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 error {"type":"contract","code":108} => ["failing with contract error",108]
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 error {"type":"contract","code":108} => "escalating error to VM trap from failed host function call: fail_with_error"
+  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 log => ["VM call trapped with HostError","execute_swap_v1",{"type":"contract","code":108}]
+  host_fn_failed {"type":"contract","code":108}
+
+Error codes: contracts/execution-v1.rs (ExecutionError::Replayed = 108), checked in execute_swap_v1 in
+contracts/triggers/deposit_trigger/src/lib.rs ("!env.storage().temporary().has(&key)" with
+key = PolicyKey::Nonce(payer, nonce), after payer.require_auth()). The same refusal in the contract tests:
+02 (a_used_approval_is_replayed_in_a_new_transaction) and 03 (a_replayed_approval_pays_once_native and _shipped).
+
+Balances (stroops), read from Soroban RPC (SAC balance) and Horizon before 27 (ledger 6327274) and after this
+transaction (ledger 6327295).
+  holder                                   XLM before    XLM after     USDC before  USDC after
+  payer account   GA4YWRGU…AZKY3RX          99594881215   99494704495   (no trustline)
+  recipient       GC5Q654O…NIN3L6O6         99999976953   99999976953   91454491     150066782
+  trigger         CDR232…37W6               0             0             0            0
+  swapper         CC6IJ3…JRCS               0             0             0            0
+  payer contract  CC6DL6…3XHT               0             0             0            0
+  difference: payer account -100176720 = -(100000000 paid once in 27 + 152627 fee of 27 + 24093 fee of this
+  transaction); recipient USDC +58612291 = 27's swap output, paid once. Nothing else moved.
+The router quoted 58612291 USDC stroops for 10 XLM at ledger 6327275 and 58611593 at ledger 6327296: the pool
+moved once, by 27's swap.
+Contract lifetimes at the time: trigger, swapper and payer instances live until ledger 6429193.

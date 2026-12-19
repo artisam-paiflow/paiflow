@@ -50,6 +50,10 @@ import {
 import { configurationHistory, recordConfigurationObservation } from "@/lib/mutations/history";
 import { projectConfigurationEvent } from "@/lib/stellar/configuration-events";
 import {
+  ADDITIONAL_MUTATION_V1_WASM_HASHES,
+  executionArtifactMetadata,
+} from "@/lib/stellar/execution-artifacts";
+import {
   executionIdempotencyKey,
   executionRequestDigest,
   createExecutionIntent,
@@ -673,6 +677,68 @@ describe("confirmed revision observations and direct-chain receipts", () => {
         configuration: { recipient: nextRecipient, payoutValue: { amountStroops: "200" } },
       },
     });
+  });
+  it("projects config_v1 for a deployment on the D1 trigger build and refuses an unknown one (#1280)", async () => {
+    const withTrigger = async (wasmHash: string) =>
+      db.deployment.create({
+        data: {
+          ownerId,
+          flowId,
+          network: "testnet",
+          status: "CONFIRMED",
+          sourceAccount: admin.publicKey(),
+          graphSnapshot: graph as unknown as Prisma.InputJsonValue,
+          pipelineSnapshot: snapshot.map((node) =>
+            node.templateKind === "DEPOSIT_TRIGGER"
+              ? {
+                  ...node,
+                  wasmHash,
+                  artifactCapabilities: { ...node.artifactCapabilities, wasmHash },
+                }
+              : node,
+          ),
+          paramsSnapshot: [],
+        },
+      });
+    const event = (deploymentId: string) =>
+      db.contractEvent.create({
+        data: {
+          deploymentId,
+          eventId: randomUUID(),
+          kind: "STATUS_CHANGE",
+          ledger: 101,
+          txHash: "cd".repeat(32),
+          occurredAt: new Date(),
+          payload: {
+            topics: ["config_v1", "pay"],
+            contractAddress: pay,
+            value: {
+              policy: {
+                version: 1,
+                node_id: "pay",
+                recipient_mode: ["Mutable"],
+                payout_value_mode: ["Mutable"],
+                recipient: nextRecipient,
+                payout_rule: ["Fixed", "200"],
+              },
+              revision: "1",
+              asset,
+              parent: root,
+              next_steps: [],
+              amount: "200",
+              percentage_bps: 0,
+            },
+          },
+        },
+      });
+    const d1 = ADDITIONAL_MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER[0]!;
+    expect(executionArtifactMetadata("DEPOSIT_TRIGGER", d1).mutation).toBe(true);
+    const trusted = await withTrigger(d1);
+    await projectConfigurationEvent(await event(trusted.id));
+    expect((await configurationHistory(trusted.id, { limit: 20 })).items).toHaveLength(1);
+    const unknown = await withTrigger("e".repeat(64));
+    await expect(projectConfigurationEvent(await event(unknown.id))).rejects.toThrow();
+    expect((await configurationHistory(unknown.id, { limit: 20 })).items).toHaveLength(0);
   });
   it("retains history through retirement and rejects foreign cursors and immutable rewrite", async () => {
     await recordConfigurationObservation(deployment.id, configuration);
