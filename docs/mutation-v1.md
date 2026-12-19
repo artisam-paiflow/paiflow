@@ -151,8 +151,7 @@ deployment already uses: its readers must keep serving that contract.
 | Receive | `9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf` | 41,765 | Sprint 2 D1 protected swap (#1278): adds `execute_swap_v1`; every other spec entry is identical to `2bd7fd8d`. [Mutation acceptance](instawards/sprint-2/evidence/d1/04-mutation-acceptance.txt) passes against it. |
 
 Its recipe: commit `d6e3d68b` (public `b42574aa`, the same tree), rustup toolchain
-`stable` = Rust 1.95.0
-with `rust-src` and the `wasm32v1-none` target, `CARGO_HOME` at `~/.cargo`, an empty
+`stable` = Rust 1.95.0 with `rust-src` and the `wasm32v1-none` target, `CARGO_HOME` at `~/.cargo`, an empty
 `--target-dir`, and `cargo build --locked --release --target wasm32v1-none`
 (`conditional-v2` off). The bytes embed the registry and toolchain paths, so another
 `CARGO_HOME`, or `+1.95.0` installed without `rust-src`, gives another hash. See

@@ -509,8 +509,8 @@ changes its hash. The checkout's own location does not matter. To see the embedd
 `strings -n 12 <file>.wasm | grep '^/'`.
 
 The registered builds reproduce with this recipe, from the `contracts/` directory of the
-pinned commit, on the machine that built them. Pin commits are private `develop` IDs; the D1 rows
-also name the public mirror commit with the same tree.
+pinned commit, on the machine that built them. The pin commits and the tag are private-repo
+references; the D1 rows also name the public mirror commit with the same tree.
 
 ```bash
 # Toolchain: rustup toolchain named "stable", currently rustc 1.95.0
