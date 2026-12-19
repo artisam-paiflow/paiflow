@@ -1,0 +1,60 @@
+# D1 replayed approval on testnet, part 1 of 2 (SOW §3.9: "Tested by resubmitting a used approval in a new
+# transaction"): the approval's first use. A fresh protected payment on the same flow as 09, which stores the
+# trigger's single-use (payer, nonce) entry. Part 2, 28, resubmits this exact approval in a new transaction.
+# Signed with the Stellar CLI by test account GA4YWRGU…AZKY3RX on 19 December 2026 (UTC).
+# Transaction e892d0257fa2be1578d3372b9682de2ab31a153978480113a443b063854f8326, ledger 6327286, SUCCESS.
+# https://stellar.expert/explorer/testnet/tx/e892d0257fa2be1578d3372b9682de2ab31a153978480113a443b063854f8326
+# Raw RPC record (signed envelope removed): 27-replayed-approval-first-payment.getTransaction.json.
+# Balances before this transaction and after 28: 28, "Balances".
+
+Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, the same flow as 09, 16, 23 and 24
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…)
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…)
+Payer    CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT (WASM dcfc03ef…), pays the whole swap output
+Router   CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD (Soroswap), pair CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  amount            100000000   (10 XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           58026168    (router quote 58612291 at ledger 6327283, less 1% slippage)
+  expires_at_ledger 6327403     (120 ledgers, about 10 minutes, after the quote: long enough to send 28 before it)
+  nonce             99747b16e54988321d42fb8825756b426b171f5dbeb863ed40607b555f8af609 (fresh, random)
+  authorization     source account: GA4YWRGU…AZKY3RX is the transaction source and the payer, so its envelope
+                    signature authorizes the call. This is the only authorization mode the app's submit path
+                    accepts (lib/stellar/legacy-submission.ts). A source-account authorization carries no
+                    network nonce of its own, so the trigger's stored (payer, nonce) entry is the only thing
+                    that stops the same approval being used twice.
+
+How it was built (script using @stellar/stellar-sdk 16.4.1; signed and sent with Stellar CLI 26.0.0)
+  1. Router quote for 10 XLM at ledger 6327283; min_out and expiry derived from it as above.
+  2. execute_swap_v1 simulated with source GA4YWRGU…AZKY3RX: success, footprint 14 read-only and 10 read-write
+     entries (the read-write set includes the trigger's temporary Nonce entry for this payer and nonce),
+     7,577,895 instructions, resource fee 176626. The transaction was assembled from that simulation, with
+     time bounds of 300 seconds.
+  3. Signed with `stellar tx sign` and sent with `stellar tx send`; the envelope went straight from one to the
+     other and was not saved. The same call, authorization and footprint are reused in 28.
+
+Result
+  status            SUCCESS (Horizon: successful true), 2026-12-19 06:01:25 UTC
+  swap output       58612291 USDC stroops (>= min_out 58026168)
+  recipient USDC    +58612291 (the whole output)
+  payer XLM change  -100152627 = -(100000000 amount + 152627 fee)
+  fee charged       152627 stroops (0.0152627 XLM) of a 176726 maximum: 100 inclusion + 23766 non-refundable +
+                    128761 refundable (of which 122393 rent)
+  nonce             stored: the trigger's temporary entry Nonce(GA4YWRGU…AZKY3RX, 99747b16…8af609) was created in
+                    this ledger with the value 6327403 (the signed expiry); read back in 28
+
+Contract events, in order, from the RPC record:
+  CDLZFC3S…CYSC (XLM)  transfer GA4YWRGU…AZKY3RX -> trigger CDR232…37W6       100000000
+  CDLZFC3S…CYSC (XLM)  transfer trigger CDR232…37W6 -> swapper CC6IJ3…JRCS    100000000
+  CDLZFC3S…CYSC (XLM)  transfer swapper CC6IJ3…JRCS -> pair CCBX3NZT…7RQS     100000000
+  CBIELTK6…DAMA (USDC) transfer pair CCBX3NZT…7RQS -> swapper CC6IJ3…JRCS     58612291
+  CCBX3NZT…7RQS        SoroswapPair sync  new_reserve_0 9852972269915, new_reserve_1 16760088545302
+  CCBX3NZT…7RQS        SoroswapPair swap  amount_0_out 58612291, amount_1_in 100000000, to swapper CC6IJ3…JRCS
+  CCJUD55A…7BRD        SoroswapRouter swap amounts [100000000, 58612291], path [XLM, USDC], to swapper CC6IJ3…JRCS
+  CBIELTK6…DAMA (USDC) transfer swapper CC6IJ3…JRCS -> payer contract CC6DL6…3XHT 58612291
+  CBIELTK6…DAMA (USDC) transfer payer contract CC6DL6…3XHT -> recipient GC5Q654O…NIN3L6O6 58612291
+  CC6DL6…3XHT          pay  GC5Q654O…NIN3L6O6  [USDC, 58612291]
+  CC6IJ3…JRCS          swap XLM -> USDC        [100000000, 58612291]
+  CDR232…37W6          deposit GA4YWRGU…AZKY3RX 100000000
