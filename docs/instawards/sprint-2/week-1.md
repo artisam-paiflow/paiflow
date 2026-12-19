@@ -22,9 +22,9 @@ or the swap fails, the whole transaction is refused and no USDC is paid.
   tests run Receive XLM → Swap → Pay/Split with the real contracts, on both the source and the
   exact files uploaded to testnet, and show that no USDC moves after a rejected swap.
 - **On testnet.** Both builds were uploaded and the staging template registry switched to them.
-  The builds they replaced were then registered again, so the old and new builds are both
-  registered; new deployments use the new ones (#1307). A Receive XLM → Swap → Pay USDC flow
-  deployed through the existing factory runs them, and a
+  The trigger and swapper builds they replaced were then registered again, so the old and new
+  versions of each are registered; new deployments use the new ones (#1307). A Receive XLM →
+  Swap → Pay USDC flow deployed through the existing factory runs the new builds, and a
   [protected payment](https://stellar.expert/explorer/testnet/tx/f3494fd952f25f46e3814d389766d61d39326a6c87b9155320ae8cece6279525)
   through it paid the recipient 5.8748414 USDC against a signed minimum of 5.8160929.
   The failure cases were run against the same flow: a payment sent after its quote expired was
@@ -120,7 +120,9 @@ has the reasoning.
   both builds registered. The new deposit trigger and swapper builds are the active ones, which
   new deployments and new flow-template publications use; the builds they replaced, trigger
   `2bd7fd8d…` and swapper `b26ca591…`, are kept as retained builds, as the SOW's "registered
-  alongside the existing ones" asks. Existing deployments still keep their code.]
+  alongside the existing ones" asks. A retained build is used only by flow-template versions
+  that were published with it; everything else uses the active builds. Existing deployments still
+  keep their code.]
 - **The payer also signs the output token** (18 December), so the wallet shows which token the
   minimum is in, and D2 can check the token identifiers in the prepared transaction.
 - **The signed minimum is the swap output delivered to the next step** (18 December). With a
