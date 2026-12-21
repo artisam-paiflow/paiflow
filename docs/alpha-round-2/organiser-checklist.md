@@ -24,24 +24,47 @@ Files:
 - [x] **Google sign-up opened up** (#1293: #1295, #1296, #1304; live on staging 2026-12-18 with
       `GOOGLE_SIGNUP_REQUIRES_CODE=false`): new Google accounts sign up from Create account without
       an access code, choose a username and accept the terms.
-- [ ] **Try sign-up once** with a fresh Google account: Create account → one Google pick →
-      dashboard; an On Schedule flow is refused, Receive → Pay deploys.
+- [x] **Try sign-up once** with a fresh Google account (done 18 December 2026, during the C09 dry
+      run): Create account → one Google pick → dashboard. The new account was marked
+      wallet-signed-only, and its Receive → Split flow deployed.
+  - [ ] An On Schedule flow is refused for that account. Not checked live yet; the limit comes off
+        for every Google account once #1326 ships, and then this step goes.
 - [x] **Staging healthy** (checked 2026-12-18, version `c331c99`). `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
-- [ ] **One end-to-end dry run** on staging with a real Freighter wallet: one XLM-only card (for
-      example C09) and one conversion card (for example C35), following the PDF exactly.
+- **End-to-end dry runs** on staging with a real Freighter wallet, following the PDF exactly:
+  - [x] **XLM-only card C09** (done 18 December 2026): Receive 20 XLM → Split 70 / 30. Deployment
+        `efcab427-5d5b-424b-8d80-5e1acea160fc` confirmed; each payment gave Recipient A exactly
+        14 XLM and Recipient B exactly 6 XLM, and the deployment page showed both events. It was
+        paid twice; the extra payment came from the person running the test, not from the app.
+  - [ ] **Conversion card C35** (Receive 20 XLM → convert to USDC → Split 80 / 20). Until it
+        passes, send only cards C01–C28 and hold C29–C50.
 - [x] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
-- [ ] **Analytics.** Confirm staging still sends events to PostHog for a signed-in user (#808 is
-      open), so each tester's activity can be counted.
+- [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
+      PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
+      can be counted. #808 itself is still open.
+
+## How a tester joins
+
+1. **Sign-up form.** You or a referrer share the alpha sign-up form (a Google Form; responses land
+   in a spreadsheet in the team's Drive).
+2. **WhatsApp group.** After submitting the form, the tester sees the group's invite link and joins.
+3. **Guide.** The group's pinned welcome message carries the PDF guide, so every tester gets it
+   there.
+4. **Scenario card.** You send each tester their own card privately (see below).
+5. **Account.** Testers create their own account with Google from Create account on
+   `beta.app.paiflow.xyz`, so there is no login to send.
+
+The form, group and survey links are kept with the organiser, outside the repo; the survey link is
+also in the guide. Don't commit the group's invite link: anyone holding it can join.
 
 ## For each tester
 
 1. **Pick the next unused card** and note it, with the tester's name and a pseudonym
    (`tester-NN`), in your **private** list. Don't reuse a card.
-2. **Send privately** (one message to that tester only): the PDF and their card's text. Testers
-   create their own account with Google, so there is no login to send.
+2. **Send privately** (one message to that tester only): their card's text. The PDF is already
+   pinned in the group.
 3. **Follow up** after a few days if no survey has arrived.
 
 ## After each submission
