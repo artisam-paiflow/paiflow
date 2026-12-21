@@ -16,7 +16,7 @@ Stellar network. Your own wallet approves everything.
 **What we want to learn.** Where you get stuck. **We are testing Paiflow, not you.** Mistakes,
 wrong turns and "I don't get this" are exactly what we need, so there is nothing to get right.
 
-**Your scenario card.** Together with this guide, we sent you a **scenario card**: a short
+**Your scenario card.** We send you a **scenario card** in a private message: a short
 real-life situation, like "a customer pays your shop; 60% goes to you and 40% to your partner".
 Every tester has a different one. You'll build a flow that does what your card says.
 
@@ -42,7 +42,7 @@ Every tester has a different one. You'll build a flow that does what your card s
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
   **Brave**, **Edge**, etc. (Freighter doesn't work in Safari or on phones.)
 - A **Google account** to sign in with.
-- Your **scenario card** (sent to you).
+- Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
   example:
   - **Windows 11:** Snipping Tool → **Record** (or **Win + Shift + R**). Turn the microphone on.
@@ -88,8 +88,12 @@ its wallets Payer, Shop and Community fund; here they're **Main**, **Recipient A
 
 ### 1.3 Switch to testnet and fund it
 
-1. Click the **globe icon** and choose **Testnet**. (Freighter starts on Mainnet, the real
-   network.)
+1. Click the account name at the top (**Account 1**), then the **gear icon** (Settings) →
+   **Network**. Open the **Current Network** drop-down and choose **Test Net**. (Freighter starts
+   on Main Net, the real network.) Then click **←** to go back.
+
+   ![Freighter's Network screen, with Test Net chosen in the Current Network drop-down](freighter-network-testnet.png)
+
 2. Click **Fund with Friendbot**. Friendbot is a free testnet faucet.
 3. Click the account name at the top (**Account 1**) → **Rename wallet**, type `Main`, and click
    **Set name**.
