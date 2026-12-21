@@ -16,7 +16,7 @@ Stellar network. Your own wallet approves everything.
 **What we want to learn.** Where you get stuck. **We are testing Paiflow, not you.** Mistakes,
 wrong turns and "I don't get this" are exactly what we need, so there is nothing to get right.
 
-**Your scenario card.** Together with this guide, we sent you a **scenario card**: a short
+**Your scenario card.** We send you a **scenario card** in a private message: a short
 real-life situation, like "a customer pays your shop; 60% goes to you and 40% to your partner".
 Every tester has a different one. You'll build a flow that does what your card says.
 
@@ -42,7 +42,7 @@ Every tester has a different one. You'll build a flow that does what your card s
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
   **Brave**, **Edge**, etc. (Freighter doesn't work in Safari or on phones.)
 - A **Google account** to sign in with.
-- Your **scenario card** (sent to you).
+- Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
   example:
   - **Windows 11:** Snipping Tool → **Record** (or **Win + Shift + R**). Turn the microphone on.
