@@ -88,8 +88,12 @@ its wallets Payer, Shop and Community fund; here they're **Main**, **Recipient A
 
 ### 1.3 Switch to testnet and fund it
 
-1. Click the **globe icon** and choose **Testnet**. (Freighter starts on Mainnet, the real
-   network.)
+1. Click the account name at the top (**Account 1**), then the **gear icon** (Settings) →
+   **Network**. Open the **Current Network** drop-down and choose **Test Net**. (Freighter starts
+   on Main Net, the real network.) Then click **←** to go back.
+
+   ![Freighter's Network screen, with Test Net chosen in the Current Network drop-down](freighter-network-testnet.png)
+
 2. Click **Fund with Friendbot**. Friendbot is a free testnet faucet.
 3. Click the account name at the top (**Account 1**) → **Rename wallet**, type `Main`, and click
    **Set name**.
