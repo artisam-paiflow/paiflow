@@ -31,13 +31,22 @@ Files:
         for every Google account once #1326 ships, and then this step goes.
 - [x] **Staging healthy** (checked 2026-12-18, version `c331c99`). `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
-- **End-to-end dry runs** on staging with a real Freighter wallet, following the PDF exactly:
+- [x] **End-to-end dry runs** on staging with a real Freighter wallet, following the PDF exactly:
   - [x] **XLM-only card C09** (done 18 December 2026): Receive 20 XLM → Split 70 / 30. Deployment
         `efcab427-5d5b-424b-8d80-5e1acea160fc` confirmed; each payment gave Recipient A exactly
         14 XLM and Recipient B exactly 6 XLM, and the deployment page showed both events. It was
         paid twice; the extra payment came from the person running the test, not from the app.
-  - [ ] **Conversion card C35** (Receive 20 XLM → convert to USDC → Split 80 / 20). Until it
-        passes, send only cards C01–C28 and hold C29–C50.
+  - [x] **Conversion card C35** (done 21 December 2026): Receive 20 XLM → convert to USDC →
+        Split 80 / 20. Deployment `a18135c9-b2a8-4f14-bd90-71a235bf589d` confirmed; the payment
+        converted 20 XLM into 11.5846335 USDC, and Recipient A received 9.2677068 USDC and
+        Recipient B 2.3169267 USDC, exactly 80 / 20. The card says "about 9.39 / 2.35": the rate
+        that day was about 0.579 USDC per XLM, against the 0.587 the cards assume.
+- [ ] **Release the conversion cards C29–C50.** Until then, send only cards C01–C28. The money
+      moves correctly, but two display bugs would mislead testers: the English Preview describes
+      only the first step, so no conversion card can reach the guide's "you're done when the
+      preview describes your card" (#1328), and Live events show the XLM paid in as the USDC paid
+      out (#1329). Once both are fixed, dry-run one card that pays a fee before converting (C41)
+      before releasing them.
 - [x] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
@@ -56,8 +65,10 @@ Files:
 5. **Account.** Testers create their own account with Google from Create account on
    `beta.app.paiflow.xyz`, so there is no login to send.
 
-The form, group and survey links are kept with the organiser, outside the repo; the survey link is
-also in the guide. Don't commit the group's invite link: anyone holding it can join.
+The sign-up form and group links are kept with the organiser, outside the repo. Don't commit either
+of them: the form's confirmation page shows the group's invite link, so anyone holding the form
+link can join the group. The survey link is the exception: it is in the guide and the PDF, because
+testers need it.
 
 ## For each tester
 
