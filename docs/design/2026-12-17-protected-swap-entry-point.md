@@ -4,7 +4,8 @@
 > step (owner decisions 3 and 12 in #1265). The splitter checks in "What D2 must check" (a
 > splitter after the swapper, its recipients, no fixed-mode splitter) therefore do not arise in
 > D2: a Swap → Split deployment keeps plain `deposit`. The "`min_out` is not far below the quote"
-> check became the floor in decision 2. See the
+> check became the floor in decision 2. "New swap flows are paid only through the protected path"
+> (in "What `min_out` protects") now holds for that shape only. See the
 > [D2 design record](./2026-12-21-verified-swap-payments.md).
 >
 > **Corrected 2026-12-18 (#1282 rollout):** the testnet SWAPPER row held `b26ca591…`, built

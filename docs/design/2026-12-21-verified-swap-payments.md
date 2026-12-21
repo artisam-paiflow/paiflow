@@ -122,10 +122,10 @@ They are summarised here so the design below can cite them. Decision 12 is new.
 | Swapper | `0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e` | Nowhere in the app (the D1 record: "Nothing checks the SWAPPER hash")                          |
 | Payer   | `dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318` | `MUTATION_V1_WASM_HASHES.PAYER` (`lib/stellar/execution-artifacts.ts:14`)                      |
 
-#1331 adds a separate **protected set** holding exactly these three hashes, one per role. The
-existing execution and mutation lists stay byte-identical: their meaning ("enforces execution v1
-policies", "enforces guarded mutation v1") is not "safe for a protected swap", and fixtures read
-them as one string per kind.
+**Proposed in this record:** #1331 adds a separate **protected set** holding exactly these three
+hashes, one per role. The existing execution and mutation lists stay byte-identical: their
+meaning ("enforces execution v1 policies", "enforces guarded mutation v1") is not "safe for a
+protected swap", and fixtures read them as one string per kind.
 
 ### Recognition: protected, legacy or refused
 
@@ -147,14 +147,16 @@ only the database row and make no RPC call.
 | 2   | Field policies in the graph (`hasExecutionPolicies`, `lib/api/v1/execution-schema.ts:114`)                                                                                                                                                                                                                                                                                        | Existing policy-v1 path, never protected   | Snapshot |
 | 3   | The graph is not **exactly** the protected shape (below), including any step after Pay (decision 12)                                                                                                                                                                                                                                                                              | Legacy                                     | Snapshot |
 | 4   | The deployment's trigger build (the deploy-transaction blueprint for the snapshot's single `DEPOSIT_TRIGGER` entry) is not `9404daa6…`, or cannot be determined                                                                                                                                                                                                                   | Legacy                                     | Snapshot |
-| 5   | `pipelineSnapshot` does not hold exactly three nodes matching the graph: `DEPOSIT_TRIGGER`, `SWAPPER`, `PAYER`, one per graph node ID, distinct valid `C…` addresses                                                                                                                                                                                                              | Refused (`wiring`)                         | Snapshot |
+| 5   | `pipelineSnapshot` does not hold exactly three nodes matching the graph: `DEPOSIT_TRIGGER`, `SWAPPER`, `PAYER`, one per graph node ID, distinct valid `C…` addresses (**proposed in this record**: decision 3 does not cover a malformed snapshot; refusing keeps it fail-closed)                                                                                                 | Refused (`wiring`)                         | Snapshot |
 | 6   | One `getLedgerEntries` read of the three contract instances (below) fails, times out or returns an inconsistent answer                                                                                                                                                                                                                                                            | Error (`UPSTREAM_RPC`), never legacy       | Ledger   |
 | 7   | Any executable hash differs from the protected set; or trigger `Asset` ≠ XLM SAC or trigger `NextSteps` ≠ [swapper]; or swapper `AssetIn` ≠ XLM SAC, `AssetOut` ≠ USDC SAC, `SlippageBps` ≠ snapshot, `Router` ≠ the environment's router, `ParentNode` ≠ trigger or `NextSteps` ≠ [payer contract]; or payer `Asset` ≠ USDC SAC, `ParentNode` ≠ swapper or `NextSteps` not empty | Refused (`wiring`)                         | Ledger   |
 | 8   | Payer `Recipient`, `Amount` or `PercentageBps` differs from the snapshot                                                                                                                                                                                                                                                                                                          | Refused (`recipient`)                      | Ledger   |
 | 9   | Otherwise                                                                                                                                                                                                                                                                                                                                                                         | Protected                                  | Ledger   |
 
-**The protected shape** (row 3 and decision 12): `graphSnapshot` parses with `FlowGraphSchema`
-and has exactly three nodes and exactly two edges:
+**The protected shape** (row 3 and decision 12): `graphSnapshot` parses with `FlowGraphSchema`,
+which first applies `migrateFlowGraph` (`lib/flows/schema.ts:224`, `:561`), as every stored-graph
+reader does, so a legacy `email_notify` node is judged after its migration. The parsed graph has
+exactly three nodes and exactly two edges:
 
 - an `on_receive` node whose asset is native XLM;
 - a `swap` node with `assetIn` native and `assetOut` USDC, compared by Stellar Asset Contract
@@ -171,16 +173,16 @@ assets, extra or disconnected nodes, Swap → Pay → Pay) is legacy at row 3, w
 **What the snapshot means at rows 7 and 8.** The expected on-chain values are the constructor
 arguments the deployment was built with: the payer node's params in `paramsSnapshot` (written by
 `flowToPipeline` at preparation, `app/api/deployments/prepare/route.ts:311`), which encode a
-full-amount Pay as `Amount` 0 and `PercentageBps` 10 000, a percentage Pay as `Amount` 0 and
-its basis points, and a fixed Pay as its amount and `PercentageBps` 0
-(`lib/flows/to-params.ts:848-888`, `lib/stellar/scval.ts:289-302`). The recipient is the
-resolved address the constructor received. The graph and `paramsSnapshot` must agree; a
-disagreement refuses under `recipient`. Next-step lists compare both `address` and `data` (the
-constructor writes `data` as the empty string, `lib/stellar/scval.ts:62-73`). The swapper's
-expected `Router` is the environment's `soroswapRouterAddress()`: the router is injected at
-deploy time and never stored in the snapshot (`lib/stellar/deploy.ts:188-195`), and SPEC §3.2
-pins it per environment. **Proposed in this record:** requiring this equality, because the
-floor is only meaningful if the quote comes from the router the swapper will call.
+full-amount Pay as `Amount` 0 and `PercentageBps` 10 000, a percentage Pay as `Amount` 0 and its
+basis points, and a fixed Pay as its amount and `PercentageBps` 0 (`lib/flows/to-params.ts:848-888`,
+`lib/stellar/scval.ts:289-302`). The recipient is the resolved address the constructor received. The
+graph and `paramsSnapshot` must agree; a disagreement refuses under `recipient` (**proposed in this
+record**). Next-step lists compare both `address` and `data` (the constructor writes `data` as the
+empty string, `lib/stellar/scval.ts:62-73`). The swapper's expected `Router` is the environment's
+`soroswapRouterAddress()`: the router is injected at deploy time and never stored in the snapshot
+(`lib/stellar/deploy.ts:188-195`), and SPEC §3.2 pins it per environment. **Proposed in this
+record:** requiring this equality, because the floor is only meaningful if the quote comes from the
+router the swapper will call.
 
 **The ledger read** (rows 6–8). One `getLedgerEntries` call over the three contract instance
 keys, following `readInstances` (`lib/stellar/execution-state.ts:86-122`): each key must appear
@@ -217,8 +219,10 @@ build is, however, recorded without an RPC call in the deployment's prepared dep
 node's `wasm_hash` and `salt` (`lib/stellar/scval.ts:306-323`), and
 `/api/deployments/:id/submit` accepts only a signed transaction with exactly that hash
 (`lib/deployments/submit.ts:180-196`). Row 4 decodes it and takes the blueprint whose salt
-yields the snapshot trigger's address (`computeContractAddress`, `lib/stellar/deploy.ts:299`).
-If the transaction is missing or cannot be decoded that way, the build is unknown and the
+equals the `salt` the snapshot stores for its trigger entry (`lib/stellar/deploy.ts:209-214`;
+stored as a serialized `Buffer`). A snapshot rebuilt by deployment recovery has no salt
+(`lib/deployments/deployment-recovery.ts:110-115`). If the transaction or the salt is missing, or
+no single blueprint matches, the build is unknown and the
 deployment is legacy, which is today's behaviour. The ledger read (row 7) still checks the
 actual executable, so a wrong answer here can only make a deployment legacy, never wrongly
 protected.
@@ -247,7 +251,7 @@ strings; ledgers are integers; Unix times are decimal strings, as in the `maxTim
 | `floor`                 | `{ slippageBps, amountStroops }`                                | `slippageBps` = min(swapper `SlippageBps`, 500); `amountStroops` from "The floor" below                                                                                                     |
 | `minOutStroops`         | string                                                          | In D2, equal to `floor.amountStroops` (decisions 1, 2)                                                                                                                                      |
 | `expiresAtLedger`       | integer                                                         | `quote.quoteLedger` + 12 (see "Expiry and time bounds")                                                                                                                                     |
-| `maxTime`               | string                                                          | `quote.requestedAt` + 55 (see "Expiry and time bounds")                                                                                                                                     |
+| `maxTime`               | string                                                          | `quote.requestedAt` + 50 (see "Expiry and time bounds")                                                                                                                                     |
 | `nonce`                 | 64 hex (32 bytes)                                               | `randomBytes(32)`, fresh per preparation                                                                                                                                                    |
 | `stateLedger`           | integer                                                         | The `latestLedger` of the recognition ledger read                                                                                                                                           |
 | `codeHashes`            | `{ trigger, swapper, payer }`, 64 hex each                      | The executables read from the ledger; equal to the protected set                                                                                                                            |
@@ -292,17 +296,22 @@ intent whose `minOutStroops` is below its `floor.amountStroops`, is refused with
 - **Ledgers in ~60 s:** 12, at the network's 5-second ledger target.
 - `expires_at_ledger = quoteLedger + 12` (decision 11). It also satisfies the contracts' window,
   now < `expires_at_ledger` ≤ now + 720, at preparation.
-- `maxTime = requestedAt + 55`, where `requestedAt` is the server's Unix second (rounded down)
+- `maxTime = requestedAt + 50`, where `requestedAt` is the server's Unix second (rounded down)
   read immediately before the quote simulation is sent. Reasoning: `quoteLedger` was the latest
   closed ledger when RPC ran the simulation, at or after `requestedAt`, so it closed no more than
-  about one ledger (5 s) before `requestedAt`. Its expected close plus 12 ledgers is therefore at
-  least `requestedAt − 5 + 60`. So `maxTime` ends no later than the expiry ledger's expected
-  close, as the D1 record requires. A lagging RPC node or slow ledgers only move the real close
-  later or earlier by seconds; if the expiry ledger arrives first, the contract refuses with
-  `Expired` and nothing moves.
+  about one ledger (5 s) before `requestedAt`. The contracts accept a transaction only in a
+  ledger before `expires_at_ledger` (`now < expires_at_ledger`), so the last ledger that can
+  include it is `quoteLedger + 11`, expected to close at least `requestedAt − 5 + 55` =
+  `requestedAt + 50`. With `maxTime` there, the time bounds stop the transaction before the
+  ledger in which the contract would refuse it, so a payer is not charged a fee for a
+  transaction that can only fail with `Expired`. This reads the D1 record's "`maxTime` ends no
+  later than the expiry ledger's expected close" strictly: no later than the close of the last
+  ledger the contract accepts. A lagging RPC node or slow ledgers move the real closes by
+  seconds; if the expiry ledger still arrives first, the contract refuses with `Expired` and
+  nothing moves.
 - `minTime` = 0. No other preconditions (ledger bounds, minimum sequence, extra signers).
 - The builder sets the time bounds explicitly (`setTimebounds(0, maxTime)`), never
-  `TimeoutInfinite`. 55 s is below the 180 s used by the other builders.
+  `TimeoutInfinite`. 50 s is below the 180 s used by the other builders.
 - Stored `maxTime` must also be in the future and at most 60 s ahead when the intent is created.
 
 ### The verifier
@@ -329,8 +338,8 @@ type VerificationResult = { ok: true } | { ok: false; check: VerificationCheck; 
 /** One implementation per flow type. D2 implements "receive_swap_pay". */
 interface FlowPaymentVerifier<Intent, LedgerState> {
   readonly flowType: string;
-  /** Rows 1–5: database row only, never RPC. */
-  recognise(deployment: Deployment): "legacy" | "candidate" | Refusal;
+  /** Rows 1–5: database row only, never RPC. Rows 1–2 keep their existing paths. */
+  recognise(deployment: Deployment): "conditional" | "policy" | "legacy" | "candidate" | Refusal;
   /** Rows 6–8 input: one ledger read. */
   readState(deployment: Deployment): Promise<LedgerState>;
   /** recipient, wiring: ledger state against the snapshot and, when given, the intent. */
@@ -345,7 +354,10 @@ interface FlowPaymentVerifier<Intent, LedgerState> {
 Domain code lives under `lib/swap-payments/` (schema, recognition, verifier, persistence,
 service); RPC code under `lib/stellar/` (ledger read, quote variant, builder, simulation helper).
 Checks run in a fixed order, and the first failure is reported, so each altered transaction has
-one predictable check name.
+one predictable check name. At preparation the order is `wiring`, `recipient` (the ledger read,
+before anything is built), then the table's transaction checks from `amount` to `floor`. At
+submission it is the transaction checks from `amount` to `floor`, then `envelope`, then, inside
+`assertEligible`, `wiring`, `recipient` and `simulation` (see "Submission").
 
 | Check         | What it compares                                                                                                                                                                                | Preparation | Submission (first send)               |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------- |
@@ -355,7 +367,7 @@ one predictable check name.
 | `tokens`      | Argument 2 equals `asset`; argument 6 equals `assetOut`                                                                                                                                         | Yes         | Yes                                   |
 | `minimum`     | Argument 7 is an i128 equal to `minOutStroops`                                                                                                                                                  | Yes         | Yes                                   |
 | `expiry`      | Argument 5 is a u32 equal to `expiresAtLedger`; `expiresAtLedger` = `quoteLedger` + 12 and in (`stateLedger`, `stateLedger` + 720]. At submission also: the first send happens before `maxTime` | Yes         | Yes                                   |
-| `time_bounds` | The transaction has time bounds, `minTime` 0, `maxTime` equal to the intent's, `maxTime` ≤ `requestedAt` + 55, no other preconditions                                                           | Yes         | Yes                                   |
+| `time_bounds` | The transaction has time bounds, `minTime` 0, `maxTime` equal to the intent's, `maxTime` ≤ `requestedAt` + 50, no other preconditions                                                           | Yes         | Yes                                   |
 | `auth`        | Exactly the tree below                                                                                                                                                                          | Yes         | Yes                                   |
 | `floor`       | "The floor": the stored floor against the formula (preparation) and `minOutStroops` ≥ `floor.amountStroops`                                                                                     | Yes         | Yes, stored floor only                |
 | `envelope`    | The transaction hash equals the intent's prepared `txHash` (catches fee, memo, sequence, resources, footprint and anything else the field checks do not cover)                                  | No          | Yes                                   |
@@ -387,7 +399,7 @@ This is the whole tree the contracts produce: `payer.require_auth()` in `execute
 root; `transfer_exact(asset, payer, trigger, amount)` calls `transfer`, the only nested call the
 payer authorizes (`contracts/execution-v1.rs:472-490`). The trigger → swapper transfer and the
 swapper's `parent.require_auth()` are satisfied by the invoking contract; the swapper
-pre-authorizes the router's transfer itself (`contracts/actions/swapper/src/lib.rs:157-180`); the
+pre-authorizes the router's transfer itself (`contracts/actions/swapper/src/lib.rs:356-368`); the
 payer's `require_parent` is satisfied by the swapper as invoker. None needs an entry.
 
 ### Storage: `swap.execute`
@@ -411,7 +423,9 @@ and the signed-transaction kind reuses existing enum values.
 `payment.execute` before it parses it (`lib/api/v1/execution-intent.ts:45`,
 `lib/api/v1/conditional-execution-intent.ts:24`, `lib/hosted-execution/service.ts:83`, and
 `readControlIntent(…, "payment.execute")` in `lib/api/v1/execution-payments.ts:137`), so a
-`swap.execute` row is never parsed as a policy intent. `mutationIntent` would mislead, and a new
+`swap.execute` row is never used as a policy intent. (The hosted receipt check `safeParse`s the
+column before its action check, `lib/hosted-execution/service.ts:79`; a swap intent simply fails
+that parse, and swap rows carry no hosted key anyway.) `mutationIntent` would mislead, and a new
 column needs a migration. The code hashes live inside the intent, so `executionArtifacts` stays
 empty.
 
@@ -459,26 +473,36 @@ protected-capable deployment never has.
 
 Decision 7. An intent Paiflow never sent stays `PREPARED` (`submitControlIntent` moves it to
 `SUBMITTING` before sending). The existing control-intent cron selects only intents with a
-`SignedTransaction` row (`lib/stellar/reconcile-control-intents.ts:37-50`), so it never sees an
-unsent one.
+`SignedTransaction` row and acts only on stored proof of finality
+(`lib/stellar/reconcile-control-intents.ts:37-78`, `:96-100`), so it never sees an unsent one, and
+it never expires a sent one that did not land.
 
-**Proposed in this record:** a new bounded batch, `expireUnsentSwapIntents()` in
+**Proposed in this record:** a new bounded batch, `reconcileExpiredSwapIntents()` in
 `lib/stellar/`, run from the existing `reconcile-transactions` cron
 (`app/api/cron/reconcile-transactions/route.ts`) after `reconcileControlIntents()`, with its own
 `CRON_LIMITS` entry (`lib/cron/config.ts`; batch 20, budget 2 s). It:
 
 - selects, in SQL and before `LIMIT`, `swap.execute` intents on this network in state `PREPARED`
-  whose `maxTime` (cast to bigint) is in the past, whose deployment is `ACTIVE` (retirement
-  reconciles its own, `lib/deployments/retirement.ts:213-222`), and whose `finalityNextCheckAt`
-  is due, oldest first (index `[network, finalityNextCheckAt, id]`);
+  or `SUBMITTING` whose `maxTime` (cast to bigint) is in the past, whose deployment is `ACTIVE`
+  (retirement reconciles its own, `lib/deployments/retirement.ts:213-222`), and whose
+  `finalityNextCheckAt` is due, oldest first (index `[network, finalityNextCheckAt, id]`).
+  `SUBMITTING` is included because a swap intent has no caller-facing reconcile route (see "API
+  behaviour"): without it, a sent transaction that never landed would stay open until
+  retirement;
 - claims each row by moving `finalityNextCheckAt` one minute ahead, as
   `reconcileControlIntents` does (`:86-91`), inside `runDeploymentWork`;
 - calls `reconcileControlIntent(id, deploymentId, "swap.execute")`
-  (`lib/api/v1/control-intent.ts:268-314`). That marks the intent `EXPIRED` only when
+  (`lib/api/v1/control-intent.ts:268-314`). That records the real result if the transaction
+  landed (including one the payer broadcast themselves), marks the intent `EXPIRED` only when
   `allowanceHasExpired` proves it (`lib/stellar/allowance-status.ts:6-68`: a ledger closed after
-  `maxTime`, and RPC history covering `preparationLedger` to `maxTime`); records the real result
-  if the payer broadcast the transaction themselves; and otherwise leaves it `PREPARED` to be
-  retried. An RPC error leaves it `PREPARED`.
+  `maxTime`, and RPC history covering `preparationLedger` to `maxTime`), and otherwise leaves it
+  as it was, to be retried;
+- catches every error per row, as `reconcileControlIntents` does (`:94-130`), and counts it.
+  `reconcileControlIntent` throws `UPSTREAM_RPC` when RPC is unavailable, and
+  `runDeploymentWork` passes on everything except `CONFLICT` and `NOT_FOUND`
+  (`lib/deployments/service-work.ts:137-150`), so one RPC failure must not end the batch or skip
+  the steps after it in the shared cron (service transactions, outbox, request history,
+  retirements, `app/api/cron/reconcile-transactions/route.ts:21-39`).
 
 It never expires by timeout alone, never submits, and runs every minute, well inside the RPC
 history window, because an unproven intent blocks retirement.
@@ -492,7 +516,8 @@ API `POST /api/v1/deployments/:id/execute` and the app prepare route share one s
    `recipient`); RPC failure → `UPSTREAM_RPC`.
 3. Load the payer's account (the payer is source, signer and fee payer).
 4. Read `requestedAt`, then the quote and `quoteLedger`. `quoteLedger` must be ≥ `stateLedger`;
-   otherwise the RPC answers are inconsistent and the preparation fails with `UPSTREAM_RPC`.
+   otherwise the RPC answers are inconsistent and the preparation fails with `UPSTREAM_RPC`
+   (**proposed in this record**).
 5. Compute the floor, `min_out` (= floor in D2), `expires_at_ledger`, `maxTime` and a fresh nonce.
 6. Build one `execute_swap_v1` call, explicit fee (`BASE_FEE` before assembly), time bounds as
    above; simulate; `rpc.assembleTransaction(tx, sim).build()`.
@@ -582,9 +607,9 @@ not a guarantee; the contract's own `min_out` and expiry checks remain the prote
 - **Submit response** — the `TransactionStatus` shape `submitControlIntent` returns (`txHash`,
   `network`, `status`, optional `ledger` and `error`, `lib/api/v1/schema.ts:218-224`), which SDK
   0.3.0 parses (`packages/sdk/src/payment.ts:94-104`), with `wait=true` and `wait=false`.
-- **Reconcile.** `execute/reconcile` stays `payment.execute` only; swap intents are reconciled by
-  the cron above. A payer with an unknown outcome resubmits the same signed transaction, which
-  returns its status (step 3 of "Submission").
+- **Reconcile.** `execute/reconcile` stays `payment.execute` only; swap intents, unsent or sent,
+  are reconciled by the cron above once their `maxTime` has passed. A payer with an unknown outcome
+  resubmits the same signed transaction, which returns its status (step 3 of "Submission").
 
 ### Errors
 
@@ -692,7 +717,7 @@ Checked against `develop` at `b172509d`:
    one-open-intent-per-node rule is at `:228-241` (not `:222-235`); the `actions` map ends at
    `:61`; in `control-submission.ts` the signed kind is at `:71-76` and the audit action at
    `:88-93`, inside the claim at `:59-113`; `contracts/actions/payer/src/lib.rs`'s
-   `execute_payment` is now at `:417-450`. The others cited in #1330–#1335 are current:
+   `execute_payment` is now at `:417-453`. The others cited in #1330–#1335 are current:
    `soroswap.ts:180`, `contract-read.ts:71-145`, `execution-payments.ts:192-211`,
    `payment.ts:74-78`, `control-finality.ts:22-37`, `reconcile-control-intents.ts:47-50`,
    `retirement.ts:125`, `middleware.ts:32`, `control-submission.ts:41-46`.
@@ -717,21 +742,21 @@ Checked against `develop` at `b172509d`:
 Each check needs a valid transaction accepted and an altered or mismatched one rejected, on both
 paths (SOW §6.1 D2). Where each is tested:
 
-| What                                                                                                             | Test                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Swap intent schema, realistic and adversarial                                                                    | #1331                                                                                  |
-| Recognition: every table row, Swap → Pay → Pay legacy, payer `NextSteps` non-empty refused, RPC failure an error | #1331 (mocked RPC; rows 1–5 assert no RPC call)                                        |
-| `amount`, `tokens`, `minimum`, `expiry`, `time_bounds`, `auth` at preparation                                    | #1332, one altered transaction each                                                    |
-| `recipient`, `wiring` (code hashes included)                                                                     | #1331 through #1332                                                                    |
-| `floor` (cap and deployment value; floor − 1; stored intent below its floor)                                     | #1332                                                                                  |
-| `envelope` (raised fee, added memo)                                                                              | #1332, then on both paths                                                              |
-| `simulation` (failure, shortfall, RPC error)                                                                     | #1332 helper; #1333 and #1334: `sendTransaction` never called, intent stays `PREPARED` |
-| Every check again at submission, before sending                                                                  | #1333 (API), #1334 (app)                                                               |
-| No stored intent → refused, no RPC call                                                                          | #1333 (API, SOW §6.1), #1334 (app)                                                     |
-| Sent intent returns its status, no simulation                                                                    | #1333, #1334                                                                           |
-| Plain `deposit` to a protected-capable deployment refused (API)                                                  | #1333                                                                                  |
-| Unsent intent expired only with the proof                                                                        | #1333                                                                                  |
-| SDK 0.3.0 parses prepare and submit responses                                                                    | #1333                                                                                  |
-| Unchanged: Receive → Pay (no new RPC call), old swap deployments, Swap → Split, policy, conditional              | #1333 regressions                                                                      |
-| `execute_swap_v1` refused by existing submission routes                                                          | #1333, as regressions of existing allowlists, not claimed as new                       |
-| §6.3 "Altered or mismatched swap transactions submitted to RPC: 0"                                               | The submission tests above assert `sendTransaction` is never called on a refusal       |
+| What                                                                                                             | Test                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Swap intent schema, realistic and adversarial                                                                    | #1331                                                                                                                                                                                                      |
+| Recognition: every table row, Swap → Pay → Pay legacy, payer `NextSteps` non-empty refused, RPC failure an error | #1331 (mocked RPC; rows 1–5 assert no RPC call)                                                                                                                                                            |
+| `amount`, `tokens`, `minimum`, `expiry`, `time_bounds`, `auth` at preparation                                    | #1332, one altered transaction each                                                                                                                                                                        |
+| `recipient`, `wiring` (code hashes included)                                                                     | #1331 through #1332                                                                                                                                                                                        |
+| `floor` (cap and deployment value; floor − 1; stored intent below its floor)                                     | #1332                                                                                                                                                                                                      |
+| `envelope` (raised fee, added memo)                                                                              | #1332, then on both paths                                                                                                                                                                                  |
+| `simulation` (failure, shortfall, RPC error)                                                                     | #1332 helper; #1333 and #1334: `sendTransaction` never called, intent stays `PREPARED`                                                                                                                     |
+| Every check again at submission, before sending                                                                  | #1333 (API), #1334 (app)                                                                                                                                                                                   |
+| No stored intent → refused, no RPC call                                                                          | #1333 (API, SOW §6.1), #1334 (app)                                                                                                                                                                         |
+| Sent intent returns its status, no simulation                                                                    | #1333, #1334                                                                                                                                                                                               |
+| Plain `deposit` to a protected-capable deployment refused (API)                                                  | #1333                                                                                                                                                                                                      |
+| An intent past `maxTime` (unsent, or sent and not landed) expired only with the proof                            | #1333                                                                                                                                                                                                      |
+| SDK 0.3.0 parses prepare and submit responses                                                                    | #1333                                                                                                                                                                                                      |
+| Unchanged: Receive → Pay (no new RPC call), old swap deployments, Swap → Split, policy, conditional              | #1333 regressions                                                                                                                                                                                          |
+| `execute_swap_v1` refused by existing submission routes                                                          | #1333, as regressions of existing allowlists, not claimed as new                                                                                                                                           |
+| §6.3 "Altered or mismatched swap transactions submitted to RPC: 0"                                               | Altered transactions are refused before any RPC call, so the tests assert no RPC call at all; `assertEligible` refusals (live `wiring`/`recipient`, `simulation`) assert `sendTransaction` is never called |
