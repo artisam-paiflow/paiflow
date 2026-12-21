@@ -1,5 +1,12 @@
 # Protected swap: a payer-signed minimum and quote expiry
 
+> **Note 2026-12-21 (#1330):** D2 protects Receive XLM → Swap → Pay only, with Pay as the last
+> step (owner decisions 3 and 12 in #1265). The splitter checks in "What D2 must check" (a
+> splitter after the swapper, its recipients, no fixed-mode splitter) therefore do not arise in
+> D2: a Swap → Split deployment keeps plain `deposit`. The "`min_out` is not far below the quote"
+> check became the floor in decision 2. See the
+> [D2 design record](./2026-12-21-verified-swap-payments.md).
+>
 > **Corrected 2026-12-18 (#1282 rollout):** the testnet SWAPPER row held `b26ca591…`, built
 > from `e8b0cd42` (public mirror `653d79ac`), not `e9482ff0…` (`e8b0cd42~1`, public
 > `882dda28`) as "Building and registering" says. The two
