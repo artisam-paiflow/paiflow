@@ -9,7 +9,8 @@ and remaining security/device trackers distinct; none closes by implication.
 
 ## Artifact coexistence
 
-Legacy `ContractTemplate` has one row per kind/network. Conditional Receive, Pay,
+Legacy `ContractTemplate` has one active row per kind/network (replaced builds may stay
+registered alongside it as retained rows, #1307). Conditional Receive, Pay,
 Split and Router binaries have distinct reviewed hashes. Replacing the old slots
 would disrupt v1 availability and template publication fingerprints. The new
 `ConditionalArtifactSet` stores a separate network/version2 configuration, all four

@@ -74,7 +74,23 @@ export async function recordTransactionOutcome(
 ) {
   try {
     let confirmedDeploymentId: string | null = null;
+    const terminal = TERMINAL_OUTCOMES.includes(outcome);
     const changed = await db.$transaction(async (tx) => {
+      // Finality must always be recorded (#1257). Take the row lock the UPDATE below
+      // takes (FOR NO KEY UPDATE), but before the read. Resend reservations and other
+      // outcome writes for this hash then wait for this transaction, so neither
+      // submissionRevision nor outcome/outcomeRevision can change between the read and
+      // the compare-and-set: it cannot lose, and the retries never run out. The lock
+      // alone suffices; the compare-and-set is unchanged. A row already CONFIRMED or
+      // FAILED is not locked: no writer moves a terminal row back, so the read still
+      // sees it terminal and canTransition refuses the write, as before.
+      if (terminal)
+        await tx.$queryRaw`
+          SELECT 1 FROM "SignedTransaction"
+          WHERE "txHash" = ${txHash.toLowerCase()}
+            AND "outcome" IS DISTINCT FROM 'CONFIRMED'
+            AND "outcome" IS DISTINCT FROM 'FAILED'
+          FOR NO KEY UPDATE`;
       for (let retries = 0; retries < 5; retries++) {
         const row = await tx.signedTransaction.findUnique({
           where: { txHash: txHash.toLowerCase() },
@@ -86,7 +102,7 @@ export async function recordTransactionOutcome(
           row.network !== env().STELLAR_NETWORK ||
           (details.executionOnly && row.kind === "DEPLOY") ||
           (details.deploymentId && row.deploymentId !== details.deploymentId) ||
-          (!TERMINAL_OUTCOMES.includes(outcome) &&
+          (!terminal &&
             ((details.submissionAttempt !== undefined &&
               details.submissionAttempt !== row.submissionRevision &&
               !(
@@ -126,11 +142,7 @@ export async function recordTransactionOutcome(
           return false;
         if (details.failureCode === "CONTROL_EXPIRED" && !provenExpiry) return false;
         // Expiry proof is immutable finality, not an ordinary queue rejection.
-        if (
-          row.outcome === "REJECTED" &&
-          row.failureCode === "CONTROL_EXPIRED" &&
-          !TERMINAL_OUTCOMES.includes(outcome)
-        )
+        if (row.outcome === "REJECTED" && row.failureCode === "CONTROL_EXPIRED" && !terminal)
           return false;
         // Queued acceptance is positive same-hash evidence, even when an older send
         // answers late. Enrich terminal rows without reopening their lifecycle.
@@ -175,10 +187,7 @@ export async function recordTransactionOutcome(
             ...(outcome === "CONFIRMED" ? { confirmedAt: now } : {}),
             ...(outcome === "FAILED" ? { failedAt: now } : {}),
             ...(outcome === "REJECTED" ? { rejectedAt: now } : {}),
-            nextCheckAt:
-              TERMINAL_OUTCOMES.includes(outcome) || provenExpiry
-                ? null
-                : new Date(Date.now() + 30_000),
+            nextCheckAt: terminal || provenExpiry ? null : new Date(Date.now() + 30_000),
           },
         });
         if (!count) continue;

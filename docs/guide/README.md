@@ -63,8 +63,10 @@ Press **DEPLOY**. The review page shows what will be created and a **TESTNET** c
 
 When it confirms, the deployment page lists the contract addresses and links the deploy transaction.
 On stellar.expert, that transaction shows the factory call and the three contracts it created, each
-running one of Paiflow's fixed template binaries. The swapper's is
-[WASM `e9482ff0…b23d1a`](https://api.stellar.expert/explorer/testnet/wasm/e9482ff07fcf4791aa3f8deebeda6159081a04f13e8ac63c28e91b7f80b23d1a).
+running one of Paiflow's fixed template binaries. A swap flow deployed since 18 December 2026
+runs the swapper
+[WASM `0d39bd89…4be78e`](https://api.stellar.expert/explorer/testnet/wasm/0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e);
+an older flow keeps the binary it was deployed with.
 
 ## 3. Run it from the app
 

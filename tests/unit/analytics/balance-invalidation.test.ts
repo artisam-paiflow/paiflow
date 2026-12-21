@@ -13,6 +13,7 @@ vi.mock("@/lib/db", () => ({
   db: {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       const result = await fn({
+        $queryRaw: async () => [],
         signedTransaction: { findUnique: async () => state.row, updateMany: state.update },
         deployment: { findUnique: async () => ({ flowId: "f" }) },
       });

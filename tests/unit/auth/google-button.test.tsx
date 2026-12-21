@@ -2,8 +2,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GoogleButton from "@/components/auth/google-button";
+import GoogleSignupForm from "@/components/auth/google-signup-form";
 import LoginForm from "@/components/auth/login-form";
 import { googleErrorMessage } from "@/lib/auth/google-messages";
+import { PRIVACY_URL, TERMS_URL } from "@/lib/auth/terms";
 const signIn = vi.hoisted(() => vi.fn());
 vi.mock("next-auth/react", () => ({ signIn }));
 afterEach(() => {
@@ -11,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 describe("Google sign-in UI", () => {
   it("offers Google beside password sign-in and does not require password fields for Google", async () => {
@@ -61,84 +63,161 @@ describe("Google sign-in UI", () => {
   });
 });
 
-describe("Google code modal", () => {
-  beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = function () {
-      this.setAttribute("open", "");
-    };
-    HTMLDialogElement.prototype.close = function () {
-      this.removeAttribute("open");
-      this.dispatchEvent(new Event("close"));
-    };
-  });
-  it("shows the code field immediately on the signup screen and continues after validation", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
+describe("Complete your signup form (#1293)", () => {
+  function respond(status: number, body: unknown) {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: status < 300,
+      status,
+      json: async () => body,
+    });
     vi.stubGlobal("fetch", fetchMock);
-    render(<GoogleButton signup codeScreen from="/flows/new" />);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(signIn).not.toHaveBeenCalled();
-    await userEvent.type(screen.getByLabelText("Access code"), "organizer-code");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    return fetchMock;
+  }
+  function stubLocation() {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, origin: window.location.origin, assign });
+    return assign;
+  }
+  function sent(fetchMock: ReturnType<typeof vi.fn>) {
+    return JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+  }
+  it("creates the account and signs in with the ticket, with no Google step", async () => {
+    const fetchMock = respond(201, { data: { ticket: "one-use-ticket" } });
+    signIn.mockResolvedValueOnce({ error: undefined });
+    const assign = stubLocation();
+    render(<GoogleSignupForm codeRequired suggestedUsername="maria.santos" from="/flows" />);
+    expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Access code"), " event-code ");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google/signup",
-      expect.objectContaining({ body: JSON.stringify({ code: "organizer-code" }) }),
+      expect.objectContaining({ method: "POST" }),
     );
-    expect(signIn).toHaveBeenCalledWith("google", { redirectTo: "/flows/new" });
+    expect(sent(fetchMock)).toEqual({
+      code: "event-code",
+      username: "maria.santos",
+      acceptTerms: true,
+    });
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(signIn).toHaveBeenCalledWith("credentials", {
+      passkeyTicket: "one-use-ticket",
+      redirect: false,
+    });
+    expect(assign).toHaveBeenCalledWith("/flows");
   });
-  it("lets a new user edit the email suggestion before continuing", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
-    vi.stubGlobal("fetch", fetchMock);
-    render(<GoogleButton signup codeScreen suggestedUsername="maria.santos" />);
-    const input = screen.getByLabelText("Username");
-    await userEvent.clear(input);
-    await userEvent.type(input, "maria.private");
-    await userEvent.type(screen.getByLabelText("Access code"), "code");
-    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/auth/google/signup",
-      expect.objectContaining({
-        body: JSON.stringify({ code: "code", username: "maria.private" }),
-      }),
+  it("asks only for a username and the terms when codes are off, and allows an edited name", async () => {
+    const fetchMock = respond(201, { data: { ticket: "t" } });
+    signIn.mockResolvedValueOnce({});
+    const assign = stubLocation();
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    const username = screen.getByLabelText("Username");
+    await userEvent.clear(username);
+    await userEvent.type(username, "maria.builds");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(sent(fetchMock)).toEqual({ username: "maria.builds", acceptTerms: true });
+    expect(assign).toHaveBeenCalledWith("/dashboard");
+  });
+  it("links the Terms and Privacy Policy and sends nothing until the box is ticked", async () => {
+    const fetchMock = respond(201, { data: { ticket: "t" } });
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    expect(screen.getByRole("link", { name: /Terms of Service/ }).getAttribute("href")).toBe(
+      TERMS_URL,
     );
+    expect(screen.getByRole("link", { name: /Privacy Policy/ }).getAttribute("href")).toBe(
+      PRIVACY_URL,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(
+      screen.getByText("Accept the Terms of Service and Privacy Policy to continue."),
+    ).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
-  it("opens the code modal before OAuth and automatically continues after server validation", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => ({ data: { ok: true } }) });
-    vi.stubGlobal("fetch", fetchMock);
-    render(<GoogleButton signup />);
-    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+  it("checks the username and code on the client before sending", async () => {
+    const fetchMock = respond(201, { data: { ticket: "t" } });
+    render(<GoogleSignupForm codeRequired suggestedUsername="" />);
+    await userEvent.type(screen.getByLabelText("Username"), "a b");
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(screen.getByText("Enter the access code from your organizer.")).toBeTruthy();
+    expect(screen.getByLabelText("Username").getAttribute("aria-invalid")).toBe("true");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("shows the server's field error next to the field and lets the person retry", async () => {
+    respond(422, {
+      error: {
+        code: "VALIDATION",
+        message: "This username is taken. Choose another.",
+        fields: { username: ["This username is taken. Choose another."] },
+      },
+    });
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(screen.getByText("This username is taken. Choose another.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "CREATE ACCOUNT" })).toBeTruthy();
     expect(signIn).not.toHaveBeenCalled();
-    const input = screen.getByLabelText("Access code");
-    await userEvent.type(input, "hackathon-code");
-    await userEvent.click(screen.getAllByRole("button", { name: "Continue with Google" })[1]!);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/auth/google/signup",
-      expect.objectContaining({ body: JSON.stringify({ code: "hackathon-code" }) }),
-    );
-    expect(signIn).toHaveBeenCalledWith("google", { redirectTo: "/dashboard" });
   });
-  it("keeps expired/disabled code feedback in the modal and does not start OAuth", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: false,
-        json: async () => ({
-          error: { message: "This code is disabled. Ask your organizer for a new code." },
-        }),
-      }),
-    );
-    render(<GoogleButton signup />);
-    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
-    await userEvent.type(screen.getByLabelText("Access code"), "disabled-code");
-    await userEvent.click(screen.getAllByRole("button", { name: "Continue with Google" })[1]!);
-    expect(screen.getByRole("alert").textContent).toContain("disabled");
-    expect(signIn).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+  it("grows the code field when codes were switched on after the page loaded", async () => {
+    respond(422, {
+      error: {
+        code: "VALIDATION",
+        message: "Enter the access code from your organizer.",
+        fields: { code: ["Enter the access code from your organizer."] },
+      },
+    });
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    expect(screen.queryByLabelText("Access code")).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    const codeField = screen.getByLabelText("Access code");
+    expect(screen.getByText("Enter the access code from your organizer.")).toBeTruthy();
+    expect(document.activeElement).toBe(codeField);
+    const fetchMock = respond(201, { data: { ticket: "t" } });
+    signIn.mockResolvedValueOnce({});
+    stubLocation();
+    await userEvent.type(codeField, "event-code");
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(sent(fetchMock)).toMatchObject({ code: "event-code" });
+  });
+  it("moves focus to the field the server refused, so its error is announced", async () => {
+    respond(422, {
+      error: {
+        code: "VALIDATION",
+        message: "This username is taken. Choose another.",
+        fields: { username: ["This username is taken. Choose another."] },
+      },
+    });
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    const username = screen.getByLabelText("Username");
+    expect(document.activeElement).toBe(username);
+    expect(username.getAttribute("aria-describedby")).toBe("google-username-error");
+  });
+  it.each([404, 409])(
+    "offers Continue with Google again when the pending sign-up cannot continue (%i)",
+    async (status) => {
+      respond(status, { error: { message: "Your Google sign-in has expired." } });
+      render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+      await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+      await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+      expect(screen.getByRole("alert").textContent).toContain("expired");
+      expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "CREATE ACCOUNT" })).toBeNull();
+    },
+  );
+  it("sends the person through Google if the ticket sign-in fails after creation", async () => {
+    respond(201, { data: { ticket: "t" } });
+    signIn.mockResolvedValueOnce({ error: "CredentialsSignin" });
+    const assign = stubLocation();
+    render(<GoogleSignupForm codeRequired={false} suggestedUsername="maria.santos" />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(screen.getByRole("alert").textContent).toContain("Your account was created");
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
   });
 });

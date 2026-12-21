@@ -454,13 +454,20 @@ describe("revisioned submission evidence", () => {
       Array.from({ length: 8 }, () => beginTransactionSubmission(signer.txHash)),
     );
     expect([...revisions].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    await Promise.all([
-      ...Array.from({ length: 8 }, () => beginTransactionSubmission(signer.txHash)),
-      recordTransactionOutcome(signer.txHash, "CONFIRMED", { ledger: 123 }),
-    ]);
+    const confirmed = recordTransactionOutcome(signer.txHash, "CONFIRMED", { ledger: 123 });
+    const concurrent = await Promise.all(
+      Array.from({ length: 8 }, () => beginTransactionSubmission(signer.txHash)),
+    );
+    expect(await confirmed).toBe(true);
+    expect([...concurrent].sort((a = 0, b = 0) => a - b)).toEqual([9, 10, 11, 12, 13, 14, 15, 16]);
     expect(
       await db.signedTransaction.findUniqueOrThrow({ where: { txHash: signer.txHash } }),
-    ).toMatchObject({ outcome: "CONFIRMED", ledger: 123, submissionRevision: 16 });
+    ).toMatchObject({
+      outcome: "CONFIRMED",
+      ledger: 123,
+      submissionRevision: 16,
+      outcomeRevision: 1,
+    });
   });
   it("does not claim historical or untracked callers when allocating submission evidence", async () => {
     const signer = envelope();
@@ -483,5 +490,188 @@ describe("revisioned submission evidence", () => {
       trackingVersion: null,
       outcome: null,
     });
+  });
+});
+
+/**
+ * #1257: makes the race between recordTransactionOutcome's read and its write
+ * deterministic. After every `signedTransaction.findUnique` inside the outcome
+ * transaction, `competing` runs on its own pool connection and the read returns
+ * only once that write has committed or is blocked by the outcome transaction.
+ */
+function interleaveAfterOutcomeRead(competing: () => Promise<unknown>) {
+  const started: Promise<unknown>[] = [];
+  const original = db.$transaction.bind(db) as (
+    fn: (tx: unknown) => Promise<unknown>,
+    options?: unknown,
+  ) => Promise<unknown>;
+  // Only the first (outcome) transaction is interleaved; competing writers run unhooked.
+  vi.spyOn(db, "$transaction").mockImplementationOnce(((
+    fn: (tx: unknown) => Promise<unknown>,
+    options?: unknown,
+  ) =>
+    original(async (tx) => {
+      const [{ pid }] = await (tx as { $queryRaw: typeof db.$queryRaw }).$queryRaw<
+        [{ pid: number }]
+      >`SELECT pg_backend_pid() AS pid`;
+      return fn(
+        new Proxy(tx as object, {
+          get(target, property, receiver) {
+            const model: unknown = Reflect.get(target, property, receiver);
+            if (property !== "signedTransaction") return model;
+            return new Proxy(model as object, {
+              get(delegate, method, delegateReceiver) {
+                const query: unknown = Reflect.get(delegate, method, delegateReceiver);
+                if (method !== "findUnique" || typeof query !== "function") return query;
+                return async (...args: unknown[]) => {
+                  const row: unknown = await query.apply(delegate, args);
+                  const write = competing();
+                  started.push(write);
+                  await committedOrBlocked(write, pid);
+                  return row;
+                };
+              },
+            });
+          },
+        }),
+      );
+    }, options)) as unknown as typeof db.$transaction);
+  return started;
+}
+/** `outcomePid` is the outcome transaction's backend; only a session it blocks counts. */
+async function committedOrBlocked(write: Promise<unknown>, outcomePid: number) {
+  let settled = false;
+  void write.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
+  // Below Vitest's and Prisma's 5 s timeouts, so a stall fails here with this message.
+  const deadline = Date.now() + 3_000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (settled) return;
+    const [waiting] = await db.$queryRaw<{ count: bigint }[]>`
+      SELECT count(*) AS count FROM pg_stat_activity
+      WHERE ${outcomePid}::int = ANY(pg_blocking_pids(pid))`;
+    if (waiting && waiting.count > 0n) return;
+  }
+  throw new Error("competing write neither committed nor was blocked by the outcome transaction");
+}
+describe("terminal outcomes under concurrent resubmission bookkeeping (#1257)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  async function tracked() {
+    const user = await account();
+    const signer = envelope();
+    await recordSignedTransaction({ signer, kind: "TRIGGER", network: "testnet", userId: user.id });
+    return { user, signer };
+  }
+  for (const [outcome, details] of [
+    ["CONFIRMED", { ledger: 321 }],
+    ["FAILED", { ledger: 321, failureCode: "ONCHAIN_FAILED" }],
+  ] as const) {
+    it(`records ${outcome} even when a resend is reserved after every read`, async () => {
+      const { user, signer } = await tracked();
+      await beginTransactionSubmission(signer.txHash);
+      const resends = interleaveAfterOutcomeRead(() => beginTransactionSubmission(signer.txHash));
+      const changed = await recordTransactionOutcome(signer.txHash, outcome, details);
+      vi.restoreAllMocks();
+      const revisions = await Promise.all(resends);
+      expect(changed).toBe(true);
+      // Bookkeeping is never lost: every reserved resend kept a unique, increasing revision.
+      expect(revisions).toEqual(revisions.map((_, i) => i + 2));
+      expect(
+        await db.signedTransaction.findUniqueOrThrow({ where: { txHash: signer.txHash } }),
+      ).toMatchObject({
+        outcome,
+        ledger: 321,
+        failureCode: outcome === "FAILED" ? "ONCHAIN_FAILED" : null,
+        nextCheckAt: null,
+        outcomeRevision: 1,
+        submissionRevision: 1 + revisions.length,
+      });
+      expect(
+        await db.analyticsDelivery.count({
+          where: { distinctId: user.id, event: "transaction_outcome" },
+        }),
+      ).toBe(1);
+    });
+  }
+  it("records CONFIRMED even when send outcomes change after every read", async () => {
+    const { user, signer } = await tracked();
+    const attempt = await beginTransactionSubmission(signer.txHash);
+    let writes = 0;
+    const flips = interleaveAfterOutcomeRead(() =>
+      recordTransactionOutcome(signer.txHash, writes++ % 2 ? "ACCEPTED" : "UNRESOLVED", {
+        submissionAttempt: attempt,
+        failureCode: "RPC_UNAVAILABLE",
+      }),
+    );
+    const changed = await recordTransactionOutcome(signer.txHash, "CONFIRMED", { ledger: 321 });
+    vi.restoreAllMocks();
+    // Waiting send outcomes find finality and cannot reopen it.
+    expect(await Promise.all(flips)).toEqual(flips.map(() => false));
+    expect(changed).toBe(true);
+    expect(
+      await db.signedTransaction.findUniqueOrThrow({ where: { txHash: signer.txHash } }),
+    ).toMatchObject({ outcome: "CONFIRMED", ledger: 321, outcomeRevision: 1 });
+    expect(
+      await db.analyticsDelivery.count({
+        where: { distinctId: user.id, event: "transaction_outcome" },
+      }),
+    ).toBe(1);
+  });
+  it("still lets a resend reserved between read and write defeat a stale non-terminal send outcome", async () => {
+    const { signer } = await tracked();
+    const attempt = await beginTransactionSubmission(signer.txHash);
+    const resends = interleaveAfterOutcomeRead(() => beginTransactionSubmission(signer.txHash));
+    const changed = await recordTransactionOutcome(signer.txHash, "UNRESOLVED", {
+      submissionAttempt: attempt,
+      failureCode: "RPC_UNAVAILABLE",
+    });
+    vi.restoreAllMocks();
+    await Promise.all(resends);
+    expect(changed).toBe(false);
+    expect(
+      await db.signedTransaction.findUniqueOrThrow({ where: { txHash: signer.txHash } }),
+    ).toMatchObject({ outcome: "RECEIVED", outcomeRevision: 0 });
+  });
+  it("still rejects a non-terminal read taken before a resend", async () => {
+    const { signer } = await tracked();
+    const observation = await transactionObservation(signer.txHash);
+    await beginTransactionSubmission(signer.txHash);
+    expect(
+      await recordTransactionOutcome(signer.txHash, "UNRESOLVED", {
+        observation,
+        failureCode: "FINALITY_UNKNOWN",
+      }),
+    ).toBe(false);
+    expect(
+      await db.signedTransaction.findUniqueOrThrow({ where: { txHash: signer.txHash } }),
+    ).toMatchObject({ outcome: "RECEIVED", outcomeRevision: 0 });
+  });
+  it("lets exactly one of two racing terminal outcomes win and never changes it afterwards", async () => {
+    const { user, signer } = await tracked();
+    const [confirmed, failed] = await Promise.all([
+      recordTransactionOutcome(signer.txHash, "CONFIRMED", { ledger: 7 }),
+      recordTransactionOutcome(signer.txHash, "FAILED", {
+        ledger: 7,
+        failureCode: "ONCHAIN_FAILED",
+      }),
+      ...Array.from({ length: 4 }, () => beginTransactionSubmission(signer.txHash)),
+    ]);
+    expect([confirmed, failed].filter(Boolean)).toHaveLength(1);
+    const winner = confirmed ? "CONFIRMED" : "FAILED";
+    for (const later of ["CONFIRMED", "FAILED", "ACCEPTED", "UNRESOLVED", "REJECTED"] as const)
+      expect(await recordTransactionOutcome(signer.txHash, later, { ledger: 8 })).toBe(false);
+    expect(
+      await db.signedTransaction.findUniqueOrThrow({ where: { txHash: signer.txHash } }),
+    ).toMatchObject({ outcome: winner, ledger: 7, outcomeRevision: 1, submissionRevision: 4 });
+    expect(
+      await db.analyticsDelivery.count({
+        where: { distinctId: user.id, event: "transaction_outcome" },
+      }),
+    ).toBe(1);
   });
 });

@@ -86,7 +86,7 @@ With standard CARGO_HOME/CARGO_TARGET_DIR set to absolute task-owned directories
 ```sh
 cd contracts
 cargo test --locked -p payer --test conditional-v2 --test conditional-v2-packets
-cargo build --locked --release --target wasm32v1-none -p deposit_trigger -p payer -p paiflow-splitter -p router
+cargo build --locked --release --target wasm32v1-none -p deposit_trigger -p payer -p paiflow-splitter -p router --features deposit_trigger/conditional-v2
 cd ..
 node --conditions=react-server --import tsx scripts/generate-conditional-v2-acceptance.ts --wasm-directory="$CARGO_TARGET_DIR/wasm32v1-none/release" --destination="$CARGO_TARGET_DIR/conditional-v2-packets"
 cd contracts

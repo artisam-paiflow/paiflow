@@ -5,6 +5,140 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
+  leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
+  recording, a short survey), its designed PDF, 50 unique scenario cards whose
+  flows pass `validateFlow`, the survey spec with an Apps Script that builds the
+  Google Form (`create-survey-form.gs`), and an organiser checklist. The
+  September guides stay, marked superseded, because Sprint 1 evidence links to
+  them.
+
+- A new person picks their Google account once (#1293). Create account and
+  Sign in now share one **Continue with Google** button; when Google confirms
+  an identity with no account, Paiflow keeps that result as a ten-minute,
+  single-use pending sign-up (`GooglePendingSignup`, HttpOnly cookie) and
+  **Complete your signup** asks for the username, the Terms and, while codes
+  are on, the access code. **Create account** creates the account and signs the
+  person in without a second Google trip. A taken username is now refused on
+  the field instead of being given a suffix. Migration
+  `20261218120000_google_pending_signup` drops the old pre-Google grant table
+  (`GoogleSignupIntent`); a sign-up in progress during the deploy starts again.
+
+- The contract registry keeps a replaced build registered alongside the new
+  one (#1307, Sprint 2 D1: "registered alongside the existing ones"). Each
+  kind has one active `ContractTemplate` row per network, which new
+  deployments and new flow-template publications use, and may have retained
+  rows (`active` NULL). A published template version pinned to a retained
+  build keeps preparing if its ABI digest still matches; the factory and
+  policy checks are unchanged. TTL maintenance keeps retained builds' code
+  alive. Registry writers refuse to make a retained build active again. New
+  one-time `pnpm contracts:retain-registry` re-adds the testnet DEPOSIT_TRIGGER
+  `2bd7fd8d…` and SWAPPER `b26ca591…` builds (dry run unless `--apply`;
+  runbook `docs/protected-swap-rollout.md`). `/admin/templates` marks rows
+  ACTIVE or RETAINED. Migration `20261218090000_registry_retained_builds`;
+  do not roll the app back below it while a retained row exists.
+
+- `FEATURE_PRIVATE_TEMPLATES_UI_ENABLED` (on unless set; UI only) hides the
+  private templates page (not found), its account-menu and Developer API
+  links, the builder's "Create private template from saved flow" button and the
+  Developer API key template pickers. When hidden, editing a key's deployments
+  leaves its template grants untouched, and the key list notes how many private
+  templates a key also grants. The `/api/flow-templates` and `/api/v1` template
+  routes are not affected.
+
+- Create account shows the Google sign-up form (username, Terms box, one
+  Continue with Google button) on the page instead of behind a second button
+  and dialog, and the login page links new people to Create account while
+  registration is open. A new person starting from Create account presses
+  Continue with Google once and picks a Google account once (#1293).
+
+- New Google accounts must tick a box accepting the Terms of Service and
+  Privacy Policy (linked to beta.paiflow.xyz) on Complete your signup (#1293).
+  The server enforces it; the accepted Terms (`2026-09-15`) and Privacy
+  (`2026-09-17`) versions and the time are stored on the user, with a
+  `TERMS_ACCEPTED` audit entry. Migration
+  `20261218053657_google_signup_terms`.
+
+- `GOOGLE_SIGNUP_REQUIRES_CODE` (default `true`) can switch off the access
+  code for new Google accounts (#1293). Sign-up then asks only for a username.
+  Accounts created without a code are marked `walletSignedOnly` and, like
+  sandbox sessions, may only deploy On Receive, Pay, Split and Swap pipelines;
+  conditional deployments and private template instances are refused, the
+  relayer never pays to extend their contracts, and event polling stops after
+  24 hours, as for sandbox sessions. The switch fails closed: only `false`
+  drops the code. Migration
+  `20261218052809_google_signup_without_code` makes the sign-up grant's code
+  optional and adds the marker.
+
+- The app trusts the Sprint 2 D1 deposit trigger build (`9404daa6…`) for
+  execution-v1 and guarded mutation-v1 flows, through a separate list of
+  further reviewed builds; the original trusted builds are unchanged and still
+  accepted. Once a deployment uses the new build, do not roll the app back
+  below this release. `scripts/check-execution-artifacts.ts` accepts several
+  reviewed builds per kind, `--kind=` and `--dir=` (#1280).
+
+- Flow validation refuses a fixed-amount Split anywhere after a swap ("After a
+  swap, a split must use percentages"): new swaps are paid only through the
+  protected path, which guarantees each payment's minimum, and a fixed-amount
+  split pays only once its total is reached. Percentage Split and every Pay
+  setting stay allowed; existing deployments are unaffected (#1280).
+
+- The deposit trigger contract gains `execute_swap_v1`, the payer-signed
+  protected swap (Sprint 2 D1). The payer's signature covers every argument:
+  input token and amount, a single-use nonce, the quote-expiry ledger (at most
+  720 ledgers ahead), the output token and the minimum output. It reuses
+  execute-v1's wallet-only payer, nonce and expiry checks, moves the funds to
+  the single next step and calls its `execute_step_protected`; any failure
+  reverts the whole transaction. It is refused on a policy-configured trigger
+  or one without exactly one next step. Existing entry points are unchanged;
+  deployed triggers are not upgraded (#1278).
+
+- The swapper contract gains `execute_step_protected`, the payer-approved
+  protected swap (Sprint 2 D1), taking the asset, amount, output token,
+  minimum output and quote-expiry ledger. Only the stored parent may call it;
+  it refuses an expired quote (more than 720 ledgers ahead or already past,
+  new error `Expired = 9`) and a wrong output token, swaps exactly `amount`
+  with `min_out` as the minimum, checks the actual increase in its output
+  balance, and forwards exactly that. Existing entry points are unchanged;
+  deployed swappers are not upgraded (#1277).
+
+- Two narrow contract tools for rolling out the protected-swap builds:
+  `pnpm contracts:upload-only` uploads exactly the named `.wasm` files and
+  extends their TTL without writing the registry or any file, and
+  `pnpm contracts:switch-registry` switches the DEPOSIT_TRIGGER and SWAPPER
+  registry rows in one transaction, only if each still holds the expected
+  hash (dry run unless `--apply`). Runbook: `docs/protected-swap-rollout.md`
+  (#1281).
+
+- The deposit trigger's conditional-v2 code now compiles only with the
+  `conditional-v2` Cargo feature, which is off by default, so `pnpm
+contracts:build` produces the standard trigger the legacy DEPOSIT_TRIGGER
+  registry slot accepts. Its exported interface is identical to the registered
+  build's. Conditional deployments keep their pinned builds (tag
+  `conditional-v2-artifacts`); the conditional acceptance build now passes
+  `--features deposit_trigger/conditional-v2` (#1276).
+
+- `pnpm instawards:metrics` and `pnpm instawards:transactions` take
+  `--sprint=1|2` from a shared `scripts/instawards-sprint.ts` config. The
+  default stays Sprint 1, so existing runs and outputs are unchanged; Sprint 2
+  uses `docs/instawards/sprint-2/evidence`, links its own SOW and has no
+  archive section. Sprint 2 counts from its 17 December 2026 start, reports its
+  own SOW targets, names the existing factory it deploys through (SOW §4.1), and
+  names its new contract IDs and WASM hashes only once D1 records them.
+
+- Add the Instawards Sprint 2 documentation skeleton under `docs/instawards/sprint-2/`
+  and the Sprint 2 Statement of Work, reproduced verbatim (#1264–#1267).
+
+- A terminal transaction outcome (`CONFIRMED` or `FAILED`) is now always
+  recorded. Concurrent resend bookkeeping or send outcomes could previously
+  exhaust the outcome write's retries and leave the row non-terminal; the
+  terminal write now takes its row lock (`FOR NO KEY UPDATE`) before reading,
+  so those writers wait for it (#1257).
+
+- `pnpm contracts:upload` now extends each newly uploaded WASM to the network's
+  maximum TTL, so fresh uploads no longer archive after the ~7-day minimum.
+  `--no-extend-ttl` opts out; TTL helpers are shared with `contracts:extend-ttl`.
+
 - Fix `pnpm audit` advisories by raising transitive dependency overrides:
   `dompurify` 3.5.0+ (SAFE_FOR_TEMPLATES bypasses), `ws` 8.23.0+ (pong
   memory-exhaustion DoS), `protobufjs` 7.6.6+ (unbounded recursion, malformed

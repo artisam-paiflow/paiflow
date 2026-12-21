@@ -1,0 +1,61 @@
+# D1 unauthorized action on testnet, simulation only (SOW §3.9): a third party calls the swapper's protected
+# entry point directly instead of through the flow's trigger.
+# execute_step_protected on the new swapper simulated by Soroban RPC (https://soroban-testnet.stellar.org) against
+# live testnet state at ledger 6311955, 18 December 2026 (UTC), with transaction source GC5Q654O…NIN3L6O6, a
+# test account that is not the trigger (it is the flow's recipient). Not signed and not submitted: no hash.
+# Simulated in both of Soroban RPC's auth modes; enforcing mode is the one that shows the refusal.
+# The same call was later signed and submitted: 24 is the real failed testnet transaction (same error, fee only).
+
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…); stored parent: the trigger
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…), the only caller the swapper accepts
+
+Call
+  execute_step_protected(asset XLM CDLZFC3S…CYSC, amount 100000000, asset_out USDC CBIELTK6…DAMA,
+                         min_out 58160224, expires_at_ledger 6312014)
+  The swapper's first check is parent.require_auth() on its stored parent, the trigger.
+
+1. Enforcing auth mode (simulateTransaction authMode "enforce": auth is checked as it would be on-chain)
+  simulation error  HostError: Error(Auth, InvalidAction)
+  where             the swapper, at parent.require_auth(): "Unauthorized function call for address"
+                    CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6. The caller cannot supply that
+                    authorization: the trigger is a contract without __check_auth, so it authorizes only calls it
+                    makes itself, as the direct invoker inside its own execute_swap_v1. Nothing after the check runs:
+                    no router call, no transfer.
+  events
+  - diagnostic "fn_call" | "bc84eccd6fccfff7eaff9598baec553489d45b112935cc904c085dfa78f98bb4" | "execute_step_protected" => ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","58160224",6312014]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "error" | {"type":"system","code":6,"value":"scecInvalidAction"} => ["Unauthorized function call for address","CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6"]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "error" | {"type":"system","code":6,"value":"scecInvalidAction"} => "escalating error to VM trap from failed host function call: require_auth"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "log" => ["VM call trapped with HostError","execute_step_protected",{"type":"system","code":6,"value":"scecInvalidAction"}]
+
+2. Default recording auth mode (what the Stellar CLI and most clients use to build a transaction)
+  simulation error  HostError: Error(Contract, #10)
+  what it shows     recording mode does not check authorization: it records each require_auth() as an entry the
+                    submitter would have to sign, and carries on. The call therefore went past the parent check and
+                    failed later, in the router's XLM transfer from the swapper ("balance is not sufficient to
+                    spend": the swapper holds no idle XLM, error 10 from the XLM contract), so no entries were
+                    returned. The entry the parent check needs is the trigger's, which no account can sign; a
+                    submitted call would stop at the parent check exactly as in mode 1. This mode is listed for completeness; it is not the evidence of
+                    the refusal.
+  events
+  - diagnostic "fn_call" | "bc84eccd6fccfff7eaff9598baec553489d45b112935cc904c085dfa78f98bb4" | "execute_step_protected" => ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","100000000","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","58160224",6312014]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "fn_call" | "9341f7a037add3811d5c6ad5009db0dfdb9b21a0e5db3668a8e9f76bdca6724f" | "get_factory" => null
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD diagnostic "fn_return" | "get_factory" => "CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "fn_call" | "dfb3b287f4992dcbed799a34ae8b13af723e47c712aa29816c18099c67b5e314" | "get_pair" => ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"]
+  CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY diagnostic "fn_return" | "get_pair" => "CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "fn_call" | "5045cd5ec0729a768fd5ad02505852df4f028dce830e5ac52209ba48483b2f01" | "balance" => "CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS"
+  CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA diagnostic "fn_return" | "balance" => "0"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "fn_call" | "9341f7a037add3811d5c6ad5009db0dfdb9b21a0e5db3668a8e9f76bdca6724f" | "swap_exact_tokens_for_tokens" => ["100000000","58160224",["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"],"CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS","1797583730"]
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD diagnostic "fn_call" | "837db733141702c9e6f9c2e52f8fd46af73ea538db19ba42126c19bd7a31c87f" | "get_reserves" => null
+  CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS diagnostic "fn_return" | "get_reserves" => ["9864025106858","16740015475340"]
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD diagnostic "fn_call" | "d7928b72c2703ccfeaf7eb9ff4ef4d504a55a8b979fc9b450ea2c842b4d1ce61" | "transfer" => ["CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS","CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS","100000000"]
+  CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC diagnostic "error" | {"type":"contract","code":10} => ["balance is not sufficient to spend",{"amount":"0","authorized":true,"clawback":false},"100000000"]
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD diagnostic "error" | {"type":"contract","code":10} => ["contract call failed","transfer",["CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS","CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS","100000000"]]
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD diagnostic "error" | {"type":"contract","code":10} => "escalating error to VM trap from failed host function call: call"
+  CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD diagnostic "log" => ["VM call trapped with HostError","swap_exact_tokens_for_tokens",{"type":"contract","code":10}]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "error" | {"type":"contract","code":10} => ["contract call failed","swap_exact_tokens_for_tokens",["100000000","58160224",["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"],"CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS","1797583730"]]
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "error" | {"type":"contract","code":10} => "escalating error to VM trap from failed host function call: call"
+  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS diagnostic "log" => ["VM call trapped with HostError","execute_step_protected",{"type":"contract","code":10}]
+
+The same refusal is tested in 01 (only_the_stored_parent_can_call_the_protected_path: another flow's trigger and a
+direct call without the parent's authorization both fail and move nothing; the test checks the failure, not its code).
+Balances: unchanged by both simulations (16, "Balances").

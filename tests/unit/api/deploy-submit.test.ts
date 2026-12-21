@@ -161,6 +161,7 @@ describe("deployments/[id]/submit", () => {
       id: "user-1",
       username: "test-user",
       role: "USER",
+      walletSignedOnly: false,
     });
   });
   it.each([
@@ -237,6 +238,7 @@ describe("deployments/[id]/submit", () => {
       id: "user-1",
       username: "test-admin",
       role: "ADMIN",
+      walletSignedOnly: false,
     });
     mockDb.deployment.findFirst.mockResolvedValue(
       makeDeployment({ flowId: "flow-1", network: "testnet" }),
@@ -278,7 +280,12 @@ describe("deployments/[id]/submit", () => {
     mockEnv.STELLAR_DEPLOY_RECONCILIATION_REHEARSAL_UNTIL = new Date(
       Date.now() + 60000,
     ).toISOString();
-    vi.mocked(requireSession).mockResolvedValue({ id: "user-1", username: "test-user", role });
+    vi.mocked(requireSession).mockResolvedValue({
+      id: "user-1",
+      username: "test-user",
+      role,
+      walletSignedOnly: false,
+    });
     mockDb.deployment.findFirst.mockResolvedValue(makeDeployment({ flowId, network }));
     mockDeploy.submitDeployTx.mockResolvedValue({
       status: "FAILED",
@@ -300,6 +307,7 @@ describe("deployments/[id]/submit", () => {
       id: "user-1",
       username: "test-admin",
       role: "ADMIN",
+      walletSignedOnly: false,
     });
     mockDb.deployment.findFirst.mockResolvedValue(null);
     const response = await POST(
@@ -565,6 +573,7 @@ describe("deployments/[id]/submit", () => {
         id: "user-1",
         username: "test-admin",
         role: "ADMIN",
+        walletSignedOnly: false,
       });
     }
     mockFromXDR.mockImplementation((...args: unknown[]) =>

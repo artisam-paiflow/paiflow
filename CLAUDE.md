@@ -197,9 +197,11 @@ With `SANDBOX_ENABLED=true` (testnet only — `env()` refuses it under mainnet),
 **allowlist** in `lib/sandbox-paths.ts`, checked in `middleware.ts` ahead of `PUBLIC_PATHS`.
 `SANDBOX_TEMPLATE_KINDS` (`lib/sandbox.ts`) is enforced against **every node** in
 `/api/deployments/prepare`: a sandbox may only deploy pipelines the visitor's own wallet signs end
-to end, never one the relayer later acts on. Nothing deletes sandbox users, so crons bound the work:
-`cronPollableDeploymentWhere()` limits polling to `SANDBOX_POLL_WINDOW_MS`, and `cron/auto-release`
-never loads a sandbox deployment.
+to end, never one the relayer later acts on. Accounts from a code-less Google sign-up
+(`GOOGLE_SIGNUP_REQUIRES_CODE=false`, `User.walletSignedOnly`) get the same limit through
+`limitedToWalletSignedKinds()`; see [`docs/google-sign-in.md`](docs/google-sign-in.md). Nothing
+deletes sandbox users, so crons bound the work: `cronPollableDeploymentWhere()` limits polling to
+`SANDBOX_POLL_WINDOW_MS`, and `cron/auto-release` never loads a sandbox deployment.
 
 ---
 
@@ -336,16 +338,20 @@ no-cache, no-transform`, `Connection: keep-alive`, a 25s heartbeat, and an `Abor
 
 **Canonical statement of the network model. Don't restate it elsewhere — link here.**
 
+- **Current state:** Paiflow runs on **testnet only**; no mainnet environment exists. Staging
+  (`beta.app.paiflow.xyz`, which `paiflow.xyz` points to) is the live app. The Railway environment
+  named `production` is used for testing and does **not** run mainnet yet; it moves to `mainnet`
+  once mainnet is supported. The mainnet rules below describe that setup — don't assume it exists.
 - Never read the network passphrase from the wallet's runtime config; the server is the source of
   truth.
-- The network is pinned per environment via `STELLAR_NETWORK` (local/staging = `testnet`,
-  production = `mainnet`). There is **no** per-deploy picker, **no** `ENABLE_MAINNET` flag, and
-  **no** `MAINNET_ALLOWLIST`. _Who can deploy_ is the auth system's job; _which network_ is the
-  environment's.
-- Mainnet writes happen only because the production Railway service has `STELLAR_NETWORK=mainnet`.
-  No in-app override, no per-user allowlist, no confirmation. **The kill switch is scaling the prod
-  service to zero.**
-- Runbook: [`docs/mainnet-cutover.md`](docs/mainnet-cutover.md).
+- The network is pinned per environment via `STELLAR_NETWORK` (`testnet` everywhere today;
+  `production` moves to `mainnet` once mainnet is supported). There is **no** per-deploy picker,
+  **no** `ENABLE_MAINNET` flag, and **no** `MAINNET_ALLOWLIST`. _Who can deploy_ is the auth
+  system's job; _which network_ is the environment's.
+- Once `production` moves to mainnet, mainnet writes happen only because its Railway service has
+  `STELLAR_NETWORK=mainnet`. No in-app override, no per-user allowlist, no confirmation. **The kill
+  switch is scaling that service to zero.**
+- Runbook (not yet executed): [`docs/mainnet-cutover.md`](docs/mainnet-cutover.md).
 
 ### 7.6 Relayer channels
 
@@ -486,8 +492,9 @@ app version bump; preparing a release does.
 - During implementation, if a question blocks correct work, explain what depends on the answer,
   ask it, and end the turn. Do not continue implementation until answered.
 - For non-blocking questions discovered during implementation, record each question and the
-  reasonable assumption used in `.codex/pending-questions/<task>.md`, then continue. Include all
-  unresolved questions and assumptions in the final response; retain the file until resolved.
+  reasonable assumption used in `.codex/pending-questions/<task>.md` (local and git-ignored; never
+  commit them), then continue. Include all unresolved questions and assumptions in the final
+  response; retain the file until resolved.
 - Ask questions requiring a wait directly in the response; do not use asynchronous question tools.
 
 ### Change workflow

@@ -1,0 +1,113 @@
+{
+  "note": "D1 testnet upload (#1282). Built once from the public commit below with the recorded recipe (docs/soroban-smart-contracts.md, 'Reproducible builds'); contracts/ is unchanged from that commit to the staging release 9d3cc7b0. Uploaded with pnpm contracts:upload-only, which writes no registry row. Each build's TTL was then extended to the network maximum; the trigger needed two extensions because one maximum extension of a 41 KB build exceeds a transaction's fee limit (follow-up #1292). The registered PAYER build was extended at the same time so it does not archive during the sprint.",
+  "network": "testnet",
+  "source": {
+    "commit": "b42574aa",
+    "url": "https://github.com/artisam-paiflow/paiflow/tree/b42574aa/contracts"
+  },
+  "uploadedBy": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+  "readAt": "2026-12-18T05:24:14.976Z",
+  "latestLedger": 6309559,
+  "wasm": {
+    "D1 DEPOSIT_TRIGGER": {
+      "hash": "9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+      "sizeBytes": 41765,
+      "liveUntilLedger": 9417849,
+      "wasmDownload": "https://api.stellar.expert/explorer/testnet/wasm/9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf",
+      "contractPage": "https://stellar.expert/explorer/testnet/contract/CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6"
+    },
+    "D1 SWAPPER": {
+      "hash": "0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
+      "sizeBytes": 28443,
+      "liveUntilLedger": 9417841,
+      "wasmDownload": "https://api.stellar.expert/explorer/testnet/wasm/0d39bd89386a82702baf59eb44dd0c2cf72e518a5c16e94ef3e15ff1ff4be78e",
+      "contractPage": "https://stellar.expert/explorer/testnet/contract/CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS"
+    },
+    "PAYER (registered)": {
+      "hash": "dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
+      "sizeBytes": 50918,
+      "liveUntilLedger": 9417856,
+      "wasmDownload": "https://api.stellar.expert/explorer/testnet/wasm/dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318",
+      "contractPage": "https://stellar.expert/explorer/testnet/contract/CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT"
+    }
+  },
+  "transactions": [
+    {
+      "purpose": "Upload D1 DEPOSIT_TRIGGER 9404daa6",
+      "hash": "af3eef9e1cb2000226f12f3e4e6d7fe793be320cb2d6f09956f450162ae79d9d",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307440,
+      "createdAt": "2026-12-18T02:27:35Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "170442490",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/af3eef9e1cb2000226f12f3e4e6d7fe793be320cb2d6f09956f450162ae79d9d"
+    },
+    {
+      "purpose": "Upload D1 SWAPPER 0d39bd89",
+      "hash": "923f7de6be06a18dda55fac4096c5a4cfbdab3ef522065630c877a3d3a8d179b",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307441,
+      "createdAt": "2026-12-18T02:27:40Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "131333928",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/923f7de6be06a18dda55fac4096c5a4cfbdab3ef522065630c877a3d3a8d179b"
+    },
+    {
+      "purpose": "Extend D1 SWAPPER TTL to the maximum",
+      "hash": "43b3f75226936e6ad578107240edeac8c25ead400f879df83b2a0501d5de34fb",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307442,
+      "createdAt": "2026-12-18T02:27:45Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "3243713672",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/43b3f75226936e6ad578107240edeac8c25ead400f879df83b2a0501d5de34fb"
+    },
+    {
+      "purpose": "Extend D1 DEPOSIT_TRIGGER TTL, step 1 of 2",
+      "hash": "d0f954aadabe23de014cd457133a5f14b5f09ebc1134c833b40e528d84ad35ef",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307448,
+      "createdAt": "2026-12-18T02:28:15Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "2019228603",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/d0f954aadabe23de014cd457133a5f14b5f09ebc1134c833b40e528d84ad35ef"
+    },
+    {
+      "purpose": "Extend D1 DEPOSIT_TRIGGER TTL to the maximum, step 2 of 2",
+      "hash": "4117f62bb2f260cf3d9ce1347618c4ba76fd39f5f21cae3df6a00c6bbcd14527",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307450,
+      "createdAt": "2026-12-18T02:28:25Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "2190099422",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/4117f62bb2f260cf3d9ce1347618c4ba76fd39f5f21cae3df6a00c6bbcd14527"
+    },
+    {
+      "purpose": "Extend registered PAYER dcfc03ef TTL, step 1 of 2",
+      "hash": "8b574397d32c7ec7d4aabd97df47da7024bd427a52ebc8543a8f6e46c6364c7c",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307455,
+      "createdAt": "2026-12-18T02:28:50Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "2551156283",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/8b574397d32c7ec7d4aabd97df47da7024bd427a52ebc8543a8f6e46c6364c7c"
+    },
+    {
+      "purpose": "Extend registered PAYER dcfc03ef TTL to the maximum, step 2 of 2",
+      "hash": "0fce8e0fa0d101fda42c4e15b808295723106c69216a5bc1a3538076ec457cf5",
+      "horizonSuccessful": true,
+      "rpcStatus": "SUCCESS",
+      "ledger": 6307457,
+      "createdAt": "2026-12-18T02:29:00Z",
+      "sourceAccount": "GAU6FGOFP452BJO5UXJPP24CHL6FHWYFJN4SU5GT5D4SHY2KLAC7RNLT",
+      "feeChargedStroops": "2738887232",
+      "stellarExpert": "https://stellar.expert/explorer/testnet/tx/0fce8e0fa0d101fda42c4e15b808295723106c69216a5bc1a3538076ec457cf5"
+    }
+  ]
+}

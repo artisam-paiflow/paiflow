@@ -3,6 +3,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { FlowGraphSchema, FlowPatchSchema, type FlowGraph } from "@/lib/flows/schema";
 import { validateFlow } from "@/lib/flows/validate";
 import {
+  ADDITIONAL_MUTATION_V1_WASM_HASHES,
   EXECUTION_V1_WASM_HASHES,
   MUTATION_V1_WASM_HASHES,
 } from "@/lib/stellar/execution-artifacts";
@@ -261,5 +262,31 @@ describe("environment artifact readiness", () => {
       ),
     ).toEqual({ receive: false, pay: false, split: false });
     expect(executionDeploymentAvailable(splitGraph())).toBe(true);
+  });
+  it("offers execution and guarded mutation on the D1 trigger build, only as a trigger (#1280)", () => {
+    const d1 = ADDITIONAL_MUTATION_V1_WASM_HASHES.DEPOSIT_TRIGGER[0]!;
+    const hashes = new Map<string, string>(Object.entries(MUTATION_V1_WASM_HASHES));
+    hashes.set("DEPOSIT_TRIGGER", d1);
+    const artifacts = executionArtifactsFromHashes(hashes);
+    expect(artifacts).toEqual({
+      receive: true,
+      pay: true,
+      split: true,
+      mutation: { receive: true, pay: true, split: true },
+    });
+    const graph = splitGraph(),
+      policy = builderNodePolicy(graph.nodes[1]!);
+    if (policy?.kind !== "split") throw new Error();
+    const mutable = {
+      ...graph,
+      ...updateBuilderPolicy(graph, { ...policy, additionalRecipients: "mutable" }),
+    };
+    expect(executionDeploymentAvailable(mutable, artifacts)).toBe(true);
+    // The same bytes are no PAYER build.
+    expect(executionArtifactsFromHashes(new Map([["PAYER", d1]]))).toEqual({
+      receive: false,
+      pay: false,
+      split: false,
+    });
   });
 });

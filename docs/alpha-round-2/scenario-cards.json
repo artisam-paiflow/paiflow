@@ -1,0 +1,4027 @@
+{
+  "round": "alpha round 2",
+  "generated": "2026-12-18",
+  "usdcPerXlmAssumed": 0.587,
+  "note": "Answer key for the organiser. 'graph' is one valid way to build each card, validated with lib/flows/validate.ts; testers may build it differently. Addresses in 'graph' are placeholders standing for Main / Recipient A / Recipient B.",
+  "cards": [
+    {
+      "id": "C01",
+      "title": "Online shop savings",
+      "story": "A customer pays your online shop. Send the whole payment straight to your savings account.",
+      "roles": [
+        {
+          "role": "Your savings account",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 10,
+      "swap": false,
+      "shape": "payAll",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "10 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C02",
+      "title": "Money for Lola",
+      "story": "Your cousin abroad sends money for Lola. Forward all of it to Lola.",
+      "roles": [
+        {
+          "role": "Lola",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 15,
+      "swap": false,
+      "shape": "payAll",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "15 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C03",
+      "title": "Tutoring fees",
+      "story": "Parents pay you after each tutoring session. Move every payment to your school-fund account.",
+      "roles": [
+        {
+          "role": "Your school-fund account",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 12,
+      "swap": false,
+      "shape": "payAll",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "12 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C04",
+      "title": "Raffle for the barangay",
+      "story": "Raffle ticket sales come in one payment at a time. Pass everything on to the barangay fund.",
+      "roles": [
+        {
+          "role": "Barangay fund",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "payAll",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "20 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C05",
+      "title": "Delivery rider fee",
+      "story": "A customer pays the delivery fee. Send exactly 8 XLM of it to the rider.",
+      "roles": [
+        {
+          "role": "Rider",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 8,
+      "swap": false,
+      "shape": "payFixed",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "8 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "80000000"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C06",
+      "title": "Rent share",
+      "story": "Your housemate pays their share of the rent. Send exactly 25 XLM to the landlord.",
+      "roles": [
+        {
+          "role": "Landlord",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 25,
+      "swap": false,
+      "shape": "payFixed",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "25 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "250000000"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C07",
+      "title": "Club membership",
+      "story": "A member pays the club fee. Send exactly 6 XLM to the treasurer.",
+      "roles": [
+        {
+          "role": "Treasurer",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 6,
+      "swap": false,
+      "shape": "payFixed",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "6 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "60000000"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C08",
+      "title": "Shop partners",
+      "story": "You run a small shop with a partner. Every sale is shared: 60% to you and 40% to your partner.",
+      "roles": [
+        {
+          "role": "You",
+          "account": "Main"
+        },
+        {
+          "role": "Your partner",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 10,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Main",
+          "receives": "6 XLM"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "4 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 6000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 4000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C09",
+      "title": "Jeepney boundary",
+      "story": "Fares come in during the day. 70% goes to the driver and 30% to the operator.",
+      "roles": [
+        {
+          "role": "Driver",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Operator",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "14 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "6 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 7000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 3000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C10",
+      "title": "Carinderia co-owners",
+      "story": "Two friends own a carinderia together. Every payment is shared equally between them.",
+      "roles": [
+        {
+          "role": "First owner",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Second owner",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 16,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "8 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "8 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C11",
+      "title": "Designer and copywriter",
+      "story": "A client pays for a website. The designer gets 75% and the copywriter 25%.",
+      "roles": [
+        {
+          "role": "Designer",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Copywriter",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 12,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "9 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "3 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 7500,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 2500,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C12",
+      "title": "Ukay-ukay stall",
+      "story": "You run an ukay-ukay stall with a helper. Each sale: 80% to you, 20% to your helper.",
+      "roles": [
+        {
+          "role": "You",
+          "account": "Main"
+        },
+        {
+          "role": "Your helper",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 15,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Main",
+          "receives": "12 XLM"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "3 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 8000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 2000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C13",
+      "title": "Band gig",
+      "story": "Your band gets paid for a gig. The vocalist gets 50%, the guitarist 30% and the drummer 20%.",
+      "roles": [
+        {
+          "role": "Vocalist",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Guitarist",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Drummer (you)",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 10,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "5 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "3 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "2 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 3000,
+                  "label": "B"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 2000,
+                  "label": "C"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C14",
+      "title": "Group project fund",
+      "story": "Classmates chip in for a project. 40% goes to printing, 40% to materials and 20% to you for snacks.",
+      "roles": [
+        {
+          "role": "Printing",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Materials",
+          "account": "Recipient B"
+        },
+        {
+          "role": "You",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 25,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "10 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "10 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "5 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 4000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 4000,
+                  "label": "B"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 2000,
+                  "label": "C"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C15",
+      "title": "Food stall",
+      "story": "Your food stall gets paid. 50% goes to your supplier, 30% to you and 20% to savings.",
+      "roles": [
+        {
+          "role": "Supplier",
+          "account": "Recipient A"
+        },
+        {
+          "role": "You",
+          "account": "Main"
+        },
+        {
+          "role": "Savings",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "10 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "6 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "4 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "A"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 3000,
+                  "label": "B"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 2000,
+                  "label": "C"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C16",
+      "title": "Family remittance",
+      "story": "A family member abroad sends money home. Mama gets 50%, Kuya 25% and you 25%.",
+      "roles": [
+        {
+          "role": "Mama",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Kuya",
+          "account": "Recipient B"
+        },
+        {
+          "role": "You",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 40,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "20 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "10 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "10 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 2500,
+                  "label": "B"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 2500,
+                  "label": "C"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C17",
+      "title": "Event tickets",
+      "story": "Ticket sales for a small concert: 60% to the venue, 25% to the sound system and 15% to you as organiser.",
+      "roles": [
+        {
+          "role": "Venue",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Sound system",
+          "account": "Recipient B"
+        },
+        {
+          "role": "You (organiser)",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "split",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "12 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "5 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "3 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 6000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 2500,
+                  "label": "B"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 1500,
+                  "label": "C"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C18",
+      "title": "Two tutors",
+      "story": "A parent pays for a lesson taught by two tutors. The first tutor gets 6 XLM and the second 4 XLM.",
+      "roles": [
+        {
+          "role": "First tutor",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Second tutor",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 10,
+      "swap": false,
+      "shape": "splitFixed",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "6 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "4 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "fixed",
+                  "amountStroops": "60000000",
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "fixed",
+                  "amountStroops": "40000000",
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C19",
+      "title": "Bayanihan contribution",
+      "story": "A neighbour contributes to a house move. 15 XLM goes to the truck and 5 XLM to snacks for the helpers.",
+      "roles": [
+        {
+          "role": "Truck",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Snacks",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "splitFixed",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "15 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "5 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "fixed",
+                  "amountStroops": "150000000",
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "fixed",
+                  "amountStroops": "50000000",
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C20",
+      "title": "Catering crew",
+      "story": "A client pays for catering. The cook gets 9 XLM and the server 3 XLM.",
+      "roles": [
+        {
+          "role": "Cook",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Server",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 12,
+      "swap": false,
+      "shape": "splitFixed",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "9 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "3 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "fixed",
+                  "amountStroops": "90000000",
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "fixed",
+                  "amountStroops": "30000000",
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C21",
+      "title": "Carpool",
+      "story": "A passenger pays for a carpool ride. 7 XLM goes to the driver and 2 XLM to the toll fund.",
+      "roles": [
+        {
+          "role": "Driver",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Toll fund",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 9,
+      "swap": false,
+      "shape": "splitFixed",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "7 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "2 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "fixed",
+                  "amountStroops": "70000000",
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "fixed",
+                  "amountStroops": "20000000",
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C22",
+      "title": "Marketplace fee",
+      "story": "A buyer pays on an online marketplace. The platform takes a 2 XLM fee and the seller gets everything else.",
+      "roles": [
+        {
+          "role": "Platform",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Seller",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "feeThenRest",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "2 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "18 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "20000000"
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C23",
+      "title": "Rental agent",
+      "story": "A tenant pays rent. The agent gets a 5 XLM commission and the landlord gets the rest.",
+      "roles": [
+        {
+          "role": "Agent",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Landlord",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 30,
+      "swap": false,
+      "shape": "feeThenRest",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "5 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "25 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "50000000"
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C24",
+      "title": "Venue booking",
+      "story": "A customer books a venue. 3 XLM goes to the booking service and the rest to the venue.",
+      "roles": [
+        {
+          "role": "Booking service",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Venue",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 18,
+      "swap": false,
+      "shape": "feeThenRest",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "3 XLM"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "15 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "30000000"
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C25",
+      "title": "Repair shop",
+      "story": "A customer pays for a phone repair. 4 XLM goes to the parts supplier and the rest to you.",
+      "roles": [
+        {
+          "role": "Parts supplier",
+          "account": "Recipient A"
+        },
+        {
+          "role": "You",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 14,
+      "swap": false,
+      "shape": "feeThenRest",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "4 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "10 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "40000000"
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C26",
+      "title": "Coffee cart",
+      "story": "A customer pays at your coffee cart. 10% is a tip for the barista; the rest is shared equally by the two owners.",
+      "roles": [
+        {
+          "role": "Barista",
+          "account": "Recipient A"
+        },
+        {
+          "role": "First owner",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Second owner (you)",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 20,
+      "swap": false,
+      "shape": "pctThenSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "2 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "9 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "9 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 10
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "A"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C27",
+      "title": "Jeepney fuel fund",
+      "story": "Fares come in. 20% goes to the fuel fund; what is left goes 60% to the driver and 40% to the conductor.",
+      "roles": [
+        {
+          "role": "Fuel fund",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Driver",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Conductor (you)",
+          "account": "Main"
+        }
+      ],
+      "payXlm": 25,
+      "swap": false,
+      "shape": "pctThenSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "5 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "12 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "8 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 20
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 6000,
+                  "label": "A"
+                },
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 4000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C28",
+      "title": "Tiangge stall",
+      "story": "A shopper pays at your tiangge stall. 5% goes to the market association; the rest goes 70% to you and 30% to your partner.",
+      "roles": [
+        {
+          "role": "Market association",
+          "account": "Recipient A"
+        },
+        {
+          "role": "You",
+          "account": "Main"
+        },
+        {
+          "role": "Your partner",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 40,
+      "swap": false,
+      "shape": "pctThenSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "2 XLM"
+        },
+        {
+          "account": "Main",
+          "receives": "26.6 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "11.4 XLM"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 5
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "native"
+              },
+              "recipients": [
+                {
+                  "address": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+                  "mode": "percentage",
+                  "bps": 7000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 3000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C29",
+      "title": "Freelancer in dollars",
+      "story": "A client pays you in XLM, but you want to keep dollars. Convert each payment to USDC and send it all to your savings.",
+      "roles": [
+        {
+          "role": "Your savings",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 10,
+      "swap": true,
+      "shape": "swapAll",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 5.87 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C30",
+      "title": "Paying a supplier in dollars",
+      "story": "An overseas buyer pays your shop in XLM. Your supplier only takes dollars: convert it to USDC and send all of it to them.",
+      "roles": [
+        {
+          "role": "Supplier",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": true,
+      "shape": "swapAll",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "about 11.74 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C31",
+      "title": "Scholarship gift",
+      "story": "A donor gives XLM to a scholar. Convert it to USDC so its value holds, and send it all to the student.",
+      "roles": [
+        {
+          "role": "Student",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 15,
+      "swap": true,
+      "shape": "swapAll",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 8.81 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C32",
+      "title": "Tip jar in dollars",
+      "story": "Viewers drop XLM tips into your stream's tip jar. Convert every tip to USDC and send it to your dollar savings.",
+      "roles": [
+        {
+          "role": "Your dollar savings",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 12,
+      "swap": true,
+      "shape": "swapAll",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "about 7.04 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C33",
+      "title": "Event sponsor",
+      "story": "A sponsor pays your org in XLM. The treasurer keeps funds in USDC: convert it and send all of it to the treasurer.",
+      "roles": [
+        {
+          "role": "Treasurer",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 30,
+      "swap": true,
+      "shape": "swapAll",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 17.61 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C34",
+      "title": "Rent in dollars",
+      "story": "Your tenant pays rent in XLM. The owner wants USDC: convert it and pass all of it on.",
+      "roles": [
+        {
+          "role": "Owner",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 25,
+      "swap": true,
+      "shape": "swapAll",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "about 14.68 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C35",
+      "title": "Supplier and savings",
+      "story": "Your shop is paid in XLM. Convert it to USDC; 80% goes to your supplier and 20% to your dollar savings.",
+      "roles": [
+        {
+          "role": "Supplier",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Your dollar savings",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": true,
+      "shape": "swapSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 9.39 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 2.35 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 8000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 2000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C36",
+      "title": "Co-founders",
+      "story": "Your startup is paid in XLM. Convert it to USDC and share it equally between the two co-founders.",
+      "roles": [
+        {
+          "role": "First co-founder",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Second co-founder",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 10,
+      "swap": true,
+      "shape": "swapSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 2.93 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 2.93 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 5000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C37",
+      "title": "Remote team",
+      "story": "A client pays your remote team in XLM. Convert it to USDC: 70% to the developer, 30% to the designer.",
+      "roles": [
+        {
+          "role": "Developer",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Designer",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 30,
+      "swap": true,
+      "shape": "swapSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 12.33 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 5.28 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 7000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 3000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C38",
+      "title": "Family in dollars",
+      "story": "Money for the family arrives in XLM. Convert it to USDC: 60% to Tatay, 40% to Nanay.",
+      "roles": [
+        {
+          "role": "Tatay",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Nanay",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 15,
+      "swap": true,
+      "shape": "swapSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 5.28 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 3.52 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 6000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 4000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C39",
+      "title": "Charity drive",
+      "story": "Donations arrive in XLM. Convert them to USDC: 90% to the beneficiary and 10% to running costs.",
+      "roles": [
+        {
+          "role": "Beneficiary",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Running costs",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 25,
+      "swap": true,
+      "shape": "swapSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 13.21 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 1.47 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 9000,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 1000,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C40",
+      "title": "Podcast sponsor",
+      "story": "A sponsor pays your podcast in XLM. Convert it to USDC: 55% to the host, 45% to the editor.",
+      "roles": [
+        {
+          "role": "Host",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Editor",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 18,
+      "swap": true,
+      "shape": "swapSplit",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 5.81 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 4.75 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "split-1",
+            "type": "split",
+            "config": {
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "recipients": [
+                {
+                  "address": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+                  "mode": "percentage",
+                  "bps": 5500,
+                  "label": "A"
+                },
+                {
+                  "address": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+                  "mode": "percentage",
+                  "bps": 4500,
+                  "label": "B"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "split-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C41",
+      "title": "Remittance with a handling fee",
+      "story": "You help a relative send money home. Keep 1 XLM for your trouble, convert the rest to USDC and send it to the family.",
+      "roles": [
+        {
+          "role": "You",
+          "account": "Main"
+        },
+        {
+          "role": "Family",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 15,
+      "swap": true,
+      "shape": "feeThenSwap",
+      "expect": [
+        {
+          "account": "Main",
+          "receives": "1 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 8.22 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "10000000"
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e3",
+            "source": "swap-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C42",
+      "title": "Food delivery",
+      "story": "A food order is paid in XLM. 3 XLM goes to the rider as is; convert the rest to USDC for the restaurant.",
+      "roles": [
+        {
+          "role": "Rider",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Restaurant",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": true,
+      "shape": "feeThenSwap",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "3 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 9.98 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "30000000"
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e3",
+            "source": "swap-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C43",
+      "title": "Marketplace in dollars",
+      "story": "A buyer pays in XLM. You keep a 2 XLM platform fee; convert the rest to USDC for the seller.",
+      "roles": [
+        {
+          "role": "You (platform)",
+          "account": "Main"
+        },
+        {
+          "role": "Seller",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 12,
+      "swap": true,
+      "shape": "feeThenSwap",
+      "expect": [
+        {
+          "account": "Main",
+          "receives": "2 XLM"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "about 5.87 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "20000000"
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e3",
+            "source": "swap-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C44",
+      "title": "Gig tickets",
+      "story": "Ticket money arrives in XLM. 4 XLM goes to the venue as is; convert the rest to USDC for the artist.",
+      "roles": [
+        {
+          "role": "Venue",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Artist",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 24,
+      "swap": true,
+      "shape": "feeThenSwap",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "4 XLM"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "about 11.74 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "40000000"
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e3",
+            "source": "swap-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C45",
+      "title": "Tutoring with a school fee",
+      "story": "A tutoring payment arrives in XLM. 2 XLM goes to you for the school fund; convert the rest to USDC for the tutor.",
+      "roles": [
+        {
+          "role": "You (school fund)",
+          "account": "Main"
+        },
+        {
+          "role": "Tutor",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 10,
+      "swap": true,
+      "shape": "feeThenSwap",
+      "expect": [
+        {
+          "account": "Main",
+          "receives": "2 XLM"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 4.7 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GCVJW2CEXCJ6WPRYAMYFIDA6LLIYX5NJIJ6T76NW2BXQXFNPV2V62J7H",
+              "asset": {
+                "kind": "native"
+              },
+              "mode": "fixed",
+              "fullAmount": false,
+              "amountStroops": "20000000"
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e2",
+            "source": "pay-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e3",
+            "source": "swap-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C46",
+      "title": "Booking agent",
+      "story": "A client pays in XLM. Convert it to USDC; the agent gets 10% and the performer gets the rest.",
+      "roles": [
+        {
+          "role": "Agent",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Performer",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 20,
+      "swap": true,
+      "shape": "swapPctThenRest",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 1.17 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 10.57 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 10
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e3",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C47",
+      "title": "Sales commission",
+      "story": "A customer pays in XLM. Convert it to USDC; the sales rep gets 15% and the company the rest.",
+      "roles": [
+        {
+          "role": "Sales rep",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Company",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 30,
+      "swap": true,
+      "shape": "swapPctThenRest",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "about 2.64 USDC"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "about 14.97 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 15
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e3",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C48",
+      "title": "Crowdfunding",
+      "story": "Backers pledge in XLM. Convert each pledge to USDC; the platform keeps 5% and the project gets the rest.",
+      "roles": [
+        {
+          "role": "Platform",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Project",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 40,
+      "swap": true,
+      "shape": "swapPctThenRest",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 1.17 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 22.31 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 5
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e3",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C49",
+      "title": "Artist manager",
+      "story": "A gig pays in XLM. Convert it to USDC; the manager gets 20% and the artist the rest.",
+      "roles": [
+        {
+          "role": "Manager",
+          "account": "Recipient B"
+        },
+        {
+          "role": "Artist",
+          "account": "Recipient A"
+        }
+      ],
+      "payXlm": 25,
+      "swap": true,
+      "shape": "swapPctThenRest",
+      "expect": [
+        {
+          "account": "Recipient B",
+          "receives": "about 2.93 USDC"
+        },
+        {
+          "account": "Recipient A",
+          "receives": "about 11.74 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 20
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e3",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C50",
+      "title": "Farmers' cooperative",
+      "story": "A buyer pays the cooperative in XLM. Convert it to USDC; 25% goes to the co-op savings and the rest to the farmer.",
+      "roles": [
+        {
+          "role": "Co-op savings",
+          "account": "Recipient A"
+        },
+        {
+          "role": "Farmer",
+          "account": "Recipient B"
+        }
+      ],
+      "payXlm": 16,
+      "swap": true,
+      "shape": "swapPctThenRest",
+      "expect": [
+        {
+          "account": "Recipient A",
+          "receives": "about 2.35 USDC"
+        },
+        {
+          "account": "Recipient B",
+          "receives": "about 7.04 USDC"
+        }
+      ],
+      "graph": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "on_receive",
+            "config": {
+              "asset": {
+                "kind": "native"
+              }
+            }
+          },
+          {
+            "id": "swap-1",
+            "type": "swap",
+            "config": {
+              "assetIn": {
+                "kind": "native"
+              },
+              "assetOut": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "slippageBps": 100,
+              "deadlineSecs": 300
+            }
+          },
+          {
+            "id": "pay-1",
+            "type": "pay",
+            "config": {
+              "recipient": "GBIRFIVLH6OJXRL7ZTFEYL66NZAGAVEAFGAGRSXB6625QZXAWDFFWGEY",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "percentage",
+              "fullAmount": false,
+              "percentage": 25
+            }
+          },
+          {
+            "id": "pay-2",
+            "type": "pay",
+            "config": {
+              "recipient": "GBGPI4CKOPJMMHEBRC43DPTNLGY4EXUKR2R56VSW4CQX4XPYY3BCZTWH",
+              "asset": {
+                "kind": "known",
+                "symbol": "USDC"
+              },
+              "mode": "fixed",
+              "fullAmount": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "swap-1"
+          },
+          {
+            "id": "e2",
+            "source": "swap-1",
+            "target": "pay-1"
+          },
+          {
+            "id": "e3",
+            "source": "pay-1",
+            "target": "pay-2"
+          }
+        ]
+      }
+    }
+  ]
+}

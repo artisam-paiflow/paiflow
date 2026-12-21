@@ -219,9 +219,22 @@ jobs:
         with:
           toolchain: 1.95.0
           components: rustfmt, clippy
+          targets: wasm32v1-none
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: contracts
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --workspace
+      # The workspace runs above build the deposit trigger with its
+      # conditional-v2 feature on (via the payer's dev-dependency); check the
+      # default, feature-off build too (#1276).
+      - run: cargo clippy -p deposit_trigger --all-targets -- -D warnings
+      - run: cargo test -p deposit_trigger
+      - name: Standard deposit trigger release build has no conditional-v2 code
+        run: |
+          cargo build --locked --release --target wasm32v1-none
+          if grep -q -a execute_v2 target/wasm32v1-none/release/deposit_trigger.wasm; then
+            echo "deposit_trigger.wasm exports conditional-v2 methods" >&2
+            exit 1
+          fi

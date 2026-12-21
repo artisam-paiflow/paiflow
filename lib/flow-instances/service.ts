@@ -44,10 +44,17 @@ function keyHash(key: string) {
 }
 async function lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
   const users = await tx.$queryRaw<
-    { id: string; isActive: boolean; role: Role }[]
-  >`SELECT id, "isActive", role FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
+    { id: string; isActive: boolean; role: Role; walletSignedOnly: boolean }[]
+  >`SELECT id, "isActive", role, "walletSignedOnly" FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
   if (!users[0]?.isActive || users[0].role === "SANDBOX")
     throw new AppError("FORBIDDEN", "An active full owner account is required");
+  // Instances can compile to relayer-driven kinds; a code-less Google sign-up
+  // (#1293) may only deploy SANDBOX_TEMPLATE_KINDS through the ordinary path.
+  if (users[0].walletSignedOnly)
+    throw new AppError(
+      "FORBIDDEN",
+      "Private instances aren't available to accounts created without an access code",
+    );
 }
 function instanceSnapshot(row: Deployment) {
   const snapshot = InstanceSnapshotSchema.parse(row.instanceSnapshot);

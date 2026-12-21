@@ -88,6 +88,15 @@ table above:
 | PAYER           | `dcfc03ef0b4f608148313059c531e034ae43d3c2b6ae6149f9766e341c887318` | 50,918 |
 | SPLITTER        | `589df78f21dfacceaefb59a2b66b019afb487090c3cd31beaf04d5f540768da9` | 65,926 |
 
+A further reviewed DEPOSIT_TRIGGER build, the Sprint 2 D1 protected-swap trigger
+`9404daa608b8002cbe5c32413f92ec2efa71c44bf3d631190c672b5eaeec98cf` (41,765 bytes, #1278),
+is trusted for execution and guarded mutation through
+`ADDITIONAL_MUTATION_V1_WASM_HASHES` (#1280). The three execution packets and the
+mutation acceptance pass against it with the registered PAYER and SPLITTER builds
+([execution](instawards/sprint-2/evidence/d1/03-end-to-end-contract-tests.txt),
+[mutation](instawards/sprint-2/evidence/d1/04-mutation-acceptance.txt)); its recipe
+is in [mutation v1](mutation-v1.md#versioned-artifact-compatibility).
+
 The same unchanged execution packets pass against **both** guest generations, and
 HTTP discovery/preparation tests retain the correct per-generation pinned hashes
 and mutation capability. Old hashes stay execution-only. These newer builds are
@@ -275,8 +284,9 @@ cd ..
 node --import tsx scripts/check-execution-artifacts.ts
 ```
 
-These commands use the current merged source and therefore build/verify the
-guarded generation. To reproduce the retained execution-only table, build the
+These commands use the current merged source. Its trigger is the D1 build, which
+`--kind=DEPOSIT_TRIGGER` verifies; verify the guarded PAYER and SPLITTER pins on a
+build of `ebe8692e` with `--dir=<its target-dir>/wasm32v1-none/release`. To reproduce the retained execution-only table, build the
 three WASMs in a separate clean checkout of
 `a60944c0551a9e1122b9f0ffca0e6a900169b733`. Preserve the current output separately,
 then place only those three old WASMs in this integration checkout's expected

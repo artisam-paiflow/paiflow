@@ -4,7 +4,8 @@ export type SwapIssueCode =
   | "SWAP_SLIPPAGE_TOO_LOW"
   | "SWAP_NEEDS_NEXT_STEP"
   | "SWAP_SINGLE_EDGE"
-  | "SWAP_ASSET_NOT_SUPPORTED";
+  | "SWAP_ASSET_NOT_SUPPORTED"
+  | "SWAP_FIXED_SPLIT";
 
 export type ValidationIssueCode =
   | SwapIssueCode

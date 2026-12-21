@@ -35,3 +35,7 @@
   - [D3 evidence pack](instawards/evidence/d3/README.md)
   - [D4 evidence pack](instawards/evidence/d4/README.md)
 - [Full changelog](instawards/changelog.md)
+
+## Instawards Sprint 2
+
+- [Paiflow — Instawards Sprint 2](https://paiflow.gitbook.io/paiflow-docs/sprint-2)
