@@ -5,6 +5,18 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The partner API protects swap payments by default (#1333, Sprint 2 D2). For a
+  Receive XLM → Swap to USDC → Pay deployment whose contracts support it,
+  `POST /api/v1/deployments/:id/execute` returns an `execute_swap_v1`
+  transaction with a minimum output from a live quote, valid for about 50
+  seconds instead of 180, and stores its intent. `…/execute/submit` sends only
+  that exact transaction, once, after checking it against the stored intent,
+  the live contracts and a new simulation; a refusal names the failed check and
+  is audited without the envelope. Those deployments no longer accept a plain
+  `deposit` through the API, and their status can also be `UNKNOWN` or
+  `REJECTED`. Every other deployment is unchanged. `cron/reconcile-transactions`
+  closes expired swap intents. No migration.
+
 - Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
   leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
   recording, a short survey), its designed PDF, 50 unique scenario cards whose

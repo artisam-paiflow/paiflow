@@ -332,8 +332,13 @@ prove failure or safe replacement. Retain the original preparation/hash and any
 signed envelope privately, and use [transaction recovery](#recover-a-pending-transaction)
 or platform support when the outcome remains uncertain.
 
+A Receive XLM → Swap to USDC → Pay flow whose deployed contracts support protected swaps returns a
+different transaction from the same request: one `execute_swap_v1` call, with the least USDC the
+swap may return already in it. It is a live quote, so sign and submit it within about 50 seconds.
+Such a deployment refuses a plain `deposit`.
+
 {% hint style="warning" %}
-`expiresAt` is about three minutes out, so stage the signing step before you call prepare: have the
+`expiresAt` is about three minutes out (about 50 seconds for a protected swap), so stage the signing step before you call prepare: have the
 `stellar tx sign` command ready to paste into, or have your local signer ready. If the
 envelope expires, retain its recovery record and establish its outcome before
 preparing another payment. Expiry does not cancel a transaction already broadcast.
@@ -423,7 +428,8 @@ What to expect:
   preparation, signed envelope and hash, and query that hash for recovery. If deliberately
   resubmitting, use only the same signed envelope. Timeout, local expiry, `NOT_FOUND` or
   missing events never authorise preparing or signing a replacement payment.
-- **`status` is one of three values.**
+- **`status` is one of three values**, or for a protected swap also `UNKNOWN` or `REJECTED`: the
+  payment was sent once and its result is not established. Check the original transaction hash.
   - `SUCCESS`: the flow ran. Look up `txHash` on
     [stellar.expert](https://stellar.expert/explorer/testnet).
   - `PENDING`: finality is not yet established. Check the **original transaction hash**.
@@ -436,7 +442,8 @@ What to expect:
   A confirmed `SUCCESS` stays successful if optional catch-up runs out of time; missing or
   delayed events do not permit another payment.
 - **Only this flow's deposit is accepted.** The envelope must hold exactly one `deposit` call on
-  this deployment's trigger contract. Anything else, including a fee-bump envelope, is refused with
+  this deployment's trigger contract or, for a protected swap, be exactly the transaction that
+  prepare returned; it is checked and simulated again before it is sent. Anything else, including a fee-bump envelope, is refused with
   `422`. A token for one flow can't be used to submit an unrelated transaction.
 - **It's audited.** Every prepare, submit and confirmation is recorded in Paiflow's audit log
   against the deployment owner, with the token id. Paiflow holds these records; the app does not
