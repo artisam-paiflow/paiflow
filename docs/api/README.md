@@ -428,8 +428,9 @@ What to expect:
   preparation, signed envelope and hash, and query that hash for recovery. If deliberately
   resubmitting, use only the same signed envelope. Timeout, local expiry, `NOT_FOUND` or
   missing events never authorise preparing or signing a replacement payment.
-- **`status` is one of three values**, or for a protected swap also `UNKNOWN` or `REJECTED`: the
-  payment was sent once and its result is not established. Check the original transaction hash.
+- **`status` is one of three values**, or for a protected swap also `UNKNOWN` or `REJECTED`: its
+  result is not established, so check the original transaction hash. Only `REJECTED` with code
+  `EXPIRED` proves that the payment never landed.
   - `SUCCESS`: the flow ran. Look up `txHash` on
     [stellar.expert](https://stellar.expert/explorer/testnet).
   - `PENDING`: finality is not yet established. Check the **original transaction hash**.
@@ -437,14 +438,16 @@ What to expect:
     `error` says why, for example
     `{ "code": "txTooLate", "message": "The transaction's 180-second window expired … Prepare it again." }`.
 - **Safe to retry.** Submissions are idempotent on the envelope hash. Sending the same envelope
-  twice never executes the flow twice; the second call reports what happened to the first.
+  twice never executes the flow twice; the second call reports what happened to the first. If you
+  broadcast a protected swap yourself instead of submitting it here, submitting it afterwards can
+  be refused with `422` even though it was paid: check its hash before preparing another payment.
 - **Events can catch up later.** Event ingestion is best effort within the remaining budget.
   A confirmed `SUCCESS` stays successful if optional catch-up runs out of time; missing or
   delayed events do not permit another payment.
 - **Only this flow's deposit is accepted.** The envelope must hold exactly one `deposit` call on
   this deployment's trigger contract or, for a protected swap, be exactly the transaction that
-  prepare returned; it is checked and simulated again before it is sent. Anything else, including a fee-bump envelope, is refused with
-  `422`. A token for one flow can't be used to submit an unrelated transaction.
+  prepare returned; it is checked and simulated again before it is sent. Anything else, including a
+  fee-bump envelope, is refused with `422`. A token for one flow can't be used to submit an unrelated transaction.
 - **It's audited.** Every prepare, submit and confirmation is recorded in Paiflow's audit log
   against the deployment owner, with the token id. Paiflow holds these records; the app does not
   show them to the owner yet.

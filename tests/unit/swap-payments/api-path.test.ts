@@ -1015,6 +1015,9 @@ describe("every other deployment keeps its path, with no new RPC call", () => {
     await use(protectedFixture, { paramsSnapshot: { version: 2, generation: "conditional-v2" } });
     await json(await callPrepare(), 422);
     await json(await callSubmit(signedEnvelope()), 422);
+    mock.conditionalPrepare.mockResolvedValue({ txHash: "ab".repeat(32), intent: randomUUID() });
+    await json(await callPrepare({ arguments: { version: 2, inputs: [] } }, "?version=2"));
+    expect(mock.conditionalPrepare).toHaveBeenCalledTimes(1);
     mock.conditionalSubmit.mockResolvedValue({ status: "PENDING" });
     await json(await callSubmit(signedEnvelope(), "?version=2"));
     expect(mock.conditionalSubmit).toHaveBeenCalledTimes(1);
