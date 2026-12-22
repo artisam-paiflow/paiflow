@@ -428,8 +428,8 @@ What to expect:
   preparation, signed envelope and hash, and query that hash for recovery. If deliberately
   resubmitting, use only the same signed envelope. Timeout, local expiry, `NOT_FOUND` or
   missing events never authorise preparing or signing a replacement payment.
-- **`status` is one of three values**, or for a protected swap also `UNKNOWN` or `REJECTED`: its
-  result is not established, so check the original transaction hash. Only `REJECTED` with code
+- **`status` is one of three values**, or on a deployment that takes protected swaps also
+  `UNKNOWN` or `REJECTED`: the result is not established, so check the original transaction hash. Only `REJECTED` with code
   `EXPIRED` proves that the payment never landed.
   - `SUCCESS`: the flow ran. Look up `txHash` on
     [stellar.expert](https://stellar.expert/explorer/testnet).

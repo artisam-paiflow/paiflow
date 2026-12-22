@@ -9,9 +9,16 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   Sprint 2 D2): about 60 a run instead of about 10, in the same 2-second
   budget. It reads the network's latest ledger once a run and then makes one
   RPC call for each intent. The proof that a payment can never land has not
-  changed. It also reports how many are overdue, and logs an error
+  changed. A deployment locked by another connection no longer holds the run
+  up. It also reports how many are overdue, and logs an error
   (`SWAP_INTENT_BACKLOG`) when the oldest is more than a day overdue, because
   after about 7 days one could block its deployment's retirement for good.
+
+- Contract errors are explained in more cases: when the network returns only an
+  error number, plain deposits and protected swaps now find the contract that
+  raised it. A swap quote for an amount too small to swap is a `422` that says
+  so, not a `502`, and a malformed deployment id in the app routes is a `404`,
+  not a `500`.
 
 - Fix a `pnpm audit` advisory in the test tooling: update jsdom's transitive
   `parse5` to 8.1.1
@@ -38,8 +45,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   is audited without the envelope. Before refusing the exact prepared
   transaction, it looks its hash up once, so a payment the payer broadcast
   themselves is reported as paid, not refused. Those deployments no longer accept a plain
-  `deposit` through the API, and their status can also be `UNKNOWN` or
-  `REJECTED`. Every other deployment is unchanged. `cron/reconcile-transactions`
+  `deposit` through the API, but one submitted before still returns its status.
+  Their status can also be `UNKNOWN` or `REJECTED`. Too little XLM, and an
+  amount too small to swap, are refused with a message that says so. Every
+  other deployment is unchanged. `cron/reconcile-transactions`
   closes expired swap intents. No migration.
 
 - Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one

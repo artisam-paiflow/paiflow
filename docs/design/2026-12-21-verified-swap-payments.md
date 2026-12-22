@@ -333,7 +333,7 @@ floor = ceil(Q × (10 000 − b) / 10 000)   // = (Q × (10 000 − b) + 9 999) 
 
 **Proposed in this record:** rounding **up**. The floor is a lower bound the signed minimum must
 meet; rounding up never lets `min_out` fall below the exact real-valued bound, at the cost of at
-most 1 stroop. `Q` > 0 (the quote reader refuses anything else, `lib/stellar/soroswap.ts:203-215`)
+most 1 stroop. `Q` > 0 (`routerOutput` in `lib/stellar/soroswap.ts` refuses anything else)
 and b ≤ 500, so `floor` ≥ 1, which satisfies the contracts' `min_out > 0`; `floor` ≤ Q, so it
 fits in i128. All arithmetic is bigint. Examples: `s` = 100 → `b` = 100, the deployment's value
 applies; `s` = 800 → `b` = 500, the 5% cap applies; `s` = 0 → `floor` = Q.
@@ -562,6 +562,11 @@ it never expires a sent one that did not land.
   ledger closed after `maxTime`, and RPC history covering `preparationLedger` to `maxTime`), and
   otherwise leaves it as it was, to be retried. A row whose `maxTime` is not before that ledger's
   close waits for a later run, without a lookup;
+- does not wait long for a deployment lock that another connection holds
+  (`withDeploymentLockLimit`: a `lock_timeout` of 0.5 s, for that transaction only; Postgres counts
+  it again behind another waiting connection, so about 1 s at most). Such a row stays open,
+  counts as failed and is tried again a minute later: an expiry is never recorded without the
+  lock. Every other caller of `lockDeployment` still waits until it gets the lock;
 - catches every error per row, as `reconcileControlIntents` does (`:94-130`), and counts it.
   `reconcileControlIntent` throws `UPSTREAM_RPC` when RPC is unavailable, and
   `runDeploymentWork` passes on everything except `CONFLICT` and `NOT_FOUND`
@@ -623,7 +628,8 @@ API `POST /api/v1/deployments/:id/execute` and the app prepare route share one s
 3. Load the payer's account (the payer is source, signer and fee payer).
 4. Read `requestedAt`, then the quote and `quoteLedger`. `quoteLedger` must be ≥ `stateLedger`;
    otherwise the RPC answers are inconsistent and the preparation fails with `UPSTREAM_RPC`
-   (**proposed in this record**).
+   (**proposed in this record**). A quote of exactly 0 means the amount is too small to swap: 422,
+   field `amount`. Any other unusable answer is `UPSTREAM_RPC`.
 5. Compute the floor, `min_out` (= floor in D2), `expires_at_ledger`, `maxTime` and a fresh nonce.
 6. Build one `execute_swap_v1` call, explicit fee (`BASE_FEE` before assembly), time bounds as
    above; simulate with an instruction leeway of 1 000 000; raise the simulated resource fee by
@@ -645,8 +651,13 @@ Recognition rows 1–5 run first, from the database only. For a candidate (rows 
 this order (decisions 8 and 10):
 
 1. **Decode**, network-bound (`parseControlTransaction`). The transaction must be one
-   `invokeContract` call on this deployment's trigger. A `deposit` call is refused: "This
-   deployment takes protected swap payments only" (decision 4). Any other function is refused
+   `invokeContract` call on this deployment's trigger. A `deposit` call is never sent. If the
+   database shows that this exact transaction was already submitted for this deployment, before it
+   took protected swaps only, the answer is its status (`getTransactionStatus`; the app route uses
+   that transaction's own lookup allowance), with no refusal and no refusal audit row. A stored
+   transaction that was never sent is `UNKNOWN` or `REJECTED`. Otherwise it is refused with no RPC
+   call: "This deployment takes protected swap payments only" (decision 4), and the hash to check
+   first. The same holds for a deployment refused by rows 1–5. Any other function is refused
    as not a protected swap. A body `intent` is refused, as on the legacy branch: protected swaps
    are matched by payer and nonce (**proposed in this record**).
 2. **Find** the intent: `findMany` on `deploymentId`, `network`, `action: "swap.execute"`,
@@ -744,8 +755,16 @@ reason `rpc_unavailable`. When the lookup finds nothing, every refusal (failed c
 `CONFLICT` of a closed deployment or of `submitControlIntent`'s own expiry) keeps its code,
 `fields`, diagnostics and reason, and adds: "It was not found on the network. If you already sent
 it yourself, check transaction `<hash>` before paying again.", because `NOT_FOUND` just after a
-broadcast is not proof. Refusals without a lookup do not say this. Structured error codes in
-OpenAPI and the SDK are D4.
+broadcast is not proof. Refusals without a lookup do not say this, except that a refused plain
+`deposit` also names its hash to check before paying again. Structured error codes in OpenAPI and
+the SDK are D4.
+
+RPC gives a reverted simulation only a bare code (`Error(Contract, #103)`) and names the contracts
+in its diagnostic events, so the message is translated from those (`depositSimulationFailure`), for
+the contract that raised the code. A payer with too little XLM gets the trigger's `InvalidAmount`
+(103), or `BalanceError` (10) from XLM's own contract when the payment would leave less than the
+account's minimum balance. The second is explained as the payer's reserve only when the refused
+transfer was out of the payer's account.
 
 ### App routes
 
