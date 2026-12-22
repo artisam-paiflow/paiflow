@@ -226,3 +226,85 @@ export const deployRpc = {
     result: { auth: [], retval: xdr.ScVal.scvVoid() },
   }),
 };
+
+export const QUOTE_LEDGER = LEDGER + 1;
+export const invokedCall = (tx: Transaction) => {
+  const operation = tx.operations[0]!;
+  if (operation.type !== "invokeHostFunction") throw new Error("Not a contract call");
+  return operation.func.invokeContract();
+};
+const footprintKey = (contract: string) =>
+  xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({
+      contract: new Address(contract).toScAddress(),
+      key: xdr.ScVal.scvLedgerKeyContractInstance(),
+      durability: xdr.ContractDataDurability.persistent(),
+    }),
+  );
+/** What the swap call needs: entries it reads, entries it writes, and resources. The figures
+ * are what testnet answered for a preparation with 1,000,000 instructions of headroom. */
+export const swapResources = () =>
+  new SorobanDataBuilder()
+    .setFootprint([footprintKey(ROUTER)], [footprintKey(XLM_SAC), footprintKey(USDC_SAC)])
+    .setResources(8_284_158, 260, 2_292)
+    .setResourceFee("416996");
+
+/** RPC's answer to a contract call a payer signs, with the authorization the deposit
+ * trigger asks for: the call itself, then the transfer from the payer to the trigger. */
+export function swapSimulation(tx: Transaction) {
+  const call = invokedCall(tx);
+  const [payer, asset, amount] = call.args();
+  const authorized = xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn;
+  return {
+    _parsed: true,
+    id: "1",
+    latestLedger: QUOTE_LEDGER,
+    events: [],
+    minResourceFee: "416996",
+    transactionData: swapResources(),
+    result: {
+      retval: xdr.ScVal.scvVoid(),
+      auth: [
+        new xdr.SorobanAuthorizationEntry({
+          credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+          rootInvocation: new xdr.SorobanAuthorizedInvocation({
+            function: authorized(call),
+            subInvocations: [
+              new xdr.SorobanAuthorizedInvocation({
+                function: authorized(
+                  new xdr.InvokeContractArgs({
+                    contractAddress: asset!.address(),
+                    functionName: "transfer",
+                    args: [payer!, xdr.ScVal.scvAddress(call.contractAddress()), amount!],
+                  }),
+                ),
+                subInvocations: [],
+              }),
+            ],
+          }),
+        }),
+      ],
+    },
+  };
+}
+
+/** The router's answer to `router_get_amounts_out`, for the amount it was asked about. */
+export const quoteSimulation = (tx: Transaction, amountOut: bigint) => ({
+  _parsed: true,
+  id: "1",
+  latestLedger: QUOTE_LEDGER,
+  events: [],
+  minResourceFee: "1000",
+  transactionData: new SorobanDataBuilder(),
+  result: {
+    auth: [],
+    retval: xdr.ScVal.scvVec([invokedCall(tx).args()[0]!, i128(amountOut)]),
+  },
+});
+
+/** A copy of a transaction with one thing in its envelope changed. */
+export function altered(tx: Transaction, change: (raw: xdr.Transaction) => void): Transaction {
+  const envelope = xdr.TransactionEnvelope.fromXDR(tx.toEnvelope().toXDR());
+  change(envelope.v1().tx());
+  return TransactionBuilder.fromXDR(envelope.toXDR("base64"), Networks.TESTNET) as Transaction;
+}

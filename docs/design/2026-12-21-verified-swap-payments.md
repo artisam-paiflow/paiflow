@@ -3,9 +3,10 @@
 > **Decided 2026-12-21.** This record fixes the design of Instawards Sprint 2, Deliverable 2,
 > before any code is written, so #1331–#1334 implement one agreed design. Owner decisions 1–11
 > are in epic #1265 (body and comments); decision 12 was added by the owner on 2026-12-21 while
-> this record was written, and decision 13 on 2026-12-22 at its review. Everything marked **Proposed in this record** is a choice the issues
-> left to the record; the rest restates a decision. The SOW is the contract and is not edited;
-> where this record reads it, that is stated here. File and line references are to `develop`
+> this record was written, decision 13 on 2026-12-22 at its review, and decisions 14 and 15 on
+> 2026-12-22 during implementation (#1332). Everything marked **Proposed in this record** is a
+> choice the issues left to the record; the rest restates a decision. The SOW is the contract
+> and is not edited; where this record reads it, that is stated here. File and line references are to `develop`
 > at `b172509d` and describe the code as it was when the record was written, not what it will
 > become. For what the code does later, read the code.
 
@@ -69,8 +70,8 @@ matches, all before anything is sent to Soroban RPC.
 ## Decisions
 
 Decisions 1–11 are the owner's, confirmed 2026-12-21 in #1265, where their full wording is.
-They are summarised here so the design below can cite them. Decisions 12 and 13 are
-new.
+They are summarised here so the design below can cite them. Decisions 12 to 15 were
+added after that.
 
 1. **Who picks the values in D2:** the server picks `min_out` and the expiry (about 60 s) from a
    fresh quote. The service takes both as parameters so D3 (app) and D4 (API/SDK) can pass caller
@@ -117,6 +118,24 @@ new.
     deployment is **legacy**. The alternative, a ledger read for every deployment of the protected
     shape, was rejected: it adds an RPC read to every deposit into an old Swap → Pay deployment
     and makes those deposits fail when RPC is down, which they do not today.
+14. **No cap on open swap intents per payer** (owner, 2026-12-22). `createSwapIntent` has no
+    open-intent limit. The bounds are the rate limits (per IP on the app routes, per token on the
+    API) and the expiry cron, which closes an unsent intent once `allowanceHasExpired` proves it.
+    A cap was rejected because preparing is public and unsigned: anyone could fill the cap in a
+    payer's name and block that payer from paying. Accepted consequence: anyone can also create
+    open intents within those limits, and an open intent blocks retirement until it is reconciled.
+15. **Headroom at preparation** (owner, 2026-12-22). The prepared transaction declares more than
+    its simulation asked for: the simulation runs with an instruction leeway of 1 000 000, and the
+    declared resource fee is the simulated `minResourceFee` plus 5%, rounded up. The submission
+    rule does not change: any shortfall is refused, with no tolerance.
+    Why: preparation's simulation records the authorization, and submission's (`enforce`) checks
+    it, which costs more. On testnet, against D1's deployed flow, recording declared 7 575 524
+    instructions and `enforce` asked for 7 620 326, every time, and the resource fee rose by about
+    10 stroops a ledger. Declaring exactly the first simulation would therefore refuse every valid
+    payment. RPC applies the larger of its own margin (about 4%) and the leeway, not their sum: a
+    leeway of 100 000 changes nothing, and 1 000 000 declares 8 284 158. That raises the resource
+    fee by about 213 stroops; the network returns the unused part of the 5%.
+    **Known limit:** D2 does not cap the fee RPC proposes, as `execute_v1` does not today.
 
 ## Design
 
@@ -226,7 +245,7 @@ node's `wasm_hash` and `salt` (`lib/stellar/scval.ts:306-323`), and
 `/api/deployments/:id/submit` accepts only a signed transaction with exactly that hash
 (`lib/deployments/submit.ts:180-196`). Row 4 decodes it and takes the blueprint whose salt
 equals the `salt` the snapshot stores for its trigger entry (`lib/stellar/deploy.ts:209-214`;
-stored as a serialized `Buffer`). A snapshot rebuilt by deployment recovery has no salt
+Prisma stores that `Buffer` as a base64 string inside the Json column). A snapshot rebuilt by deployment recovery has no salt
 (`lib/deployments/deployment-recovery.ts:110-115`). If the transaction or the salt is missing, or
 no single blueprint matches, the build is unknown and the
 deployment is legacy, which is today's behaviour. The ledger read (row 7) still checks the
@@ -451,7 +470,7 @@ empty.
    (`lib/api/v1/execution-persistence.ts:45-189`): parse the intent; deployment confirmed, on
    this network and `ACTIVE` under the deployment row lock; `assertControlTransaction`; unsigned;
    `maxTime` in the future and at most 60 s ahead; then create the row. It has **no** open-intent
-   rule (see the open question).
+   rule (decision 14).
 4. `submitControlIntent` (`lib/api/v1/control-submission.ts:25-147`):
    - the token-less check (`:41-46`) also allows `swap.execute`, for the public app routes;
    - the signed-transaction kind (`:71-76`) treats `swap.execute` like `payment.execute`:
@@ -526,7 +545,9 @@ API `POST /api/v1/deployments/:id/execute` and the app prepare route share one s
    (**proposed in this record**).
 5. Compute the floor, `min_out` (= floor in D2), `expires_at_ledger`, `maxTime` and a fresh nonce.
 6. Build one `execute_swap_v1` call, explicit fee (`BASE_FEE` before assembly), time bounds as
-   above; simulate; `rpc.assembleTransaction(tx, sim).build()`.
+   above; simulate with an instruction leeway of 1 000 000; raise the simulated resource fee by
+   5%, rounded up (decision 15); `rpc.assembleTransaction(tx, sim).build()`. The transaction's
+   fee is `BASE_FEE` plus the declared resource fee.
 7. Run every preparation check on the assembled transaction against the intent.
 8. Store the intent (`createSwapIntent`), then return the transaction.
 
@@ -595,6 +616,9 @@ RPC's default for a transaction that carries entries. The helper refuses with `s
 - the simulated `minResourceFee` exceeds the transaction's declared resource fee, or the
   transaction's fee does not cover it;
 - the RPC call fails or times out (reported as `UPSTREAM_RPC`, message naming `simulation`).
+
+There is no tolerance, and this simulation passes no instruction leeway: the room between what
+preparation recorded and what `enforce` asks for is declared at preparation (decision 15).
 
 The transaction is never re-assembled: the payer signed its exact bytes. Simulation is a read and
 not a guarantee; the contract's own `min_out` and expiry checks remain the protection.
@@ -727,15 +751,6 @@ Checked against `develop` at `b172509d`:
    `soroswap.ts:180`, `contract-read.ts:71-145`, `execution-payments.ts:192-211`,
    `payment.ts:74-78`, `control-finality.ts:22-37`, `reconcile-control-intents.ts:47-50`,
    `retirement.ts:125`, `middleware.ts:32`, `control-submission.ts:41-46`.
-
-## Open question
-
-**A cap on open intents per payer** (affects #1333 and #1334). Decision 7 allows several. The
-app routes are public, and preparing needs no signature, so anyone can create prepared intents
-naming a funded payer, at the rate limit. Each stays open until the cron proves it expired
-(about a minute after `maxTime`), and open intents block retirement. Proposed, if the owner
-wants one: at most 5 `PREPARED` swap intents per deployment and payer, refusing a sixth with
-`CONFLICT` until earlier ones are reconciled. Without a cap, the rate limits are the bound.
 
 ## Verification
 

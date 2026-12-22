@@ -12,7 +12,10 @@ type Phase =
   | "payment.simulation"
   | "mutation.account"
   | "mutation.simulation"
-  | "swap.instances";
+  | "swap.instances"
+  | "swap.account"
+  | "swap.preparation"
+  | "swap.submission";
 
 /** Log only bounded categories and timings, never upstream errors or payloads. */
 export async function observeRpcPhase<T>(
