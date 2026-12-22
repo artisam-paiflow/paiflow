@@ -276,6 +276,7 @@ describe("row 3: any other shape is legacy, with no RPC call", () => {
     ["Receive -> Pay -> Swap", chain(receive(), pay(), swap())],
     ["a payment in USDC", chain(receive("in", usdc), swap(), pay())],
     ["USDC -> XLM", swapGraph(undefined, { assetIn: usdc, assetOut: native })],
+    ["a swap that takes USDC", swapGraph(undefined, { assetIn: usdc })],
     ["XLM -> XLM", swapGraph(undefined, { assetOut: native })],
     ["another issuer's USDC", swapGraph(undefined, { assetOut: custom })],
     [
@@ -603,6 +604,14 @@ describe("row 7: code, wiring, assets, router and slippage", () => {
   it("refuses when this environment has no router", async () => {
     mock.router.mockReturnValue(undefined);
     expect(await recognise()).toEqual(refusedBy("wiring", /router/));
+  });
+  it("refuses slippage that is unreadable both in the snapshot and on-chain", async () => {
+    const paramsSnapshot = params();
+    delete paramsSnapshot[1]!.params.slippageBps;
+    delete fixture.instances.swapper.storage.SlippageBps;
+    expect(
+      await recognise({ paramsSnapshot } as unknown as Partial<SwapFixture["deployment"]>),
+    ).toEqual(refusedBy("wiring", /slippage/));
   });
   it("refuses when the graph and the constructor parameters disagree on slippage", async () => {
     const paramsSnapshot = params();
