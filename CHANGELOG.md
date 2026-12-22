@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix a `pnpm audit` advisory in the test tooling: update jsdom's transitive
+  `parse5` to 8.1.1
+  ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)),
+  with the `entities` 9.0.0 it requires. Lockfile only; no runtime dependency
+  changes.
+
 - Add public app routes for protected swap payments (#1334, Sprint 2 D2):
   `POST /api/deployments/:id/protected-swap/prepare` and `…/submit`. They use
   the same preparation, checks, single send and refusal audit as the partner
