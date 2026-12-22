@@ -3,7 +3,7 @@
 > **Decided 2026-12-21.** This record fixes the design of Instawards Sprint 2, Deliverable 2,
 > before any code is written, so #1331–#1334 implement one agreed design. Owner decisions 1–11
 > are in epic #1265 (body and comments); decision 12 was added by the owner on 2026-12-21 while
-> this record was written. Everything marked **Proposed in this record** is a choice the issues
+> this record was written, and decision 13 on 2026-12-22 at its review. Everything marked **Proposed in this record** is a choice the issues
 > left to the record; the rest restates a decision. The SOW is the contract and is not edited;
 > where this record reads it, that is stated here. File and line references are to `develop`
 > at `b172509d` and describe the code as it was when the record was written, not what it will
@@ -69,7 +69,8 @@ matches, all before anything is sent to Soroban RPC.
 ## Decisions
 
 Decisions 1–11 are the owner's, confirmed 2026-12-21 in #1265, where their full wording is.
-They are summarised here so the design below can cite them. Decision 12 is new.
+They are summarised here so the design below can cite them. Decisions 12 and 13 are
+new.
 
 1. **Who picks the values in D2:** the server picks `min_out` and the expiry (about 60 s) from a
    fresh quote. The service takes both as parameters so D3 (app) and D4 (API/SDK) can pass caller
@@ -111,6 +112,11 @@ They are summarised here so the design below can cite them. Decision 12 is new.
     D2 verifies only the Pay recipient and settings, so Pay must be terminal for the
     verified-recipient claim to hold. It also matches the SOW scope, "Receive XLM → Swap → Pay
     USDC".
+13. **The trigger build comes from the stored deploy transaction** (owner, 2026-12-22). Recognition
+    reads it from `Deployment.unsignedXdr`, with no RPC call; if it cannot be determined, the
+    deployment is **legacy**. The alternative, a ledger read for every deployment of the protected
+    shape, was rejected: it adds an RPC read to every deposit into an old Swap → Pay deployment
+    and makes those deposits fail when RPC is down, which they do not today.
 
 ## Design
 
@@ -211,7 +217,7 @@ own.
 
 #### Where the trigger build comes from (row 4)
 
-**Proposed in this record; see Open question 1.** A Swap → Pay deployment's `pipelineSnapshot`
+Decision 13. A Swap → Pay deployment's `pipelineSnapshot`
 records no WASM hash: `preparePipelineDeployTx` writes `wasmHash` only for policy-aware nodes
 (`lib/stellar/deploy.ts:209-221`), and a swap flow cannot have field policies. The trigger
 build is, however, recorded without an RPC call in the deployment's prepared deploy transaction,
@@ -445,7 +451,7 @@ empty.
    (`lib/api/v1/execution-persistence.ts:45-189`): parse the intent; deployment confirmed, on
    this network and `ACTIVE` under the deployment row lock; `assertControlTransaction`; unsigned;
    `maxTime` in the future and at most 60 s ahead; then create the row. It has **no** open-intent
-   rule (see Open question 2).
+   rule (see the open question).
 4. `submitControlIntent` (`lib/api/v1/control-submission.ts:25-147`):
    - the token-less check (`:41-46`) also allows `swap.execute`, for the public app routes;
    - the signed-transaction kind (`:71-76`) treats `swap.execute` like `payment.execute`:
@@ -698,8 +704,8 @@ Checked against `develop` at `b172509d`:
 1. **The snapshot has no trigger build for a Swap → Pay deployment.** Decision 3 and #1330 say
    "a snapshot trigger build other than `9404daa6…`". `pipelineSnapshot` records `wasmHash` only
    for policy-aware nodes (`lib/stellar/deploy.ts:209-221`), and a swap flow cannot be
-   policy-aware. "Where the trigger build comes from" proposes the deploy transaction; Open
-   question 1 asks the owner to confirm.
+   policy-aware. The build comes from the stored deploy transaction instead
+   (decision 13).
 2. **`readInstances` cannot be reused unchanged.** It ends at `:122`, not `:123`; it is
    private, compares each executable with the snapshot's `wasmHash` and throws otherwise, and
    returns raw XDR. #1331 needs a sibling, as described above.
@@ -722,20 +728,14 @@ Checked against `develop` at `b172509d`:
    `payment.ts:74-78`, `control-finality.ts:22-37`, `reconcile-control-intents.ts:47-50`,
    `retirement.ts:125`, `middleware.ts:32`, `control-submission.ts:41-46`.
 
-## Open questions
+## Open question
 
-1. **Source of the trigger build for recognition** (blocks #1331). Proposed: the deploy
-   transaction's blueprint in `Deployment.unsignedXdr`, matched to the trigger by salt; unknown →
-   legacy. The alternative is to read the ledger for every deployment of the protected shape and
-   decide old trigger → legacy there. That adds one RPC read to every deposit into an old
-   Swap → Pay deployment and, because an RPC failure is an error (decision 3), makes those
-   deposits fail when RPC is down, which they do not today.
-2. **A cap on open intents per payer** (affects #1333 and #1334). Decision 7 allows several. The
-   app routes are public, and preparing needs no signature, so anyone can create prepared intents
-   naming a funded payer, at the rate limit. Each stays open until the cron proves it expired
-   (about a minute after `maxTime`), and open intents block retirement. Proposed, if the owner
-   wants one: at most 5 `PREPARED` swap intents per deployment and payer, refusing a sixth with
-   `CONFLICT` until earlier ones are reconciled. Without a cap, the rate limits are the bound.
+**A cap on open intents per payer** (affects #1333 and #1334). Decision 7 allows several. The
+app routes are public, and preparing needs no signature, so anyone can create prepared intents
+naming a funded payer, at the rate limit. Each stays open until the cron proves it expired
+(about a minute after `maxTime`), and open intents block retirement. Proposed, if the owner
+wants one: at most 5 `PREPARED` swap intents per deployment and payer, refusing a sixth with
+`CONFLICT` until earlier ones are reconciled. Without a cap, the rate limits are the bound.
 
 ## Verification
 
