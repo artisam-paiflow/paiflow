@@ -1,0 +1,79 @@
+import "server-only";
+import { reconcileControlIntent } from "@/lib/api/v1/control-intent";
+import { CRON_LIMITS } from "@/lib/cron/config";
+import { db } from "@/lib/db";
+import { runDeploymentWork } from "@/lib/deployments/service-work";
+import { env } from "@/lib/env";
+import { log } from "@/lib/log";
+import { withInteractiveRpcBudget } from "./interactive-rpc-budget";
+
+/** One slow row must not use up the shared cron's time. */
+const ROW_RPC_BUDGET_MS = 3_000;
+
+/**
+ * Close swap intents past their `maxTime`: never sent, or sent and never landed. Swap intents
+ * have no reconcile route, and an open one blocks retirement. `reconcileControlIntent` records
+ * the real result of a transaction that landed and marks one `EXPIRED` only when the ledger
+ * proves it never will; without that proof the intent stays as it is and is tried again. The
+ * clock only selects rows here, it never expires one, and nothing is ever sent.
+ *
+ * Retirement reconciles its own intents, so only `ACTIVE` deployments are selected.
+ */
+export async function reconcileExpiredSwapIntents({
+  batch = CRON_LIMITS.reconcileExpiredSwapIntents.batch,
+  budgetMs = CRON_LIMITS.reconcileExpiredSwapIntents.budgetMs,
+}: { batch?: number; budgetMs?: number } = {}) {
+  const started = Date.now();
+  let visited = 0,
+    checked = 0,
+    closed = 0,
+    failed = 0;
+  const retained = (id: string) => {
+    failed++;
+    log.warn({ intentId: id }, "swap intent expiry unproven; intent left open for a retry");
+  };
+  // CASE, because Postgres may evaluate a bare cast on rows the other conditions exclude.
+  const rows = await db.$queryRaw<
+    Array<{ id: string; deploymentId: string; finalityNextCheckAt: Date }>
+  >`
+    SELECT i."id", i."deploymentId", i."finalityNextCheckAt"
+    FROM "WalletControlIntent" i
+    JOIN "Deployment" d ON d."id" = i."deploymentId"
+    WHERE i."network" = ${env().STELLAR_NETWORK}
+      AND d."network" = i."network" AND d."serviceState" = 'ACTIVE'
+      AND i."action" = 'swap.execute' AND i."state" IN ('PREPARED', 'SUBMITTING')
+      AND i."finalityNextCheckAt" <= ${new Date()}
+      AND CASE WHEN i."maxTime" ~ '^[0-9]{1,15}$'
+        THEN i."maxTime"::bigint < ${BigInt(Math.floor(started / 1000))} ELSE false END
+    ORDER BY i."finalityNextCheckAt", i."id"
+    LIMIT ${Math.max(0, Math.min(100, Math.floor(batch)))}
+  `;
+  for (const row of rows) {
+    if (Date.now() - started >= budgetMs) break;
+    visited++;
+    try {
+      await runDeploymentWork(row.deploymentId, "swap-intent-expiry", async () => {
+        const claim = await db.walletControlIntent.updateMany({
+          where: { id: row.id, finalityNextCheckAt: row.finalityNextCheckAt },
+          // Before the reads, so a row that keeps failing goes behind the others.
+          data: { finalityNextCheckAt: new Date(Date.now() + 60_000) },
+        });
+        if (!claim.count) return;
+        checked++;
+        try {
+          const intent = await withInteractiveRpcBudget(
+            () => reconcileControlIntent(row.id, row.deploymentId, "swap.execute"),
+            ROW_RPC_BUDGET_MS,
+          );
+          if (intent.state !== "PREPARED" && intent.state !== "SUBMITTING") closed++;
+        } catch {
+          // Here, because `runDeploymentWork` hides a finality conflict.
+          retained(row.id);
+        }
+      });
+    } catch {
+      retained(row.id);
+    }
+  }
+  return { checked, closed, failed, truncated: visited < rows.length };
+}

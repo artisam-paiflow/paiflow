@@ -1,0 +1,243 @@
+/** Expired swap intents close only with proof, against real PostgreSQL and a mocked RPC. */
+import { randomBytes } from "node:crypto";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import type { PrismaClient } from "@prisma/client";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { scratchDatabase } from "@/tests/helpers/scratch-database";
+
+const mock = vi.hoisted(() => ({
+  client: null as unknown as PrismaClient,
+  get: vi.fn(),
+  latest: vi.fn(),
+  ledgers: vi.fn(),
+  send: vi.fn(),
+}));
+vi.mock("@/lib/db", () => ({
+  db: new Proxy(
+    {},
+    {
+      get(_target, key) {
+        const value = Reflect.get(mock.client, key);
+        return typeof value === "function" ? value.bind(mock.client) : value;
+      },
+    },
+  ),
+}));
+vi.mock("@/lib/stellar/client", () => ({
+  sorobanRpc: () => ({
+    getTransaction: mock.get,
+    getLatestLedger: mock.latest,
+    getLedgers: mock.ledgers,
+    sendTransaction: mock.send,
+  }),
+}));
+vi.mock("@/lib/redis", () => ({ redis: () => null }));
+
+import { requestRetirement, reconcileRetirement } from "@/lib/deployments/retirement";
+import { reconcileExpiredSwapIntents } from "@/lib/stellar/reconcile-expired-swap-intents";
+
+const scratch = scratchDatabase();
+const payer = Keypair.random().publicKey();
+const maxTime = Math.floor(Date.now() / 1000) - 60;
+let db: PrismaClient;
+let ownerId: string;
+let flowId: string;
+
+/** The network's answer for a hash it does not hold. `close` is its newest ledger's time. */
+const notFound = (close = maxTime + 1, oldest = 80) => ({
+  status: "NOT_FOUND",
+  latestLedger: 100,
+  oldestLedger: oldest,
+  latestLedgerCloseTime: String(close),
+  oldestLedgerCloseTime: String(maxTime - 100),
+});
+type Options = {
+  action?: string;
+  state?: "PREPARED" | "SUBMITTING" | "SUCCESS" | "FAILED" | "EXPIRED";
+  maxTime?: number;
+  nextCheck?: Date;
+  serviceState?: "ACTIVE" | "RETIRING";
+  network?: string;
+};
+async function intent(options: Options = {}) {
+  const network = options.network ?? "testnet";
+  const contractAddress = StrKey.encodeContract(randomBytes(32));
+  const deployment = await db.deployment.create({
+    data: {
+      ownerId,
+      flowId,
+      network,
+      status: "CONFIRMED",
+      graphSnapshot: {},
+      paramsSnapshot: {},
+      pipelineSnapshot: [{ nodeId: "in", templateKind: "DEPOSIT_TRIGGER", contractAddress }],
+      serviceState: options.serviceState ?? "ACTIVE",
+      ...(options.serviceState === "RETIRING" ? { retirementRequestedAt: new Date() } : {}),
+    },
+  });
+  return db.walletControlIntent.create({
+    data: {
+      deploymentId: deployment.id,
+      network,
+      nodeId: "in",
+      contractAddress,
+      walletAddress: payer,
+      action: options.action ?? "swap.execute",
+      txHash: randomBytes(32).toString("hex"),
+      maxTime: String(options.maxTime ?? maxTime),
+      preparationLedger: 90,
+      state: options.state ?? "PREPARED",
+      finalityNextCheckAt: options.nextCheck ?? new Date(0),
+      ...(["SUCCESS", "FAILED"].includes(options.state ?? "")
+        ? { ledger: 95, completedAt: new Date() }
+        : {}),
+    },
+  });
+}
+const read = (id: string) => db.walletControlIntent.findUniqueOrThrow({ where: { id } });
+
+beforeAll(async () => {
+  mock.client = db = await scratch.start();
+  ownerId = (await db.user.create({ data: { username: "expiry", passwordHash: "x" } })).id;
+  flowId = (
+    await db.flow.create({
+      data: { ownerId, name: "Swap", templateKind: "SWAPPER", graph: {}, parameters: {} },
+    })
+  ).id;
+}, 120_000);
+afterAll(() => scratch.stop());
+beforeEach(async () => {
+  vi.resetAllMocks();
+  await db.serviceTransaction.deleteMany();
+  await db.deploymentWork.deleteMany();
+  await db.walletControlIntent.deleteMany();
+  mock.get.mockResolvedValue(notFound());
+  mock.latest.mockResolvedValue({ sequence: 100 });
+  mock.ledgers.mockResolvedValue({
+    ledgers: [{ sequence: 100, ledgerCloseTime: String(maxTime + 1) }],
+  });
+});
+
+describe("expiry batch for swap intents", () => {
+  it.each(["PREPARED", "SUBMITTING"] as const)(
+    "expires a %s intent once the ledger proves it never landed, and never sends",
+    async (state) => {
+      const row = await intent({ state });
+      expect(await reconcileExpiredSwapIntents()).toEqual({
+        checked: 1,
+        closed: 1,
+        failed: 0,
+        truncated: false,
+      });
+      expect(await read(row.id)).toMatchObject({ state: "EXPIRED", ledger: null });
+      expect(mock.send).not.toHaveBeenCalled();
+    },
+  );
+  it.each<[string, () => void]>([
+    [
+      "the network's clock has not passed maxTime",
+      () =>
+        mock.ledgers.mockResolvedValue({
+          ledgers: [{ sequence: 100, ledgerCloseTime: String(maxTime) }],
+        }),
+    ],
+    [
+      "RPC history starts after the preparation",
+      () => mock.get.mockResolvedValue(notFound(maxTime + 1, 91)),
+    ],
+    [
+      "the lookup server is behind maxTime",
+      () => mock.get.mockResolvedValue(notFound(maxTime - 1)),
+    ],
+    ["RPC fails", () => mock.get.mockRejectedValue(new Error("unavailable"))],
+  ])("leaves the intent as it is when %s", async (_name, withhold) => {
+    withhold();
+    const rows = [await intent(), await intent({ state: "SUBMITTING" })];
+    expect(await reconcileExpiredSwapIntents()).toMatchObject({ checked: 2, closed: 0 });
+    for (const row of rows) {
+      const after = await read(row.id);
+      expect(after.state).toBe(row.state);
+      expect(after.finalityNextCheckAt.getTime()).toBeGreaterThan(Date.now());
+    }
+    // Due again only later, so it does not hold up the others.
+    expect(await reconcileExpiredSwapIntents()).toMatchObject({ checked: 0 });
+  });
+  it.each(["SUCCESS", "FAILED"] as const)(
+    "records the real result of a transaction that landed: %s",
+    async (status) => {
+      mock.get.mockResolvedValue({ status, ledger: 95 });
+      const row = await intent({ state: "SUBMITTING" });
+      expect(await reconcileExpiredSwapIntents()).toMatchObject({ checked: 1, closed: 1 });
+      expect(await read(row.id)).toMatchObject({ state: status, ledger: 95 });
+    },
+  );
+  it("one bad row does not stop the batch", async () => {
+    const [bad, good] = [
+      await intent({ nextCheck: new Date(0) }),
+      await intent({ nextCheck: new Date(1) }),
+    ];
+    mock.get.mockImplementation(async (hash: string) => {
+      if (hash === bad.txHash) throw new Error("unavailable");
+      return notFound();
+    });
+    expect(await reconcileExpiredSwapIntents()).toEqual({
+      checked: 2,
+      closed: 1,
+      failed: 1,
+      truncated: false,
+    });
+    expect((await read(bad.id)).state).toBe("PREPARED");
+    expect((await read(good.id)).state).toBe("EXPIRED");
+  });
+  it.each<[string, Options]>([
+    ["another action", { action: "payment.execute" }],
+    ["an unexpired intent", { maxTime: Math.floor(Date.now() / 1000) + 600 }],
+    ["a finished intent", { state: "SUCCESS" }],
+    ["an intent checked a moment ago", { nextCheck: new Date(Date.now() + 60_000) }],
+    ["a retiring deployment, which reconciles its own", { serviceState: "RETIRING" }],
+    ["another network", { network: "mainnet" }],
+  ])("does not select %s", async (_name, options) => {
+    const row = await intent(options);
+    expect(await reconcileExpiredSwapIntents()).toEqual({
+      checked: 0,
+      closed: 0,
+      failed: 0,
+      truncated: false,
+    });
+    expect(await read(row.id)).toEqual(row);
+    expect(mock.get).not.toHaveBeenCalled();
+  });
+  it("takes the longest-waiting rows first, up to the batch and time limits", async () => {
+    const newer = await intent({ nextCheck: new Date(2_000) });
+    const older = await intent({ nextCheck: new Date(1_000) });
+    expect(await reconcileExpiredSwapIntents({ batch: 1 })).toMatchObject({ checked: 1 });
+    expect((await read(older.id)).state).toBe("EXPIRED");
+    expect(await reconcileExpiredSwapIntents({ budgetMs: 0 })).toEqual({
+      checked: 0,
+      closed: 0,
+      failed: 0,
+      truncated: true,
+    });
+    expect((await read(newer.id)).state).toBe("PREPARED");
+  });
+  it("a retiring deployment's row does not use up the batch", async () => {
+    await intent({ serviceState: "RETIRING", nextCheck: new Date(0) });
+    const active = await intent({ nextCheck: new Date(1) });
+    expect(await reconcileExpiredSwapIntents({ batch: 1 })).toMatchObject({ closed: 1 });
+    expect((await read(active.id)).state).toBe("EXPIRED");
+  });
+  it("two overlapping runs check a row once", async () => {
+    await intent();
+    const runs = await Promise.all([reconcileExpiredSwapIntents(), reconcileExpiredSwapIntents()]);
+    expect(runs.reduce((sum, run) => sum + run.checked, 0)).toBe(1);
+  });
+  it("a retiring deployment closes its own swap intent, and keeps it", async () => {
+    const row = await intent();
+    await requestRetirement(row.deploymentId, ownerId);
+    await reconcileRetirement(row.deploymentId);
+    expect((await read(row.id)).state).toBe("EXPIRED");
+    expect(
+      (await db.deployment.findUniqueOrThrow({ where: { id: row.deploymentId } })).serviceState,
+    ).toBe("RETIRED");
+  });
+});
