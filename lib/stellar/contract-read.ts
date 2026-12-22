@@ -67,13 +67,12 @@ function readFailure(
   );
 }
 
-/** Read-only simulation. The existing relayer source is preserved; never signed or submitted. */
-export async function simulateContractCall(
+async function readContract(
   contractAddress: string,
   functionName: string,
-  args: xdr.ScVal[] = [],
-  context: ContractReadContext = {},
-): Promise<unknown> {
+  args: xdr.ScVal[],
+  context: ContractReadContext,
+) {
   context = { requestId: context.requestId ?? allowancePreparationRequestId() };
   const server = sorobanRpc();
   const source = stellarRelayerAddress();
@@ -141,7 +140,45 @@ export async function simulateContractCall(
       "invalid_response",
     );
   }
-  return scValToNative(sim.result.retval);
+  return {
+    value: scValToNative(sim.result.retval) as unknown,
+    latestLedger: sim.latestLedger,
+    simulationStartedAt,
+  };
+}
+
+/** Read-only simulation. The existing relayer source is preserved; never signed or submitted. */
+export async function simulateContractCall(
+  contractAddress: string,
+  functionName: string,
+  args: xdr.ScVal[] = [],
+  context: ContractReadContext = {},
+): Promise<unknown> {
+  return (await readContract(contractAddress, functionName, args, context)).value;
+}
+
+/** The same read, with the ledger RPC simulated it on and the time (ms) just before it was
+ * sent, for a caller that counts an expiry from either. */
+export async function simulateContractCallAtLedger(
+  contractAddress: string,
+  functionName: string,
+  args: xdr.ScVal[],
+  context: ContractReadContext = {},
+): Promise<{ value: unknown; latestLedger: number; simulationStartedAt: number }> {
+  const read = await readContract(contractAddress, functionName, args, context);
+  if (
+    !Number.isInteger(read.latestLedger) ||
+    read.latestLedger <= 0 ||
+    read.latestLedger > 0xffff_ffff
+  )
+    throw readFailure(
+      "simulateTransaction",
+      functionName,
+      read.simulationStartedAt,
+      context,
+      "invalid_response",
+    );
+  return read;
 }
 
 export async function simulateGetter(

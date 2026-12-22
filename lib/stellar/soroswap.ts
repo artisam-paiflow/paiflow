@@ -8,7 +8,7 @@ import { soroswapRouterAddress, SWAP_ROUTER_UNSET_MESSAGE } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { SimulationError } from "./sim-error";
 import { isOriginatingContractError } from "./soroban-errors";
-import type { ContractReadContext } from "./contract-read";
+import { simulateContractCallAtLedger, type ContractReadContext } from "./contract-read";
 import type { Asset } from "@/lib/flows/schema";
 import { I128_MAX } from "@/lib/flows/primitives";
 import { minOut, orientReserves, spotOut, type SoroswapQuote } from "@/lib/soroswap/quote";
@@ -176,6 +176,62 @@ export async function readSoroswapQuote(input: {
   });
 }
 
+const amountsOutArgs = (amount: bigint, inId: string, outId: string) => [
+  nativeToScVal(amount, { type: "i128" }),
+  xdr.ScVal.scvVec([addr(inId), addr(outId)]),
+];
+
+/** The output in a `router_get_amounts_out` answer for a single-hop path. */
+function routerOutput(amounts: unknown, amountIn: bigint, routerAddress: string): bigint {
+  // An empty vec or a scalar would otherwise fall through as a real "~0" quote,
+  // which is worse than a visible failure on a screen the operator signs from.
+  const last = Array.isArray(amounts) ? amounts[amounts.length - 1] : undefined;
+  if (
+    !Array.isArray(amounts) ||
+    amounts.length !== 2 ||
+    amounts[0] !== amountIn ||
+    typeof last !== "bigint" ||
+    last <= 0n ||
+    last > I128_MAX
+  ) {
+    throw new AppError(
+      "UPSTREAM_RPC",
+      `Soroswap router ${routerAddress} returned an unusable quote`,
+    );
+  }
+  return last;
+}
+
+/**
+ * The router's own output for one swap, with the ledger it was simulated on and the Unix
+ * second just before the simulation was sent: what a payer-signed minimum and expiry are
+ * counted from. Unlike `readSoroswapContractQuote` it reads no pool and returns no
+ * spot-based minimum, which the protected swap never uses.
+ */
+export async function readSoroswapLedgerQuote(
+  input: { inId: string; outId: string; routerAddress: string; amountStroops: string },
+  context: ContractReadContext = { requestId: randomUUID() },
+): Promise<{
+  amountOutStroops: string;
+  quoteLedger: number;
+  requestedAt: string;
+  router: string;
+}> {
+  const amount = BigInt(input.amountStroops);
+  const { value, latestLedger, simulationStartedAt } = await simulateContractCallAtLedger(
+    input.routerAddress,
+    "router_get_amounts_out",
+    amountsOutArgs(amount, input.inId, input.outId),
+    context,
+  );
+  return {
+    amountOutStroops: routerOutput(value, amount, input.routerAddress).toString(),
+    quoteLedger: latestLedger,
+    requestedAt: Math.floor(simulationStartedAt / 1000).toString(),
+    router: input.routerAddress,
+  };
+}
+
 /** Internal deployed-node reader: callers verify addresses against the contract first. */
 export async function readSoroswapContractQuote(
   input: {
@@ -194,26 +250,10 @@ export async function readSoroswapContractQuote(
   const amounts: unknown = await simulateContractCall(
     pool.routerAddress,
     "router_get_amounts_out",
-    [nativeToScVal(amount, { type: "i128" }), xdr.ScVal.scvVec([addr(inId), addr(outId)])],
+    amountsOutArgs(amount, inId, outId),
     context,
   );
-  // An empty vec or a scalar would otherwise fall through as a real "~0" quote,
-  // which is worse than a visible failure on a screen the operator signs from.
-  const last = Array.isArray(amounts) ? amounts[amounts.length - 1] : undefined;
-  if (
-    !Array.isArray(amounts) ||
-    amounts.length !== 2 ||
-    amounts[0] !== amount ||
-    typeof last !== "bigint" ||
-    last <= 0n ||
-    last > I128_MAX
-  ) {
-    throw new AppError(
-      "UPSTREAM_RPC",
-      `Soroswap router ${pool.routerAddress} returned an unusable quote`,
-    );
-  }
-  const amountOut = last;
+  const amountOut = routerOutput(amounts, amount, pool.routerAddress);
 
   // `token_0` decides which reserve is the input side. Without this check a decode
   // that is neither asset picks the opposite orientation silently, and the minimum

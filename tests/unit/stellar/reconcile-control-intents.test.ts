@@ -210,6 +210,19 @@ describe("automatic wallet-intent convergence with real PostgreSQL", () => {
     },
   );
 
+  it.each(["API_EXECUTE", "TRIGGER"] as const)(
+    "repairs a protected swap payment from its %s receipt",
+    async (kind) => {
+      const f = await fixture({ action: "swap.execute" });
+      // A swap payment is never signed as a contract control.
+      expect(await reconcileControlIntents()).toMatchObject({ checked: 0 });
+      await db.signedTransaction.update({ where: { id: f.signed.id }, data: { kind } });
+      expect(await reconcileControlIntents()).toMatchObject({ repaired: 1, failed: 0 });
+      expect(await stored(f.intent.id)).toMatchObject({ state: "SUCCESS", ledger: 123 });
+      expect(read).not.toHaveBeenCalled();
+    },
+  );
+
   it("recovers service-worker-first finality on the next automatic repair pass without RPC", async () => {
     const f = await fixture({ outcome: "UNRESOLVED", ledger: null });
     await db.serviceTransaction.update({

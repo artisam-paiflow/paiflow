@@ -332,8 +332,13 @@ prove failure or safe replacement. Retain the original preparation/hash and any
 signed envelope privately, and use [transaction recovery](#recover-a-pending-transaction)
 or platform support when the outcome remains uncertain.
 
+A Receive XLM → Swap to USDC → Pay flow whose deployed contracts support protected swaps returns a
+different transaction from the same request: one `execute_swap_v1` call, with the least USDC the
+swap may return already in it. It is a live quote, so sign and submit it within about 50 seconds.
+Such a deployment refuses a plain `deposit`.
+
 {% hint style="warning" %}
-`expiresAt` is about three minutes out, so stage the signing step before you call prepare: have the
+`expiresAt` is about three minutes out (about 50 seconds for a protected swap), so stage the signing step before you call prepare: have the
 `stellar tx sign` command ready to paste into, or have your local signer ready. If the
 envelope expires, retain its recovery record and establish its outcome before
 preparing another payment. Expiry does not cancel a transaction already broadcast.
@@ -423,7 +428,9 @@ What to expect:
   preparation, signed envelope and hash, and query that hash for recovery. If deliberately
   resubmitting, use only the same signed envelope. Timeout, local expiry, `NOT_FOUND` or
   missing events never authorise preparing or signing a replacement payment.
-- **`status` is one of three values.**
+- **`status` is one of three values**, or for a protected swap also `UNKNOWN` or `REJECTED`: its
+  result is not established, so check the original transaction hash. Only `REJECTED` with code
+  `EXPIRED` proves that the payment never landed.
   - `SUCCESS`: the flow ran. Look up `txHash` on
     [stellar.expert](https://stellar.expert/explorer/testnet).
   - `PENDING`: finality is not yet established. Check the **original transaction hash**.
@@ -431,13 +438,18 @@ What to expect:
     `error` says why, for example
     `{ "code": "txTooLate", "message": "The transaction's 180-second window expired … Prepare it again." }`.
 - **Safe to retry.** Submissions are idempotent on the envelope hash. Sending the same envelope
-  twice never executes the flow twice; the second call reports what happened to the first.
+  twice never executes the flow twice; the second call reports what happened to the first. If you
+  broadcast a protected swap yourself and then submit it here, you also get its status: Paiflow
+  looks its hash up once before refusing it. A `502` then means that the result could not be
+  confirmed and that this request sent nothing. If the hash is not found, the
+  refusal names it: check it again before preparing another payment.
 - **Events can catch up later.** Event ingestion is best effort within the remaining budget.
   A confirmed `SUCCESS` stays successful if optional catch-up runs out of time; missing or
   delayed events do not permit another payment.
 - **Only this flow's deposit is accepted.** The envelope must hold exactly one `deposit` call on
-  this deployment's trigger contract. Anything else, including a fee-bump envelope, is refused with
-  `422`. A token for one flow can't be used to submit an unrelated transaction.
+  this deployment's trigger contract or, for a protected swap, be exactly the transaction that
+  prepare returned; it is checked and simulated again before it is sent. Anything else, including a
+  fee-bump envelope, is refused with `422`. A token for one flow can't be used to submit an unrelated transaction.
 - **It's audited.** Every prepare, submit and confirmation is recorded in Paiflow's audit log
   against the deployment owner, with the token id. Paiflow holds these records; the app does not
   show them to the owner yet.

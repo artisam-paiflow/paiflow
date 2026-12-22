@@ -21,11 +21,14 @@ import {
   ConditionalExecutePrepareSchema,
   conditionalExecutionVersion,
 } from "@/lib/api/v1/conditional-execution-schema";
+import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
+import { prepareSwapPayment } from "@/lib/swap-payments/service";
 import { prepareConditionalExecutionPayment } from "@/lib/api/v1/conditional-execution-payments";
 
 /**
- * Prepare the unsigned deposit that executes a deposit-triggered flow. The caller signs
- * it with the `from` key and posts it to `…/execute/submit`; no key is held here.
+ * Prepare the unsigned deposit that executes a deposit-triggered flow, or the protected
+ * swap payment when the deployment takes one. The caller signs it with the `from` key and
+ * posts it to `…/execute/submit`; no key is held here.
  */
 export const POST = v1Route(
   { operation: "POST execute", rateLimit: V1_RATE_LIMITS.execute },
@@ -88,6 +91,18 @@ export const POST = v1Route(
         throw new AppError("VALIDATION", "Legacy deployments do not accept execution arguments", {
           arguments: ["This deployment has no execution input capability"],
         });
+
+      const recognition = recogniseSwapSnapshots(deployment);
+      if (recognition.kind === "candidate" || recognition.kind === "refused") {
+        const data = await prepareSwapPayment({
+          deployment,
+          recognition,
+          payer: input.from,
+          amountStroops: input.amount,
+          caller: { path: "api", ip: clientIp(req), tokenId: token.id, tokenType },
+        });
+        return NextResponse.json({ data });
+      }
 
       assertAmountMatchesFlow(deployment.id, deployment.graphSnapshot, input.amount, {
         fixedSplitBatching: true,
