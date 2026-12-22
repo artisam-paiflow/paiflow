@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- `cron/reconcile-transactions` closes abandoned swap payments faster (#1334,
+  Sprint 2 D2): about 64 a run instead of about 10, in the same 2-second
+  budget. It reads the network's latest ledger once a run and then makes one
+  RPC call for each intent. The proof that a payment can never land has not
+  changed.
+
 - The partner API protects swap payments by default (#1333, Sprint 2 D2). For a
   Receive XLM → Swap to USDC → Pay deployment whose contracts support it,
   `POST /api/v1/deployments/:id/execute` returns an `execute_swap_v1`

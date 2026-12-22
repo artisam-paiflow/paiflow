@@ -113,7 +113,8 @@ beforeEach(async () => {
   await db.deploymentWork.deleteMany();
   await db.walletControlIntent.deleteMany();
   mock.get.mockResolvedValue(notFound());
-  mock.latest.mockResolvedValue({ sequence: 100 });
+  mock.latest.mockResolvedValue({ sequence: 100, closeTime: String(maxTime + 1) });
+  // Read only by a retiring deployment, which proves expiry one intent at a time.
   mock.ledgers.mockResolvedValue({
     ledgers: [{ sequence: 100, ledgerCloseTime: String(maxTime + 1) }],
   });
@@ -137,10 +138,7 @@ describe("expiry batch for swap intents", () => {
   it.each<[string, () => void]>([
     [
       "the network's clock has not passed maxTime",
-      () =>
-        mock.ledgers.mockResolvedValue({
-          ledgers: [{ sequence: 100, ledgerCloseTime: String(maxTime) }],
-        }),
+      () => mock.latest.mockResolvedValue({ sequence: 100, closeTime: String(maxTime) }),
     ],
     [
       "RPC history starts after the preparation",
@@ -149,6 +147,10 @@ describe("expiry batch for swap intents", () => {
     [
       "the lookup server is behind maxTime",
       () => mock.get.mockResolvedValue(notFound(maxTime - 1)),
+    ],
+    [
+      "the lookup server is behind the ledger read before it",
+      () => mock.latest.mockResolvedValue({ sequence: 101, closeTime: String(maxTime + 1) }),
     ],
     ["RPC fails", () => mock.get.mockRejectedValue(new Error("unavailable"))],
   ])("leaves the intent as it is when %s", async (_name, withhold) => {
@@ -190,6 +192,66 @@ describe("expiry batch for swap intents", () => {
     expect((await read(bad.id)).state).toBe("PREPARED");
     expect((await read(good.id)).state).toBe("EXPIRED");
   });
+  it("reads the ledger once, before every lookup, then makes one call a row", async () => {
+    for (let i = 0; i < 5; i++) await intent();
+    expect(await reconcileExpiredSwapIntents()).toMatchObject({ checked: 5, closed: 5 });
+    expect(mock.latest).toHaveBeenCalledOnce();
+    expect(mock.ledgers).not.toHaveBeenCalled();
+    expect(mock.get).toHaveBeenCalledTimes(5);
+    for (const order of mock.get.mock.invocationCallOrder)
+      expect(order).toBeGreaterThan(mock.latest.mock.invocationCallOrder[0]!);
+  });
+  it("a row the network's clock has not passed waits, without a lookup, while others close", async () => {
+    const waiting = await intent({ maxTime: maxTime + 1 });
+    const due = await intent();
+    expect(await reconcileExpiredSwapIntents()).toEqual({
+      checked: 2,
+      closed: 1,
+      failed: 0,
+      truncated: false,
+    });
+    expect((await read(waiting.id)).state).toBe("PREPARED");
+    expect((await read(due.id)).state).toBe("EXPIRED");
+    expect(mock.get).toHaveBeenCalledExactlyOnceWith(due.txHash);
+  });
+  it.each<[string, () => void]>([
+    ["fails", () => mock.latest.mockRejectedValue(new Error("unavailable"))],
+    ["has no close time", () => mock.latest.mockResolvedValue({ sequence: 100 })],
+  ])("changes nothing, and does not throw, when the ledger read %s", async (_name, withhold) => {
+    withhold();
+    const row = await intent();
+    expect(await reconcileExpiredSwapIntents()).toEqual({
+      checked: 0,
+      closed: 0,
+      failed: 1,
+      truncated: true,
+    });
+    expect(await read(row.id)).toEqual(row);
+    expect(mock.get).not.toHaveBeenCalled();
+  });
+  it("the ledger read gets no more time than the batch has", async () => {
+    await intent();
+    let left = 0;
+    mock.latest.mockImplementation(async () => {
+      left = remainingInteractiveRpcMs();
+      return { sequence: 100, closeTime: String(maxTime + 1) };
+    });
+    await reconcileExpiredSwapIntents({ budgetMs: 1_500 });
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThanOrEqual(1_500);
+  });
+  it("never replaces a result recorded while the lookup was running", async () => {
+    const row = await intent({ state: "SUBMITTING" });
+    mock.get.mockImplementation(async () => {
+      await db.walletControlIntent.update({
+        where: { id: row.id },
+        data: { state: "SUCCESS", ledger: 95, completedAt: new Date() },
+      });
+      return notFound();
+    });
+    await reconcileExpiredSwapIntents();
+    expect(await read(row.id)).toMatchObject({ state: "SUCCESS", ledger: 95 });
+  });
   it.each<[string, Options]>([
     ["another action", { action: "payment.execute" }],
     ["an unexpired intent", { maxTime: Math.floor(Date.now() / 1000) + 600 }],
@@ -207,6 +269,7 @@ describe("expiry batch for swap intents", () => {
     });
     expect(await read(row.id)).toEqual(row);
     expect(mock.get).not.toHaveBeenCalled();
+    expect(mock.latest).not.toHaveBeenCalled();
   });
   it("takes the longest-waiting rows first, up to the batch and time limits", async () => {
     const newer = await intent({ nextCheck: new Date(2_000) });
@@ -262,12 +325,12 @@ describe("expiry batch for swap intents", () => {
     let running = 0;
     let most = 0;
     const left: number[] = [];
-    mock.latest.mockImplementation(async () => {
+    mock.get.mockImplementation(async () => {
       left.push(remainingInteractiveRpcMs());
       most = Math.max(most, ++running);
       await new Promise((resolve) => setTimeout(resolve, 50));
       running--;
-      return { sequence: 100 };
+      return notFound();
     });
     expect(await reconcileExpiredSwapIntents({ concurrency: 2 })).toMatchObject({ closed: 5 });
     expect(most).toBe(2);

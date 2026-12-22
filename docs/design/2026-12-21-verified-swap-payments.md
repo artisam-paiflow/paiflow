@@ -527,7 +527,7 @@ it never expires a sent one that did not land.
 **Proposed in this record:** a new bounded batch, `reconcileExpiredSwapIntents()` in
 `lib/stellar/`, run from the existing `reconcile-transactions` cron
 (`app/api/cron/reconcile-transactions/route.ts`) after `reconcileControlIntents()`, with its own
-`CRON_LIMITS` entry (`lib/cron/config.ts`; batch 20, budget 2 s). It:
+`CRON_LIMITS` entry (`lib/cron/config.ts`; batch 100, 16 rows at once, budget 2 s). It:
 
 - selects, in SQL and before `LIMIT`, `swap.execute` intents on this network in state `PREPARED`
   or `SUBMITTING` whose `maxTime` (cast to bigint) is in the past, whose deployment is `ACTIVE`
@@ -538,18 +538,38 @@ it never expires a sent one that did not land.
   retirement;
 - claims each row by moving `finalityNextCheckAt` one minute ahead, as
   `reconcileControlIntents` does (`:86-91`), inside `runDeploymentWork`;
-- calls `reconcileControlIntent(id, deploymentId, "swap.execute")`
-  (`lib/api/v1/control-intent.ts:268-314`). That records the real result if the transaction
-  landed (including one the payer broadcast themselves), marks the intent `EXPIRED` only when
-  `allowanceHasExpired` proves it (`lib/stellar/allowance-status.ts:6-68`: a ledger closed after
-  `maxTime`, and RPC history covering `preparationLedger` to `maxTime`), and otherwise leaves it
-  as it was, to be retried;
+- reads the network's latest ledger and its close time **once**, before any lookup
+  (`readLatestLedger`, one `getLatestLedger` call inside the batch's own budget). If that fails,
+  the run claims and changes nothing;
+- calls `reconcileControlIntent(id, deploymentId, "swap.execute", ledger)`
+  (`lib/api/v1/control-intent.ts`), which then makes one RPC call, `getTransaction`. That records
+  the real result if the transaction landed (including one the payer broadcast themselves), marks
+  the intent `EXPIRED` only when `lookUpExpiry` proves it (`lib/stellar/allowance-status.ts`: a
+  ledger closed after `maxTime`, and RPC history covering `preparationLedger` to `maxTime`), and
+  otherwise leaves it as it was, to be retried. A row whose `maxTime` is not before that ledger's
+  close waits for a later run, without a lookup;
 - catches every error per row, as `reconcileControlIntents` does (`:94-130`), and counts it.
   `reconcileControlIntent` throws `UPSTREAM_RPC` when RPC is unavailable, and
   `runDeploymentWork` passes on everything except `CONFLICT` and `NOT_FOUND`
   (`lib/deployments/service-work.ts:137-150`), so one RPC failure must not end the batch or skip
   the steps after it in the shared cron (service transactions, outbox, request history,
   retirements, `app/api/cron/reconcile-transactions/route.ts:21-39`).
+
+**The proof is the same for a batch as for one intent.** `allowanceHasExpired`, which every other
+caller uses, ends in the same `lookUpExpiry` with the same conditions. Sharing the ledger read does
+not weaken them: the ledger is still read before every lookup, and each lookup must show by itself
+that it is at least as recent as that ledger, that its own latest ledger closed after `maxTime`,
+and that its history reaches back to `preparationLedger`.
+
+**Throughput** (measured 2026-12-22 from a developer machine against public testnet RPC, read-only,
+100 due intents with random hashes, local PostgreSQL). Before: about five calls a row, two of them
+returning a whole ledger (about 1 MB, 1 s each), so 5 to 11 rows a run. Now: 32 to 80 rows a run,
+usually about 64, once a minute. A run whose ledger read takes longer than the budget (1 in 25
+samples) closes nothing and the next one goes on. That covers an API token abandoning every payment
+it may prepare (30 a minute). It does not cover one IP address using all of the app routes'
+allowance (120 a minute, over ten or more deployments) without pause: at 60 a minute closed, that
+would have to go on for about 14 days before the oldest intent outlived RPC's 7-day history and
+could never be proven expired.
 
 A resubmission of the exact signed transaction can record a landed result before this batch does
 (decision 16). The batch never expires by timeout alone, never submits, and runs every minute,

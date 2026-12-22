@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { runDeploymentWork } from "@/lib/deployments/service-work";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
+import { readLatestLedger, type ClosedLedger } from "./allowance-status";
 import { withInteractiveRpcBudget } from "./interactive-rpc-budget";
 
 /** One slow row must not use up the shared cron's time. */
@@ -17,6 +18,8 @@ const ROW_RPC_BUDGET_MS = 3_000;
  * the real result of a transaction that landed and marks one `EXPIRED` only when the ledger
  * proves it never will; without that proof the intent stays as it is and is tried again. The
  * clock only selects rows here, it never expires one, and nothing is ever sent.
+ *
+ * The newest ledger is read once, before every lookup, so each row costs one RPC call.
  *
  * Retirement reconciles its own intents, so only `ACTIVE` deployments are selected.
  */
@@ -50,6 +53,18 @@ export async function reconcileExpiredSwapIntents({
     ORDER BY i."finalityNextCheckAt", i."id"
     LIMIT ${Math.max(0, Math.min(100, Math.floor(batch)))}
   `;
+  if (!rows.length) return { checked, closed, failed, truncated: false };
+  let ledger: ClosedLedger;
+  try {
+    // Inside the batch's own budget: a slow answer costs rows, never the cron's time.
+    ledger = await withInteractiveRpcBudget(
+      readLatestLedger,
+      Math.max(0, budgetMs - (Date.now() - started)),
+    );
+  } catch {
+    log.warn("latest ledger unavailable; expired swap intents left open for a retry");
+    return { checked, closed, failed: rows.length, truncated: true };
+  }
   const check = async (row: (typeof rows)[number]) => {
     if (Date.now() - started >= budgetMs) return;
     visited++;
@@ -64,7 +79,7 @@ export async function reconcileExpiredSwapIntents({
         checked++;
         try {
           const intent = await withInteractiveRpcBudget(
-            () => reconcileControlIntent(row.id, row.deploymentId, "swap.execute"),
+            () => reconcileControlIntent(row.id, row.deploymentId, "swap.execute", ledger),
             ROW_RPC_BUDGET_MS,
           );
           if (intent.state !== "PREPARED" && intent.state !== "SUBMITTING") closed++;
@@ -77,7 +92,7 @@ export async function reconcileExpiredSwapIntents({
       retained(row.id);
     }
   };
-  // A row takes about five RPC calls in turn, so one at a time would close only a few a run.
+  // One at a time, a row's lookup would let only a few close in the budget.
   const limit = createLimiter(concurrency);
   await Promise.all(rows.map((row) => limit(() => check(row))));
   return { checked, closed, failed, truncated: visited < rows.length };
