@@ -147,7 +147,7 @@ function checkTransaction(
 ): VerificationResult {
   // `submitControlIntent` refuses the same instant (lib/api/v1/control-submission.ts).
   if (stage === "submission" && BigInt(intent.maxTime) <= BigInt(Math.floor(Date.now() / 1000)))
-    return checkFailed("expiry", "the prepared transaction has expired; prepare a new one");
+    return checkFailed("expiry", "the prepared transaction has expired");
 
   const swap = swapCall(tx, intent);
   if (!swap) return NOT_THE_PREPARED_CALL;

@@ -545,23 +545,24 @@ describe("altered after preparation, then signed by the payer: refused by name, 
     });
     expectNoRpc();
   });
-  it("floor: a stored minimum below the stored floor", async () => {
-    const { row, signed, intent } = await prepared();
-    const floor = {
-      ...intent.floor,
-      amountStroops: (BigInt(intent.minOutStroops) + 1n).toString(),
-    };
-    await db.walletControlIntent.update({
-      where: { id: row.id },
-      data: { executionIntent: { ...intent, floor } },
-    });
-    await expectRefused(await callSubmit(signed), { check: "floor" }, row);
+  it("expiry: altered and expired", async () => {
+    const { row, tx } = await prepared();
+    vi.setSystemTime((NOW + 50) * 1000);
+    const changed = sign(altered(tx, (raw) => raw.fee(raw.fee() + 1)));
+    await expectRefused(
+      await callSubmit(changed),
+      { check: "expiry", message: /\(the prepared transaction has expired\)$/ },
+      row,
+    );
     expectNoRpc();
   });
-  it("expiry: a first send from maxTime on, although nothing was altered", async () => {
-    const { row, signed } = await prepared();
+  it.each<[string, (tx: Transaction) => string]>([
+    ["unsigned", (tx) => tx.toXDR()],
+    ["signed by another key", (tx) => sign(tx, Keypair.random())],
+  ])("expiry: the prepared transaction, %s and expired", async (_name, change) => {
+    const { row, tx } = await prepared();
     vi.setSystemTime((NOW + 50) * 1000);
-    await expectRefused(await callSubmit(signed), { check: "expiry", message: /expired/ }, row);
+    await expectRefused(await callSubmit(change(tx)), { check: "expiry" }, row);
     expectNoRpc();
   });
   it("is sent one second before maxTime", async () => {
@@ -752,6 +753,203 @@ describe("the last checks before a first send: nothing is sent and the intent st
       return swapSimulation(tx);
     });
     await expectRefused(await callSubmit(signed), { status: 409 }, row);
+  });
+});
+
+describe("the prepared transaction itself is looked up once before it is refused (decision 16)", () => {
+  type Prepared = Awaited<ReturnType<typeof prepared>>;
+  const failSimulation = () =>
+    mock.rpc.simulateTransaction.mockResolvedValue({
+      _parsed: true,
+      id: "1",
+      latestLedger: LEDGER,
+      events: [],
+      error: "HostError: the nonce was used",
+    });
+  /** What makes each check refuse a payment that nobody altered. */
+  const causes: Array<[string, (payment: Prepared) => unknown]> = [
+    ["simulation", failSimulation],
+    ["expiry", () => vi.setSystemTime((NOW + 50) * 1000)],
+    ["wiring", () => (fixture.instances.swapper.hash = "5e".repeat(32))],
+    ["recipient", () => (fixture.instances.payer.storage.Recipient = address(OWNER))],
+    [
+      "floor",
+      ({ row, intent }) =>
+        db.walletControlIntent.update({
+          where: { id: row.id },
+          data: {
+            executionIntent: {
+              ...intent,
+              floor: {
+                ...intent.floor,
+                amountStroops: (BigInt(intent.minOutStroops) + 1n).toString(),
+              },
+            },
+          },
+        }),
+    ],
+  ];
+  const cases = causes.flatMap(([check, cause]) =>
+    ["", "?wait=false"].map((query) => [check, query || "?wait=true", cause] as const),
+  );
+  async function expectNothingRefusedOrSent() {
+    expect(mock.rpc.sendTransaction).not.toHaveBeenCalled();
+    expect(await audits("SWAP_PAYMENT_SUBMIT_REFUSED")).toEqual([]);
+    expect(await db.signedTransaction.count({ where: { deploymentId: id } })).toBe(0);
+  }
+
+  it.each(cases)(
+    "%s, %s: a payment the payer broadcast is reported as paid",
+    async (_check, query, cause) => {
+      const payment = await prepared();
+      await cause(payment);
+      mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER + 5 });
+      const expected = {
+        txHash: payment.row.txHash,
+        network: "testnet",
+        status: "SUCCESS",
+        ledger: LEDGER + 5,
+      };
+      expect((await json(await callSubmit(payment.signed, query))).data).toEqual(expected);
+      expect(mock.rpc.getTransaction).toHaveBeenCalledExactlyOnceWith(payment.row.txHash);
+      expect((await intents())[0]).toMatchObject({ state: "SUCCESS", ledger: LEDGER + 5 });
+      await expectNothingRefusedOrSent();
+      // Recorded, so submitting it again needs no lookup.
+      expect((await json(await callSubmit(payment.signed, query))).data).toEqual(expected);
+      expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+      await expectNothingRefusedOrSent();
+    },
+  );
+  it.each(causes)("%s: a payment that failed on-chain is reported as failed", async (_c, cause) => {
+    const payment = await prepared();
+    await cause(payment);
+    mock.rpc.getTransaction.mockResolvedValue({ status: "FAILED", ledger: LEDGER + 5 });
+    for (let i = 0; i < 2; i++)
+      expect((await json(await callSubmit(payment.signed))).data).toMatchObject({
+        txHash: payment.row.txHash,
+        status: "FAILED",
+        ledger: LEDGER + 5,
+        error: { code: "ONCHAIN_FAILED" },
+      });
+    expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+    expect((await intents())[0]).toMatchObject({ state: "FAILED", ledger: LEDGER + 5 });
+    await expectNothingRefusedOrSent();
+  });
+  it.each(cases)(
+    "%s, %s: a payment the network does not have is refused by name",
+    async (check, query, cause) => {
+      const payment = await prepared();
+      await cause(payment);
+      const metadata = await expectRefused(
+        await callSubmit(payment.signed, query),
+        { check },
+        { id: payment.row.id },
+      );
+      expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+      if (check === "expiry") {
+        expect(metadata.message).toContain("was not found on the network");
+        expect(metadata.message).toContain(`check transaction ${payment.row.txHash} again`);
+      }
+    },
+  );
+  it.each(
+    causes.flatMap(([check, cause]) =>
+      ["throws", "is unclear"].map((how) => [check, how, cause] as const),
+    ),
+  )(
+    "%s: when the lookup %s, the result is unconfirmed and not refused",
+    async (_check, how, cause) => {
+      const payment = await prepared();
+      await cause(payment);
+      if (how === "throws")
+        mock.rpc.getTransaction.mockRejectedValue(new Error("https://rpc.example?key=secret"));
+      else mock.rpc.getTransaction.mockResolvedValue({ status: "TRY_AGAIN" });
+      const metadata = await expectRefused(
+        await callSubmit(payment.signed),
+        {
+          status: 502,
+          reason: "rpc_unavailable",
+          message: new RegExp(
+            `could not be confirmed. This request sent nothing. Check transaction ${payment.row.txHash} before`,
+          ),
+        },
+        { id: payment.row.id },
+      );
+      expect(JSON.stringify(metadata)).not.toContain("secret");
+      expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+    },
+  );
+  it("a deployment that closes meanwhile: the payment is still reported", async () => {
+    const { row, signed } = await prepared();
+    mock.rpc.simulateTransaction.mockImplementation(async (tx: Transaction) => {
+      await db.deployment.update({
+        where: { id },
+        data: { serviceState: "RETIRING", retirementRequestedAt: new Date() },
+      });
+      return swapSimulation(tx);
+    });
+    mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER + 5 });
+    expect((await json(await callSubmit(signed))).data).toMatchObject({
+      txHash: row.txHash,
+      status: "SUCCESS",
+    });
+    await expectNothingRefusedOrSent();
+  });
+  it("an RPC failure in a check is not a refusal, so nothing is looked up", async () => {
+    const { row, signed } = await prepared();
+    mock.rpc.simulateTransaction.mockRejectedValue(new Error("unavailable"));
+    await expectRefused(
+      await callSubmit(signed),
+      { status: 502, reason: "rpc_unavailable", message: /simulation check/ },
+      row,
+    );
+    expect(mock.rpc.getTransaction).not.toHaveBeenCalled();
+  });
+  it("a payment that passes every check is sent without a lookup", async () => {
+    const { signed } = await prepared();
+    await json(await callSubmit(signed));
+    expect(mock.rpc.getTransaction).not.toHaveBeenCalled();
+    expect(mock.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+  });
+  it("one another request claims during the lookup is on its way, not refused", async () => {
+    const { row, signed } = await prepared();
+    failSimulation();
+    mock.rpc.getTransaction.mockImplementation(async () => {
+      await db.walletControlIntent.update({
+        where: { id: row.id },
+        data: { state: "SUBMITTING", submittedAt: new Date() },
+      });
+      return { status: "NOT_FOUND" };
+    });
+    expect((await json(await callSubmit(signed))).data).toEqual({
+      txHash: row.txHash,
+      network: "testnet",
+      status: "UNKNOWN",
+    });
+    expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+    await expectNothingRefusedOrSent();
+  });
+  it("one another request claims just after a failed check is on its way, not refused", async () => {
+    const { row, signed } = await prepared();
+    failSimulation();
+    const find = db.walletControlIntent.findUnique.bind(db.walletControlIntent);
+    const spy = vi.spyOn(db.walletControlIntent, "findUnique").mockImplementationOnce(((
+      args: Prisma.WalletControlIntentFindUniqueArgs,
+    ) =>
+      find(args).then(async (before) => {
+        await db.walletControlIntent.update({
+          where: { id: row.id },
+          data: { state: "SUBMITTING", submittedAt: new Date() },
+        });
+        return before;
+      })) as never);
+    try {
+      expect((await json(await callSubmit(signed))).data.status).toBe("UNKNOWN");
+      expect(spy).toHaveBeenCalled();
+      await expectNothingRefusedOrSent();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -1053,6 +1251,17 @@ describe("the same service without a token, for the app routes (#1334)", () => {
         metadata: { method: "swap.execute", tokenType: "public_wallet" },
       },
     ]);
+  });
+  it("reports an expired payment the payer broadcast", async () => {
+    const input = await deployment();
+    const { row, signed } = await prepared();
+    vi.setSystemTime((NOW + 50) * 1000);
+    mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER + 5 });
+    expect(await submitSwapPayment({ ...input, signedXdr: signed, wait: true })).toMatchObject({
+      txHash: row.txHash,
+      status: "SUCCESS",
+    });
+    expect(await audits("SWAP_PAYMENT_SUBMIT_REFUSED")).toEqual([]);
   });
   it("audits a refusal with no user and no token", async () => {
     await expect(

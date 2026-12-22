@@ -1,5 +1,5 @@
 import "server-only";
-import type { Deployment } from "@prisma/client";
+import type { Deployment, WalletControlIntent } from "@prisma/client";
 import { Address, type Transaction, type xdr } from "@stellar/stellar-sdk";
 import { linkApiTransaction } from "@/lib/api/request-history/context";
 import { apiTokenKey, type ApiTokenType } from "@/lib/api/v1/auth";
@@ -17,6 +17,7 @@ import { acquireWaitSlot } from "@/lib/api/v1/wait-slots";
 import { audit } from "@/lib/audit";
 import { env, stellarPassphrase } from "@/lib/env";
 import { AppError } from "@/lib/errors";
+import { sorobanRpc } from "@/lib/stellar/client";
 import { assertAmountMatchesFlow } from "@/lib/stellar/assert-inbound-amount";
 import { interactiveRpcBudgetExpired } from "@/lib/stellar/interactive-rpc-budget";
 import { PROTECTED_SWAP_METHOD } from "@/lib/stellar/protected-swap-call";
@@ -30,7 +31,7 @@ import {
   type SwapSnapshotRecognition,
 } from "./recognition";
 import { SwapIntentSchema, type SwapIntent } from "./schema";
-import { assertVerified } from "./verification";
+import { assertVerified, checkFailedMessage } from "./verification";
 import { receiveSwapPayVerifier as verifier } from "./verifier";
 
 // Prepare and submit a protected swap payment, for the partner API (#1333) and the app routes
@@ -196,13 +197,10 @@ function lookupKey(call: xdr.InvokeContractArgs) {
     : null;
 }
 
-/**
- * Find the stored intent of a signed transaction and, unless it was sent already, check the
- * transaction against it. From the database and the envelope only: no RPC call is made.
- */
-async function admitSubmission(
+/** The stored intent of a signed transaction, in any state. From the envelope and the database
+ * only: no RPC call is made. */
+async function findSubmittedIntent(
   tx: Transaction,
-  signedXdr: string,
   candidate: SwapCandidate,
   evidence: Partial<Evidence>,
 ) {
@@ -229,11 +227,33 @@ async function admitSubmission(
   evidence.intent = row.id;
   const stored = SwapIntentSchema.safeParse(row.executionIntent);
   if (!stored.success) throw new AppError("INTERNAL", "The stored swap intent is unreadable");
-  if (row.state === "PREPARED") {
-    assertVerified(verifier.checkTransaction(tx, stored.data, "submission"));
-    assertVerified(verifier.checkEnvelope(tx, row.txHash));
-  } else verifyControlTransaction(row, signedXdr);
-  return { id: row.id, txHash: row.txHash, intent: stored.data };
+  return { row, intent: stored.data };
+}
+
+/** The transaction Paiflow prepared, byte for byte, signed by its payer. */
+function isSignedOriginal(row: WalletControlIntent, signedXdr: string): boolean {
+  try {
+    verifyControlTransaction(row, signedXdr);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const failedCheck = (error: unknown) =>
+  error instanceof AppError && error.code === "VALIDATION" ? error.fields?.check?.[0] : undefined;
+
+/** The one network lookup before a refusal of the prepared transaction (decision 16). */
+async function lookUpBeforeRefusal(txHash: string) {
+  const got = await sorobanRpc()
+    .getTransaction(txHash)
+    .catch(() => null);
+  if (got?.status === "SUCCESS" || got?.status === "FAILED" || got?.status === "NOT_FOUND")
+    return got;
+  throw new AppError(
+    "UPSTREAM_RPC",
+    `The result of this swap payment could not be confirmed. This request sent nothing. Check transaction ${txHash} before preparing another payment`,
+  );
 }
 
 /** The last checks before a first send: the live contracts, then the signed transaction. */
@@ -274,9 +294,57 @@ export async function submitSwapPayment(input: {
   const tx = parseControlTransaction(signedXdr);
   evidence.txHash = tx.hash().toString("hex");
   evidence.payer = tx.source;
-  const { id, txHash, intent } = await admitSubmission(tx, signedXdr, candidate, evidence).catch(
-    refuse,
-  );
+  const { row, intent } = await findSubmittedIntent(tx, candidate, evidence).catch(refuse);
+  const { id, txHash } = row;
+
+  /**
+   * The payer may have broadcast the prepared transaction themselves. A refusal would then
+   * invite them to pay twice, so the exact transaction is looked up once before it is refused
+   * (decision 16). An altered or unsigned one is refused with no RPC call.
+   */
+  const refuseUnlessLanded = async (error: unknown): Promise<TransactionStatus> => {
+    const refusal =
+      error instanceof AppError && (error.code === "VALIDATION" || error.code === "CONFLICT");
+    if (!refusal || !isSignedOriginal(row, signedXdr)) return refuse(error);
+    const got = await lookUpBeforeRefusal(txHash).catch(refuse);
+    if (got.status !== "NOT_FOUND") {
+      linkApiTransaction(txHash);
+      await recordControlFinality(deployment.id, txHash, got.status, got.ledger);
+      return getTransactionStatus(deployment, txHash);
+    }
+    // A simultaneous request claimed it meanwhile: it is on its way, not refused.
+    if (!(await isUnsentSwapIntent(id)))
+      return { txHash, network: env().STELLAR_NETWORK, status: "UNKNOWN" };
+    // `NOT_FOUND` right after a broadcast is not proof, so this must not say to pay again.
+    if (failedCheck(error) === "expiry")
+      return refuse(
+        new AppError(
+          "VALIDATION",
+          checkFailedMessage(
+            "expiry",
+            `the prepared transaction has expired and was not found on the network; check transaction ${txHash} again before paying again`,
+          ),
+          { check: ["expiry"] },
+        ),
+      );
+    return refuse(error);
+  };
+
+  if (row.state === "PREPARED") {
+    try {
+      assertVerified(verifier.checkTransaction(tx, intent, "submission"));
+      assertVerified(verifier.checkEnvelope(tx, txHash));
+    } catch (error) {
+      return refuseUnlessLanded(error);
+    }
+  } else {
+    try {
+      verifyControlTransaction(row, signedXdr);
+    } catch (error) {
+      return refuse(error);
+    }
+  }
+
   const token =
     caller.path === "api" ? { tokenId: caller.tokenId, tokenType: caller.tokenType } : {};
   const result = await submitControlIntent({
@@ -288,9 +356,10 @@ export async function submitSwapPayment(input: {
     ip: caller.ip,
     assertEligible: () => assertSwapEligible(tx, candidate, id, intent),
   }).catch(async (error: unknown) => {
-    // Past the claim an error is about a payment that may be on its way, not a refusal.
-    if (await isUnsentSwapIntent(id)) return refuse(error);
-    throw error;
+    // Past the claim an error is about a payment that may be on its way, not a refusal. Only a
+    // failed check is always from before it, whoever has claimed the intent since.
+    if (!failedCheck(error) && !(await isUnsentSwapIntent(id))) throw error;
+    return refuseUnlessLanded(error);
   });
   if (result.status !== "PENDING" || !input.wait || interactiveRpcBudgetExpired()) return result;
   const slot = await acquireWaitSlot(
