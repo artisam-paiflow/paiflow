@@ -248,7 +248,9 @@ export async function getTransactionStatus(
     current?.acceptedAt ||
     current?.outcome === "ACCEPTED" ||
     currentAttempt?.acceptedAt ||
-    audit?.action === "DEPLOY_TRIGGER",
+    // A public swap writes this row when it claims the send, so it does not show that the
+    // network took the transaction. `acceptedAt` above does.
+    (audit?.action === "DEPLOY_TRIGGER" && control?.action !== "swap.execute"),
   );
   if (!accepted && (current?.outcome === "REJECTED" || currentAttempt?.status === "REJECTED"))
     return {

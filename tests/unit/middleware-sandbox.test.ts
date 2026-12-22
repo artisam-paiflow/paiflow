@@ -43,6 +43,9 @@ const ALLOWED = [
   `/api/deployments/${DEPLOYMENT}/balances`,
   `/api/deployments/${DEPLOYMENT}/trigger`,
   `/api/deployments/${DEPLOYMENT}/submit-trigger`,
+  // Signed by the payer end to end, like the trigger routes (#1334).
+  `/api/deployments/${DEPLOYMENT}/protected-swap/prepare`,
+  `/api/deployments/${DEPLOYMENT}/protected-swap/submit`,
   // Polled by `usePollTxStatus` after every trigger; it verifies the txHash
   // belongs to this deployment inside the route.
   `/api/deployments/${DEPLOYMENT}/tx-status`,
@@ -75,6 +78,10 @@ const BLOCKED = [
   `/api/deployments/${DEPLOYMENT}/invoke`,
   `/api/deployments/${DEPLOYMENT}/submit-invoke`,
   `/api/deployments/${DEPLOYMENT}/streamer-state`,
+  `/api/deployments/${DEPLOYMENT}/protected-swap`,
+  `/api/deployments/${DEPLOYMENT}/protected-swap/reconcile`,
+  `/api/deployments/${DEPLOYMENT}/protected-swap/submit/more`,
+  "/api/deployments/not-a-uuid/protected-swap/prepare",
   // Billed AI provider calls.
   `/api/flows/${FLOW}/edit`,
   "/api/transcribe",

@@ -5,6 +5,15 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Add public app routes for protected swap payments (#1334, Sprint 2 D2):
+  `POST /api/deployments/:id/protected-swap/prepare` and `…/submit`. They use
+  the same preparation, checks, single send and refusal audit as the partner
+  API, need no login or token because the payer's signature authorizes the
+  payment, and are limited for each IP address: 120 requests a minute overall,
+  and 12 preparations and 20 submissions a minute for one deployment. Sandbox
+  sessions may use them. The trigger page still uses the plain deposit until
+  D3. No migration.
+
 - The partner API protects swap payments by default (#1333, Sprint 2 D2). For a
   Receive XLM → Swap to USDC → Pay deployment whose contracts support it,
   `POST /api/v1/deployments/:id/execute` returns an `execute_swap_v1`

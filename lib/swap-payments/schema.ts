@@ -4,7 +4,7 @@ import {
   StroopsSchema,
   WalletAddressSchema,
 } from "@/lib/flows/field-policies";
-import { TOTAL_BPS } from "@/lib/flows/primitives";
+import { TOTAL_BPS, stroopsSchema } from "@/lib/flows/primitives";
 
 /** The most the signed minimum may sit below the router's quote, whatever the
  * deployment's own slippage setting allows. */
@@ -72,3 +72,17 @@ export const SwapIntentSchema = z
   })
   .strict();
 export type SwapIntent = z.infer<typeof SwapIntentSchema>;
+
+/** Bodies of the public app routes, with the trigger page's field names. */
+export const SwapPrepareRequestSchema = z
+  .object({
+    amount: stroopsSchema({ message: "Must be a positive whole number of stroops" }),
+    userAddress: WalletAddressSchema,
+  })
+  .strict();
+export type SwapPrepareRequest = z.infer<typeof SwapPrepareRequestSchema>;
+
+export const SwapSubmitRequestSchema = z
+  .object({ signedXdr: z.string().min(10).max(200_000) })
+  .strict();
+export type SwapSubmitRequest = z.infer<typeof SwapSubmitRequestSchema>;
