@@ -84,6 +84,7 @@ vi.mock("@/lib/env", async (original) => ({
 
 import { POST as prepareRoute } from "@/app/api/deployments/[id]/protected-swap/prepare/route";
 import { POST as submitRoute } from "@/app/api/deployments/[id]/protected-swap/submit/route";
+import { peekRateLimit, rateLimit } from "@/lib/rate-limit";
 import { buildProtectedSwapTransaction } from "@/lib/stellar/prepare-protected-swap";
 import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
 import { getTransactionStatus } from "@/lib/api/v1/transaction-status";
@@ -239,6 +240,12 @@ async function expectNothingStored() {
   expect(await intents()).toEqual([]);
   expect(await audits()).toEqual([]);
   expect(await db.signedTransaction.count({ where: { deploymentId: id } })).toBe(0);
+}
+/** Uses up an allowance as that many requests would, up to `count` in all. The real requests
+ * before it must already be counted there, which shows that the routes use this very key. */
+async function spend(key: string, requests: number, count: number) {
+  expect(await peekRateLimit(key)).toMatchObject({ count: requests });
+  for (let i = requests; i < count; i++) await rateLimit(key, count, 60);
 }
 const closeDeployment = () =>
   db.deployment.update({
@@ -1026,18 +1033,23 @@ describe("open to the public: what a stranger can and cannot do", () => {
     await json(await callSubmit(mine.signed));
     await json(await callSubmit(theirs.signed));
     // 60 lookups a minute for one transaction, from as many addresses as it takes.
-    for (let i = 0; i < 60; i++)
-      await json(await callSubmit(mine.signed, "?wait=false", {}, { ip: newIp() }));
-    mock.rpc.getTransaction.mockClear();
-    await json(await callSubmit(mine.signed, "?wait=false", {}, { ip: newIp() }), 429);
-    expect(mock.rpc.getTransaction).not.toHaveBeenCalled();
+    const resubmit = () => callSubmit(mine.signed, "?wait=false", {}, { ip: newIp() });
+    await json(await resubmit());
+    await spend(`v1:transaction-rpc:public-swap:${mine.row.txHash}`, 1, 58);
+    for (let i = 59; i <= 60; i++) await json(await resubmit());
+    expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(3);
+    await json(await resubmit(), 429);
+    expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(3);
     expect((await json(await callSubmit(theirs.signed))).data.status).toBe("PENDING");
-    // What an API token reads.
+    // What an API token reads, from an allowance that none of this has touched.
+    const shared = `v1:transaction-rpc:${id}`;
+    expect(await peekRateLimit(shared)).toMatchObject({ count: 0 });
     const deployment = await db.deployment.findUniqueOrThrow({ where: { id } });
     for (const { row } of [mine, theirs])
       expect(await getTransactionStatus(deployment, row.txHash!)).toMatchObject({
         status: "PENDING",
       });
+    expect(await peekRateLimit(shared)).toMatchObject({ count: 2 });
   });
   it("a fourth waiting request for one payer is answered at once", async () => {
     const payments = [];
@@ -1089,13 +1101,17 @@ describe("rate limits for each address", () => {
     expect(await audits()).toHaveLength(20);
   });
   it("120 a minute over both routes and all deployments", async () => {
-    for (let n = 0; n < 6; n++) {
+    // A new deployment for each pair, so that no limit of one deployment is near.
+    const onNewDeployment = async (check: (response: Response) => Promise<unknown>) => {
       id = await deploy();
-      for (let i = 0; i < 20; i++) await json(await junk(), 422);
-    }
-    id = await deploy();
-    await expectLimited(await junk());
-    await expectLimited(await callPrepare());
+      await check(await junk());
+      await check(await callPrepare({ amount: "0" }));
+    };
+    const counted = (response: Response) => json(response, 422);
+    await onNewDeployment(counted);
+    await spend(`protected-swap:ip:${ip}`, 2, 118);
+    await onNewDeployment(counted);
+    await onNewDeployment(expectLimited);
     await json(await callPrepare({}, { ip: newIp() }));
   });
   it("forwarding headers that hold no address share one allowance", async () => {
