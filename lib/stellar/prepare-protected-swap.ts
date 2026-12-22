@@ -31,6 +31,19 @@ export function protectedSwapErrorHint(intent: SwapIntent): SorobanErrorHint {
   };
 }
 
+/** A complete answer. The SDK reads one with no transaction data as a call that needs
+ * nothing, so an empty footprint is never taken at its word. */
+export function isUsableSwapSimulation(
+  simulation: rpc.Api.SimulateTransactionResponse,
+): simulation is rpc.Api.SimulateTransactionSuccessResponse {
+  return (
+    rpc.Api.isSimulationSuccess(simulation) &&
+    simulation.result !== undefined &&
+    /^[1-9]\d*$/.test(simulation.minResourceFee) &&
+    simulation.transactionData.getReadOnly().length > 0
+  );
+}
+
 /**
  * Build the unsigned `execute_swap_v1` transaction for an intent. The payer is source,
  * signer and fee payer; no key ever enters this service. The caller verifies the result
@@ -65,7 +78,12 @@ export async function buildProtectedSwapTransaction(
   }
   if (rpc.Api.isSimulationError(simulation))
     throw depositSimulationFailure(simulation, protectedSwapErrorHint(intent), intent.payer);
-  if (!rpc.Api.isSimulationSuccess(simulation) || rpc.Api.isSimulationRestore(simulation))
+  if (rpc.Api.isSimulationRestore(simulation))
+    throw new AppError(
+      "UPSTREAM_RPC",
+      "This swap payment needs archived ledger entries restored first, so it cannot be prepared.",
+    );
+  if (!isUsableSwapSimulation(simulation))
     throw new AppError(
       "UPSTREAM_RPC",
       "Swap payment simulation returned no usable result. Please try again.",

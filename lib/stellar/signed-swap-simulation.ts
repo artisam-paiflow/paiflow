@@ -6,7 +6,7 @@ import { checkFailed, type VerificationResult } from "@/lib/swap-payments/verifi
 import { sorobanRpc } from "./client";
 import { depositSimulationFailure } from "./deposit-simulation-error";
 import { withInteractiveRpcBudget } from "./interactive-rpc-budget";
-import { protectedSwapErrorHint } from "./prepare-protected-swap";
+import { isUsableSwapSimulation, protectedSwapErrorHint } from "./prepare-protected-swap";
 import { observeRpcPhase } from "./rpc-phase";
 
 const keys = (entries: xdr.LedgerKey[]) => entries.map((entry) => entry.toXDR("base64"));
@@ -85,14 +85,7 @@ export async function simulateSignedSwap(
   }
   if (rpc.Api.isSimulationRestore(simulation))
     return checkFailed("simulation", "it needs archived ledger entries restored first");
-  // The SDK reads an answer with no transaction data as one that needs nothing.
-  if (
-    !rpc.Api.isSimulationSuccess(simulation) ||
-    !simulation.result ||
-    !/^[1-9]\d*$/.test(simulation.minResourceFee) ||
-    simulation.transactionData.getReadOnly().length === 0
-  )
-    throw unavailable();
+  if (!isUsableSwapSimulation(simulation)) throw unavailable();
 
   const ext = tx.toEnvelope().v1().tx().ext();
   if (ext.switch() !== 1) return checkFailed("simulation", "the transaction declares no resources");

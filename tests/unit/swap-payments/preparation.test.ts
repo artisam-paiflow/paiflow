@@ -2,6 +2,7 @@ import {
   Address,
   Keypair,
   Networks,
+  SorobanDataBuilder,
   StrKey,
   Transaction,
   TransactionBuilder,
@@ -254,12 +255,29 @@ describe("RPC answers a preparation refuses", () => {
     expect(error).toMatchObject({ code: "UPSTREAM_RPC" });
     expect(String(error)).not.toContain("secret");
   });
+  it.each<[string, (tx: Transaction) => object]>([
+    ["no result", (tx) => ({ ...swapSimulation(tx), result: undefined })],
+    ["no resource fee", (tx) => ({ ...swapSimulation(tx), minResourceFee: undefined })],
+    [
+      "no transaction data",
+      (tx) => ({ ...swapSimulation(tx), transactionData: new SorobanDataBuilder() }),
+    ],
+  ])("returns no transaction for an answer with %s", async (_name, answer) => {
+    swap = answer;
+    await expect(prepare()).rejects.toMatchObject({
+      code: "UPSTREAM_RPC",
+      message: expect.stringContaining("no usable result"),
+    });
+  });
   it("refuses a simulation that needs archived entries restored first", async () => {
     swap = (tx) => ({
       ...swapSimulation(tx),
       restorePreamble: { minResourceFee: "1", transactionData: swapSimulation(tx).transactionData },
     });
-    await expect(prepare()).rejects.toMatchObject({ code: "UPSTREAM_RPC" });
+    await expect(prepare()).rejects.toMatchObject({
+      code: "UPSTREAM_RPC",
+      message: expect.stringContaining("archived"),
+    });
   });
   it("never returns a transaction whose authorization RPC did not record as expected", async () => {
     swap = (tx) => ({

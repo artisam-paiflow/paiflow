@@ -145,7 +145,7 @@ describe("a valid prepared swap transaction", () => {
     expect(mock.rpc._getLedgerEntries).not.toHaveBeenCalled();
     expect(mock.rpc.simulateTransaction).not.toHaveBeenCalled();
   });
-  it("still passes once the payer has signed it", () => {
+  it("still passes with a signature added; whose it is, is not checked here", () => {
     const signer = Keypair.random();
     const signed = TransactionBuilder.fromXDR(tx.toXDR(), Networks.TESTNET) as Transaction;
     signed.sign(signer);
