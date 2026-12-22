@@ -1,0 +1,74 @@
+import "server-only";
+import {
+  BASE_FEE,
+  Contract,
+  TransactionBuilder,
+  rpc,
+  type Account,
+  type Transaction,
+} from "@stellar/stellar-sdk";
+import { stellarPassphrase } from "@/lib/env";
+import { AppError } from "@/lib/errors";
+import type { SwapIntent } from "@/lib/swap-payments/schema";
+import { sorobanRpc } from "./client";
+import { depositSimulationFailure } from "./deposit-simulation-error";
+import { PROTECTED_SWAP_METHOD, protectedSwapArgs } from "./protected-swap-call";
+import { observeRpcPhase } from "./rpc-phase";
+import type { SorobanErrorHint } from "./soroban-errors";
+
+/** Explains a revert anywhere in the flow. From the intent alone, so it costs no RPC call. */
+export function protectedSwapErrorHint(intent: SwapIntent): SorobanErrorHint {
+  return {
+    addressMap: {
+      [intent.trigger.contract]: "deposit_trigger",
+      [intent.swapper.contract]: "swapper",
+      [intent.pay.contract]: "payer",
+      [intent.quote.router]: "soroswap_router",
+      [intent.asset]: "stellar_asset",
+      [intent.assetOut]: "stellar_asset",
+    },
+    assetLabels: { [intent.asset]: "XLM", [intent.assetOut]: "USDC" },
+  };
+}
+
+/**
+ * Build the unsigned `execute_swap_v1` transaction for an intent. The payer is source,
+ * signer and fee payer; no key ever enters this service. The caller verifies the result
+ * against the intent before returning it for signing.
+ */
+export async function buildProtectedSwapTransaction(
+  intent: SwapIntent,
+  source: Account,
+): Promise<Transaction> {
+  if (source.accountId() !== intent.payer)
+    throw new AppError("VALIDATION", "Payment source must match its payer");
+  const tx = new TransactionBuilder(source, {
+    fee: BASE_FEE,
+    networkPassphrase: stellarPassphrase(),
+  })
+    .addOperation(
+      new Contract(intent.trigger.contract).call(
+        PROTECTED_SWAP_METHOD,
+        ...Object.values(protectedSwapArgs(intent)),
+      ),
+    )
+    .setTimebounds(0, Number(intent.maxTime))
+    .build();
+  let simulation: rpc.Api.SimulateTransactionResponse;
+  try {
+    simulation = await observeRpcPhase("swap.preparation", intent.deploymentId, () =>
+      sorobanRpc().simulateTransaction(tx),
+    );
+  } catch {
+    // observeRpcPhase has logged the category; upstream detail never reaches the caller.
+    throw new AppError("UPSTREAM_RPC", "Swap payment simulation unavailable. Please try again.");
+  }
+  if (rpc.Api.isSimulationError(simulation))
+    throw depositSimulationFailure(simulation, protectedSwapErrorHint(intent), intent.payer);
+  if (!rpc.Api.isSimulationSuccess(simulation) || rpc.Api.isSimulationRestore(simulation))
+    throw new AppError(
+      "UPSTREAM_RPC",
+      "Swap payment simulation returned no usable result. Please try again.",
+    );
+  return rpc.assembleTransaction(tx, simulation).build();
+}

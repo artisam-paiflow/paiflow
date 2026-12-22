@@ -226,7 +226,7 @@ node's `wasm_hash` and `salt` (`lib/stellar/scval.ts:306-323`), and
 `/api/deployments/:id/submit` accepts only a signed transaction with exactly that hash
 (`lib/deployments/submit.ts:180-196`). Row 4 decodes it and takes the blueprint whose salt
 equals the `salt` the snapshot stores for its trigger entry (`lib/stellar/deploy.ts:209-214`;
-stored as a serialized `Buffer`). A snapshot rebuilt by deployment recovery has no salt
+Prisma stores that `Buffer` as a base64 string inside the Json column). A snapshot rebuilt by deployment recovery has no salt
 (`lib/deployments/deployment-recovery.ts:110-115`). If the transaction or the salt is missing, or
 no single blueprint matches, the build is unknown and the
 deployment is legacy, which is today's behaviour. The ledger read (row 7) still checks the

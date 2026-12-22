@@ -17,6 +17,7 @@ import {
 } from "@/lib/stellar/protected-swap-state";
 import { storedTriggerBuild } from "@/lib/stellar/trigger-build";
 import type { SwapIntent } from "./schema";
+import { checkFailedMessage } from "./verification";
 
 // Does this deployment take the protected swap path? The rows named below are those of the
 // decision table in docs/design/2026-12-21-verified-swap-payments.md ("Recognition").
@@ -68,11 +69,7 @@ export type SwapPaymentRecognition =
   | { kind: "protected"; deployment: ProtectedSwapDeployment };
 
 function refused(check: SwapPaymentRefusal["check"], detail: string): SwapPaymentRefusal {
-  return {
-    kind: "refused",
-    check,
-    message: `Swap payment refused: ${check} check failed (${detail})`,
-  };
+  return { kind: "refused", check, message: checkFailedMessage(check, detail) };
 }
 
 const xlm = () => assetContractId({ kind: "native" });
@@ -270,14 +267,18 @@ export function checkSwapCandidate(
   };
 }
 
-/** Rows 6-9: one ledger read. An RPC failure throws `UPSTREAM_RPC`; it is never legacy. */
-export async function confirmSwapCandidate(candidate: SwapCandidate) {
-  const state = await readProtectedSwapState(candidate.deploymentId, {
+/** Row 6: one ledger read. An RPC failure throws `UPSTREAM_RPC`; it is never legacy. */
+export function readSwapCandidate(candidate: SwapCandidate): Promise<ProtectedSwapState> {
+  return readProtectedSwapState(candidate.deploymentId, {
     trigger: candidate.trigger.contract,
     swapper: candidate.swapper.contract,
     payer: candidate.payer.contract,
   });
-  return checkSwapCandidate(candidate, state);
+}
+
+/** Rows 6-9. */
+export async function confirmSwapCandidate(candidate: SwapCandidate) {
+  return checkSwapCandidate(candidate, await readSwapCandidate(candidate));
 }
 
 /** The whole decision table. */
