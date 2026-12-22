@@ -20,7 +20,7 @@ export const validFinalityLedger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 0xffff_ffff;
 
 function controlSignedKinds(action: string): SignedTxKind[] {
-  return action === "payment.execute"
+  return action === "payment.execute" || action === "swap.execute"
     ? ["API_EXECUTE", "TRIGGER"]
     : [
           "configuration.mutate",

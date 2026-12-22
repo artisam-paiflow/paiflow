@@ -12,6 +12,8 @@ import { submitExecutionPayment } from "@/lib/api/v1/execution-payments";
 import { hasExecutionPolicies } from "@/lib/api/v1/execution-schema";
 import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
 import { conditionalExecutionVersion } from "@/lib/api/v1/conditional-execution-schema";
+import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
+import { submitSwapPayment } from "@/lib/swap-payments/service";
 import { submitConditionalExecutionPayment } from "@/lib/api/v1/conditional-execution-payments";
 
 export const POST = v1Route(
@@ -59,6 +61,17 @@ export const POST = v1Route(
           "VALIDATION",
           "Legacy deployments have no execution preparation identifier",
         );
+      const recognition = recogniseSwapSnapshots(deployment);
+      if (recognition.kind === "candidate" || recognition.kind === "refused") {
+        const data = await submitSwapPayment({
+          deployment,
+          recognition,
+          signedXdr: input.signedXdr,
+          wait,
+          caller: { path: "api", ip: clientIp(req), tokenId: token.id, tokenType },
+        });
+        return NextResponse.json({ data });
+      }
       const tx = assertDepositEnvelope(input.signedXdr, triggerAddress);
       linkApiTransaction(tx.hash().toString("hex"));
       const data = await submitPreparedDeposit({

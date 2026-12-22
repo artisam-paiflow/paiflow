@@ -3,10 +3,11 @@
 > **Decided 2026-12-21.** This record fixes the design of Instawards Sprint 2, Deliverable 2,
 > before any code is written, so #1331–#1334 implement one agreed design. Owner decisions 1–11
 > are in epic #1265 (body and comments); decision 12 was added by the owner on 2026-12-21 while
-> this record was written, decision 13 on 2026-12-22 at its review, and decisions 14 and 15 on
-> 2026-12-22 during implementation (#1332). Everything marked **Proposed in this record** is a
-> choice the issues left to the record; the rest restates a decision. The SOW is the contract
-> and is not edited; where this record reads it, that is stated here. File and line references are to `develop`
+> this record was written, decision 13 on 2026-12-22 at its review, decisions 14 and 15 on
+> 2026-12-22 during implementation (#1332), and decision 16 on 2026-12-22 at the review of #1333.
+> Everything marked **Proposed in this record** is a choice the issues left to the record; the
+> rest restates a decision. The SOW is the contract and is not edited; where this record reads it,
+> that is stated here. File and line references are to `develop`
 > at `b172509d` and describe the code as it was when the record was written, not what it will
 > become. For what the code does later, read the code.
 
@@ -70,7 +71,7 @@ matches, all before anything is sent to Soroban RPC.
 ## Decisions
 
 Decisions 1–11 are the owner's, confirmed 2026-12-21 in #1265, where their full wording is.
-They are summarised here so the design below can cite them. Decisions 12 to 15 were
+They are summarised here so the design below can cite them. Decisions 12 to 16 were
 added after that.
 
 1. **Who picks the values in D2:** the server picks `min_out` and the expiry (about 60 s) from a
@@ -136,6 +137,27 @@ added after that.
     leeway of 100 000 changes nothing, and 1 000 000 declares 8 284 158. That raises the resource
     fee by about 213 stroops; the network returns the unused part of the 5%.
     **Known limit:** D2 does not cap the fee RPC proposes, as `execute_v1` does not today.
+16. **Look up before refusing** (owner, 2026-12-22). On a first send, before Paiflow refuses the
+    exact prepared transaction (its hash equals the stored hash, and its payer signed it), it
+    looks that hash up on the network once.
+    - `SUCCESS` or `FAILED`: the real result is recorded and the transaction's status returned, as
+      for an intent already sent. It is not a refusal and nothing is sent.
+    - `NOT_FOUND`: refused by the same check name and for the same reason, and the refusal also
+      says to check the original transaction's hash before paying again. The intent stays
+      `PREPARED`.
+    - The lookup fails: `UPSTREAM_RPC`, saying that the result could not be confirmed, that this
+      request sent nothing, and to check the transaction's hash before preparing another payment.
+
+    It applies to every refusal of the exact transaction: an expired first send, `floor`, `wiring`,
+    `recipient`, `simulation`, and a deployment that closes meanwhile. An altered or unsigned
+    transaction is still refused with no RPC call, and an RPC failure inside a check is not a
+    refusal, so nothing is looked up. Nor is a deployment whose own record fails recognition
+    (rows 1–5): it is refused before any intent is looked for, and the same record had to pass
+    before the payment could be prepared. This replaces "expired first send → refused before RPC" for
+    the exact transaction only.
+    Why: the payer can broadcast the prepared transaction themselves, and refusing a payment that
+    landed invites paying twice. It is most likely after `maxTime` and before the expiry cron has
+    recorded the result.
 
 ## Design
 
@@ -529,8 +551,9 @@ it never expires a sent one that did not land.
   the steps after it in the shared cron (service transactions, outbox, request history,
   retirements, `app/api/cron/reconcile-transactions/route.ts:21-39`).
 
-It never expires by timeout alone, never submits, and runs every minute, well inside the RPC
-history window, because an unproven intent blocks retirement.
+A resubmission of the exact signed transaction can record a landed result before this batch does
+(decision 16). The batch never expires by timeout alone, never submits, and runs every minute,
+well inside the RPC history window, because an unproven intent blocks retirement.
 
 ### Preparation
 
@@ -575,8 +598,9 @@ this order (decisions 8 and 10):
 3. **Sent already** (state is not `PREPARED`): call `submitControlIntent`, which verifies the
    exact hash and signature and returns the stored status, with no re-check and no simulation
    (`lib/api/v1/control-submission.ts:47-50`).
-4. **Expired first send**: `maxTime` has passed → refused, `expiry`. (`submitControlIntent`'s
-   own `CONFLICT` at `:52-56` remains as a backstop.)
+4. **Expired first send**: `maxTime` has passed → refused, `expiry`, after the lookup below when
+   it is the exact transaction. (`submitControlIntent`'s own `CONFLICT` at `:52-56` remains as a
+   backstop.)
 5. **Verifier**: the transaction field checks (`amount`, `tokens`, `minimum`, `expiry`,
    `time_bounds`, `auth`, `floor`) against the stored intent, so a refusal names the field.
 6. **`envelope`**: the transaction hash equals the intent's `txHash`.
@@ -589,6 +613,14 @@ this order (decisions 8 and 10):
    send is claimed, so a refusal leaves the intent `PREPARED`.
 
 8. `submitControlIntent` claims and sends, with its existing finality and replay behaviour.
+
+**Before any refusal in steps 4 to 8 up to the claim** (decision 16): if the hash and the payer's
+signature show that this is the exact prepared transaction, look the hash up once
+(`getTransaction`), inside the request's RPC budget. A landed payment is recorded
+(`recordControlFinality`) and its status returned; `NOT_FOUND` lets the refusal stand, with the
+hash to check; a failed lookup is `UPSTREAM_RPC`. If a simultaneous request claimed the intent
+during the lookup, the answer is `UNKNOWN`, not a refusal. An altered or unsigned transaction is
+refused with no RPC call.
 
 Then `?wait` (default `true`, `ExecuteSubmitQuerySchema`, `lib/api/v1/schema.ts:112-118`) is
 honoured as `submitExecutionPayment` does (`lib/api/v1/execution-payments.ts:192-211`): wait for
@@ -648,7 +680,14 @@ differed, and `fields: { check: ["<name>"] }` (**proposed in this record**), for
 `Swap payment refused: minimum check failed (min_out differs from the prepared intent)`.
 Non-check refusals have plain messages: "no matching intent", "plain deposit", "not a protected
 swap". RPC unavailability during the ledger read or the simulation is `UPSTREAM_RPC`, with the
-check named in the message. Structured error codes in OpenAPI and the SDK are D4.
+check named in the message. A failed lookup before a refusal (decision 16) is also `UPSTREAM_RPC`:
+it says that the result could not be confirmed and that nothing was sent, and it is audited with
+reason `rpc_unavailable`. When the lookup finds nothing, every refusal (failed checks, and the
+`CONFLICT` of a closed deployment or of `submitControlIntent`'s own expiry) keeps its code,
+`fields`, diagnostics and reason, and adds: "It was not found on the network. If you already sent
+it yourself, check transaction `<hash>` before paying again.", because `NOT_FOUND` just after a
+broadcast is not proof. Refusals without a lookup do not say this. Structured error codes in
+OpenAPI and the SDK are D4.
 
 ### App routes
 
@@ -688,7 +727,8 @@ is a string column, so no migration):
   error).
 - `SWAP_PAYMENT_SUBMIT_REFUSED`: a protected submission refused before sending (no matching
   intent, plain deposit, not a protected swap, expired first send, a failed check, `envelope`,
-  `simulation`, an RPC error).
+  `simulation`, an RPC error). A payment that the lookup finds landed is not a refusal and writes
+  no such row (decision 16).
 
 Metadata: `deploymentId`, `path` (`"api"` or `"app"`), `check` (a check name) or `reason`
 (`no_matching_intent`, `plain_deposit`, `not_protected_swap`, `rpc_unavailable`), `intent` (when
@@ -715,8 +755,9 @@ The three notes under the decisions in #1265, for the D2 evidence (#1335):
   deposit path, which had none.
 - **Submission-time reads are not sending.** "All before anything is sent to Soroban RPC" reads
   as: the signed transaction is not sent (`sendTransaction`) before every check passes. The
-  ledger re-read and the simulation at submission are RPC **reads**; every refusal happens
-  before `sendTransaction`, and a submission with no stored intent makes no RPC call at all.
+  ledger re-read, the simulation and the lookup before a refusal (decision 16) at submission are
+  RPC **reads**; every refusal happens before `sendTransaction`, and a submission with no stored
+  intent makes no RPC call at all.
 - **Errors are D2's clear messages; structured codes are D4.** "Mismatches are rejected with a
   clear error" is met by messages naming the check. Structured error codes in OpenAPI and the SDK
   are D4's "structured validation errors".
@@ -757,21 +798,22 @@ Checked against `develop` at `b172509d`:
 Each check needs a valid transaction accepted and an altered or mismatched one rejected, on both
 paths (SOW §6.1 D2). Where each is tested:
 
-| What                                                                                                             | Test                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Swap intent schema, realistic and adversarial                                                                    | #1331                                                                                                                                                                                                      |
-| Recognition: every table row, Swap → Pay → Pay legacy, payer `NextSteps` non-empty refused, RPC failure an error | #1331 (mocked RPC; rows 1–5 assert no RPC call)                                                                                                                                                            |
-| `amount`, `tokens`, `minimum`, `expiry`, `time_bounds`, `auth` at preparation                                    | #1332, one altered transaction each                                                                                                                                                                        |
-| `recipient`, `wiring` (code hashes included)                                                                     | #1331 through #1332                                                                                                                                                                                        |
-| `floor` (cap and deployment value; floor − 1; stored intent below its floor)                                     | #1332                                                                                                                                                                                                      |
-| `envelope` (raised fee, added memo)                                                                              | #1332, then on both paths                                                                                                                                                                                  |
-| `simulation` (failure, shortfall, RPC error)                                                                     | #1332 helper; #1333 and #1334: `sendTransaction` never called, intent stays `PREPARED`                                                                                                                     |
-| Every check again at submission, before sending                                                                  | #1333 (API), #1334 (app)                                                                                                                                                                                   |
-| No stored intent → refused, no RPC call                                                                          | #1333 (API, SOW §6.1), #1334 (app)                                                                                                                                                                         |
-| Sent intent returns its status, no simulation                                                                    | #1333, #1334                                                                                                                                                                                               |
-| Plain `deposit` to a protected-capable deployment refused (API)                                                  | #1333                                                                                                                                                                                                      |
-| An intent past `maxTime` (unsent, or sent and not landed) expired only with the proof                            | #1333                                                                                                                                                                                                      |
-| SDK 0.3.0 parses prepare and submit responses                                                                    | #1333                                                                                                                                                                                                      |
-| Unchanged: Receive → Pay (no new RPC call), old swap deployments, Swap → Split, policy, conditional              | #1333 regressions                                                                                                                                                                                          |
-| `execute_swap_v1` refused by existing submission routes                                                          | #1333, as regressions of existing allowlists, not claimed as new                                                                                                                                           |
-| §6.3 "Altered or mismatched swap transactions submitted to RPC: 0"                                               | Altered transactions are refused before any RPC call, so the tests assert no RPC call at all; `assertEligible` refusals (live `wiring`/`recipient`, `simulation`) assert `sendTransaction` is never called |
+| What                                                                                                             | Test                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Swap intent schema, realistic and adversarial                                                                    | #1331                                                                                                                                                                                                                                              |
+| Recognition: every table row, Swap → Pay → Pay legacy, payer `NextSteps` non-empty refused, RPC failure an error | #1331 (mocked RPC; rows 1–5 assert no RPC call)                                                                                                                                                                                                    |
+| `amount`, `tokens`, `minimum`, `expiry`, `time_bounds`, `auth` at preparation                                    | #1332, one altered transaction each                                                                                                                                                                                                                |
+| `recipient`, `wiring` (code hashes included)                                                                     | #1331 through #1332                                                                                                                                                                                                                                |
+| `floor` (cap and deployment value; floor − 1; stored intent below its floor)                                     | #1332                                                                                                                                                                                                                                              |
+| `envelope` (raised fee, added memo)                                                                              | #1332, then on both paths                                                                                                                                                                                                                          |
+| `simulation` (failure, shortfall, RPC error)                                                                     | #1332 helper; #1333 and #1334: `sendTransaction` never called, intent stays `PREPARED`                                                                                                                                                             |
+| Every check again at submission, before sending                                                                  | #1333 (API), #1334 (app)                                                                                                                                                                                                                           |
+| No stored intent → refused, no RPC call                                                                          | #1333 (API, SOW §6.1), #1334 (app)                                                                                                                                                                                                                 |
+| Sent intent returns its status, no simulation                                                                    | #1333, #1334                                                                                                                                                                                                                                       |
+| Decision 16: the exact transaction landed, was not found, or its lookup failed; one lookup at most               | #1333, #1334                                                                                                                                                                                                                                       |
+| Plain `deposit` to a protected-capable deployment refused (API)                                                  | #1333                                                                                                                                                                                                                                              |
+| An intent past `maxTime` (unsent, or sent and not landed) expired only with the proof                            | #1333                                                                                                                                                                                                                                              |
+| SDK 0.3.0 parses prepare and submit responses                                                                    | #1333                                                                                                                                                                                                                                              |
+| Unchanged: Receive → Pay (no new RPC call), old swap deployments, Swap → Split, policy, conditional              | #1333 regressions                                                                                                                                                                                                                                  |
+| `execute_swap_v1` refused by existing submission routes                                                          | #1333, as regressions of existing allowlists, not claimed as new                                                                                                                                                                                   |
+| §6.3 "Altered or mismatched swap transactions submitted to RPC: 0"                                               | Altered transactions are refused before any RPC call, so the tests assert no RPC call at all; refusals of the exact prepared transaction (live `wiring`/`recipient`, `simulation`, `expiry` by the clock) assert `sendTransaction` is never called |

@@ -44,7 +44,7 @@ export async function reconcileControlIntents({
       AND s."network" = i."network" AND s."deploymentId" = i."deploymentId"
       AND s."signerAddress" = i."walletAddress" AND s."signedBySource" AND NOT s."isFeeBump"
       AND i."txHash" ~ '^[a-f0-9]{64}$'
-      AND ((i."action" = 'payment.execute' AND s."kind" IN ('API_EXECUTE', 'TRIGGER'))
+      AND ((i."action" IN ('payment.execute', 'swap.execute') AND s."kind" IN ('API_EXECUTE', 'TRIGGER'))
         OR (i."action" IN ('configuration.mutate', 'subscription.cancel', 'subscription.reactivate',
           'schedule.pause', 'schedule.resume', 'schedule.retrieve', 'schedule.fund', 'webhook.fund')
           AND s."kind" = 'INVOKE'))
