@@ -782,6 +782,28 @@ describe("a plain deposit that was already submitted here: its status, never a s
       "submitted for another deployment",
       (txHash, deploymentId) => record(txHash, { deploymentId }),
     ],
+    [
+      "ingested for another deployment",
+      (txHash, deploymentId) =>
+        db.contractEvent.create({
+          data: {
+            deploymentId,
+            eventId: txHash,
+            kind: "RECEIVE",
+            ledger: LEDGER - 9,
+            txHash,
+            payload: {},
+            occurredAt: new Date(),
+          },
+        }),
+    ],
+    [
+      "audited for another deployment",
+      (txHash, deploymentId) =>
+        db.auditLog.create({
+          data: { action: "API_EXECUTE_SUBMITTED", metadata: { deploymentId, txHash } },
+        }),
+    ],
     ["the deploy transaction", (txHash) => record(txHash, { kind: "DEPLOY" })],
     [
       "only prepared",

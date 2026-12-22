@@ -309,14 +309,20 @@ export const quoteSimulation = (tx: Transaction, amountOut: bigint) => ({
  */
 export const revertedSimulation = (
   code: number,
-  frames: Array<{ contract: string; data?: xdr.ScVal; type?: xdr.ContractEventType }>,
+  frames: Array<{
+    contract: string;
+    data?: xdr.ScVal;
+    type?: xdr.ContractEventType;
+    /** Its own error, if it is not the one the call failed with. */
+    code?: number;
+  }>,
 ) => ({
   _parsed: true as const,
   id: "1",
   latestLedger: QUOTE_LEDGER,
   error: `HostError: Error(Contract, #${code})`,
   events: frames.map(
-    ({ contract, data, type }) =>
+    ({ contract, data, type, code: own = code }) =>
       new xdr.DiagnosticEvent({
         inSuccessfulContractCall: false,
         event: new xdr.ContractEvent({
@@ -328,7 +334,7 @@ export const revertedSimulation = (
             new xdr.ContractEventV0({
               topics: [
                 xdr.ScVal.scvSymbol("error"),
-                xdr.ScVal.scvError(xdr.ScError.sceContract(code)),
+                xdr.ScVal.scvError(xdr.ScError.sceContract(own)),
               ],
               data: data ?? xdr.ScVal.scvVoid(),
             }),
@@ -404,6 +410,12 @@ export const swapReverts: Array<
       ({ trigger, swapper, pay }) =>
         revertedSimulation(103, [{ contract: pay }, { contract: swapper }, { contract: trigger }]),
       /error #103/,
+    ],
+    [
+      "an earlier error that was not what failed the call",
+      ({ trigger }) =>
+        revertedSimulation(103, [{ contract: ROUTER, code: 507 }, { contract: trigger }]),
+      /balance is too low for this amount/,
     ],
     [
       "a contract that only publishes something like an error",

@@ -566,7 +566,7 @@ it never expires a sent one that did not land.
   (`withDeploymentLockLimit`: a `lock_timeout` of 0.5 s, for that transaction only; Postgres counts
   it again behind another waiting connection, so about 1 s at most). Such a row stays open,
   counts as failed and is tried again a minute later: an expiry is never recorded without the
-  lock. Every other caller of `lockDeployment` still waits until it gets the lock;
+  lock, and the same transaction closes the payment's service transaction. Every other caller of `lockDeployment` still waits until it gets the lock;
 - catches every error per row, as `reconcileControlIntents` does (`:94-130`), and counts it.
   `reconcileControlIntent` throws `UPSTREAM_RPC` when RPC is unavailable, and
   `runDeploymentWork` passes on everything except `CONFLICT` and `NOT_FOUND`

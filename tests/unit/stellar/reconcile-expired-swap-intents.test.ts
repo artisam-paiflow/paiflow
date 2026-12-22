@@ -258,6 +258,34 @@ describe("expiry batch for swap intents", () => {
       await lock.release();
       expect(result).toMatchObject({ checked: 1, closed: 0, failed: 1 });
     });
+    it("just after an expiry is recorded: nothing about it is left unfinished", async () => {
+      const row = await intent({ state: "SUBMITTING" });
+      await db.deploymentWork.create({
+        data: {
+          deploymentId: row.deploymentId,
+          kind: "wallet-control:swap.execute",
+          state: "DONE",
+          transactions: { create: { txHash: row.txHash, transport: "rpc" } },
+        },
+      });
+      let next!: Promise<Awaited<ReturnType<typeof holdLock>>>;
+      mock.get.mockImplementation(async () => {
+        const first = await holdLock(row.deploymentId);
+        // The batch waits for the first holder, and the next one waits behind the batch.
+        setTimeout(() => (next = holdLock(row.deploymentId)), 100);
+        setTimeout(() => void first.release(), 200);
+        return notFound();
+      });
+      const result = await reconcileExpiredSwapIntents();
+      const lock = await next;
+      expect(lock.state.released).toBe(false);
+      await lock.release();
+      expect(result).toMatchObject({ checked: 1, closed: 1, failed: 0 });
+      expect((await read(row.id)).state).toBe("EXPIRED");
+      expect(
+        await db.serviceTransaction.findFirstOrThrow({ where: { txHash: row.txHash } }),
+      ).toMatchObject({ state: "REJECTED" });
+    });
     it("every other caller still waits for it", async () => {
       const row = await intent();
       const lock = await holdLock(row.deploymentId);

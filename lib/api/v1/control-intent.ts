@@ -7,7 +7,7 @@ import {
   TransactionBuilder,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import type { Deployment, WalletControlIntent } from "@prisma/client";
+import type { Prisma, Deployment, WalletControlIntent } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { recordTransactionOutcome } from "@/lib/analytics/outcomes";
@@ -345,15 +345,20 @@ export async function reconcileControlIntent(
     return readControlIntent(id, deploymentId, action);
   }
   // Deployment row lock also fences submission claiming against expiry reconciliation.
-  await db.$transaction(async (client) => {
-    await lockDeployment(client, deploymentId);
-    await client.walletControlIntent.updateMany({
+  const settled = await db.$transaction(async (client) => {
+    const deployment = await lockDeployment(client, deploymentId);
+    const { count } = await client.walletControlIntent.updateMany({
       where: { id: intent.id, state: { in: ["PREPARED", "SUBMITTING"] } },
       data: { state: "EXPIRED", completedAt: new Date() },
     });
+    if (!count || deployment.serviceState === "RETIRED") return false;
+    // Under the same lock: a caller that gives up waiting for a second one would leave this open.
+    await rejectExpiredWork(client, intent);
+    return true;
   });
   const reconciled = await readControlIntent(id, deploymentId, action);
-  await repairControlAdmission(reconciled);
+  if (settled) await recordControlOutcome(reconciled);
+  else await repairControlAdmission(reconciled);
   return readControlIntent(id, deploymentId, action);
 }
 /** Final status evidence closes the reservation, including when recovered after a crash. */
@@ -369,12 +374,7 @@ export async function recordControlFinality(
 }
 
 /** Repair a crash between durable finality and admission bookkeeping, without RPC history. */
-export async function repairControlAdmission(
-  intent: Pick<
-    WalletControlIntent,
-    "id" | "deploymentId" | "network" | "state" | "txHash" | "ledger"
-  >,
-) {
+export async function repairControlAdmission(intent: SettledControl) {
   if (intent.network !== env().STELLAR_NETWORK) return;
   if (intent.state === "SUCCESS" || intent.state === "FAILED") {
     const projected = await projectControlFinality(intent.deploymentId, intent.txHash, {
@@ -387,18 +387,30 @@ export async function repairControlAdmission(
     const admitted = await db.$transaction(async (client) => {
       const deployment = await lockDeployment(client, intent.deploymentId);
       if (deployment.serviceState === "RETIRED") return false;
-      await client.serviceTransaction.updateMany({
-        where: {
-          txHash: intent.txHash,
-          state: "PENDING",
-          work: { deploymentId: intent.deploymentId },
-        },
-        data: { state: "REJECTED" },
-      });
+      await rejectExpiredWork(client, intent);
       return true;
     });
     if (!admitted) return;
   }
+  await recordControlOutcome(intent);
+}
+
+type SettledControl = Pick<
+  WalletControlIntent,
+  "id" | "deploymentId" | "network" | "state" | "txHash" | "ledger"
+>;
+
+/** An expired control's transaction can never land. The caller holds the deployment lock. */
+const rejectExpiredWork = (
+  client: Prisma.TransactionClient,
+  { txHash, deploymentId }: Pick<SettledControl, "txHash" | "deploymentId">,
+) =>
+  client.serviceTransaction.updateMany({
+    where: { txHash, state: "PENDING", work: { deploymentId } },
+    data: { state: "REJECTED" },
+  });
+
+async function recordControlOutcome(intent: SettledControl) {
   if (intent.state === "SUCCESS" || intent.state === "FAILED" || intent.state === "EXPIRED") {
     await recordTransactionOutcome(
       intent.txHash,
