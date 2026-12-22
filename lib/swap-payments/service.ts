@@ -31,7 +31,7 @@ import {
   type SwapSnapshotRecognition,
 } from "./recognition";
 import { SwapIntentSchema, type SwapIntent } from "./schema";
-import { assertVerified, checkFailedMessage } from "./verification";
+import { assertVerified } from "./verification";
 import { receiveSwapPayVerifier as verifier } from "./verifier";
 
 // Prepare and submit a protected swap payment, for the partner API (#1333) and the app routes
@@ -243,6 +243,19 @@ function isSignedOriginal(row: WalletControlIntent, signedXdr: string): boolean 
 const failedCheck = (error: unknown) =>
   error instanceof AppError && error.code === "VALIDATION" ? error.fields?.check?.[0] : undefined;
 
+/** The same refusal, as a new error. `NOT_FOUND` right after a broadcast is not proof, so the
+ * payer is told to check the original before paying again. */
+function notFoundRefusal(refusal: AppError, txHash: string): AppError {
+  const reason = /[.!?]$/.test(refusal.message) ? refusal.message : `${refusal.message}.`;
+  return new AppError(
+    refusal.code,
+    `${reason} It was not found on the network. If you already sent it yourself, check transaction ${txHash} before paying again.`,
+    refusal.fields,
+    refusal.details,
+    refusal.retryAfterSeconds,
+  );
+}
+
 /** The one network lookup before a refusal of the prepared transaction (decision 16). */
 async function lookUpBeforeRefusal(txHash: string) {
   const got = await sorobanRpc()
@@ -303,9 +316,12 @@ export async function submitSwapPayment(input: {
    * (decision 16). An altered or unsigned one is refused with no RPC call.
    */
   const refuseUnlessLanded = async (error: unknown): Promise<TransactionStatus> => {
-    const refusal =
-      error instanceof AppError && (error.code === "VALIDATION" || error.code === "CONFLICT");
-    if (!refusal || !isSignedOriginal(row, signedXdr)) return refuse(error);
+    if (
+      !(error instanceof AppError) ||
+      !(error.code === "VALIDATION" || error.code === "CONFLICT") ||
+      !isSignedOriginal(row, signedXdr)
+    )
+      return refuse(error);
     const got = await lookUpBeforeRefusal(txHash).catch(refuse);
     if (got.status !== "NOT_FOUND") {
       linkApiTransaction(txHash);
@@ -315,19 +331,7 @@ export async function submitSwapPayment(input: {
     // A simultaneous request claimed it meanwhile: it is on its way, not refused.
     if (!(await isUnsentSwapIntent(id)))
       return { txHash, network: env().STELLAR_NETWORK, status: "UNKNOWN" };
-    // `NOT_FOUND` right after a broadcast is not proof, so this must not say to pay again.
-    if (failedCheck(error) === "expiry")
-      return refuse(
-        new AppError(
-          "VALIDATION",
-          checkFailedMessage(
-            "expiry",
-            `the prepared transaction has expired and was not found on the network; check transaction ${txHash} again before paying again`,
-          ),
-          { check: ["expiry"] },
-        ),
-      );
-    return refuse(error);
+    return refuse(notFoundRefusal(error, txHash));
   };
 
   if (row.state === "PREPARED") {

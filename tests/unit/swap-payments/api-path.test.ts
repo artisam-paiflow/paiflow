@@ -220,6 +220,9 @@ async function expectRefused(
   row?: { id: string },
 ) {
   const { error } = await json(response, expected.status ?? 422);
+  // Only a refusal that looked the payment up may say what the network has.
+  if (mock.rpc.getTransaction.mock.calls.length === 0)
+    expect(error.message).not.toMatch(/not found on the network|check transaction/i);
   expect(error.fields?.check).toEqual(expected.check ? [expected.check] : undefined);
   if (expected.check && (expected.status ?? 422) === 422)
     expect(error.message).toMatch(
@@ -835,23 +838,94 @@ describe("the prepared transaction itself is looked up once before it is refused
     expect((await intents())[0]).toMatchObject({ state: "FAILED", ledger: LEDGER + 5 });
     await expectNothingRefusedOrSent();
   });
+  const notFound = (hash: string) =>
+    ` It was not found on the network. If you already sent it yourself, check transaction ${hash} before paying again.`;
+  /** The reason each cause gave before the lookup existed. */
+  const reasons: Record<string, RegExp> = {
+    simulation: /^Swap payment refused: simulation check failed \(.+\)\.$/,
+    expiry:
+      /^Swap payment refused: expiry check failed \(the prepared transaction has expired\)\.$/,
+    wiring:
+      /^Swap payment refused: wiring check failed \(the swapper contract does not run the trusted code\)\.$/,
+    recipient:
+      /^Swap payment refused: recipient check failed \(the recipient differs from the deployed configuration\)\.$/,
+    floor: /^Swap payment refused: floor check failed \(.+\)\.$/,
+  };
+  /** The refusal's own reason, then exactly one sentence about the original payment. */
+  function expectReasonAndHash(message: unknown, reason: RegExp, hash: string) {
+    const text = String(message);
+    expect(text.endsWith(notFound(hash))).toBe(true);
+    expect(text.slice(0, -notFound(hash).length)).toMatch(reason);
+  }
   it.each(cases)(
-    "%s, %s: a payment the network does not have is refused by name",
+    "%s, %s: a payment the network does not have is refused by name, with its reason and hash",
     async (check, query, cause) => {
       const payment = await prepared();
       await cause(payment);
-      const metadata = await expectRefused(
-        await callSubmit(payment.signed, query),
-        { check },
-        { id: payment.row.id },
-      );
+      const response = await callSubmit(payment.signed, query);
+      const { error } = await response.clone().json();
+      const metadata = await expectRefused(response, { check }, { id: payment.row.id });
       expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
-      if (check === "expiry") {
-        expect(metadata.message).toContain("was not found on the network");
-        expect(metadata.message).toContain(`check transaction ${payment.row.txHash} again`);
-      }
+      expectReasonAndHash(metadata.message, reasons[check]!, payment.row.txHash);
+      // The simulation's diagnostics survive; the other checks have none.
+      expect(error.details).toEqual(
+        check === "simulation" ? expect.stringContaining("the nonce was used") : undefined,
+      );
     },
   );
+  it("a closed deployment: the conflict keeps its reason and names the hash", async () => {
+    const { row, signed } = await prepared();
+    mock.rpc.simulateTransaction.mockImplementation(async (tx: Transaction) => {
+      await db.deployment.update({
+        where: { id },
+        data: { serviceState: "RETIRING", retirementRequestedAt: new Date() },
+      });
+      return swapSimulation(tx);
+    });
+    const { message } = await expectRefused(await callSubmit(signed), { status: 409 }, row);
+    expectReasonAndHash(message, /^Deployment .+\.$/, row.txHash);
+    expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+  });
+  describe("maxTime passes between the expiry check and the shared submission's own", () => {
+    /** The clock moves while the shared submission reads the intent again. */
+    async function expireBetweenChecks() {
+      const payment = await prepared();
+      vi.setSystemTime((NOW + 49) * 1000);
+      const find = db.walletControlIntent.findFirst.bind(db.walletControlIntent);
+      const spy = vi.spyOn(db.walletControlIntent, "findFirst").mockImplementationOnce(((
+        args: Prisma.WalletControlIntentFindFirstArgs,
+      ) => {
+        vi.setSystemTime((NOW + 50) * 1000);
+        return find(args);
+      }) as never);
+      return { ...payment, spy };
+    }
+    it("not found: refused with its reason and the hash", async () => {
+      const { row, signed, spy } = await expireBetweenChecks();
+      try {
+        const { message } = await expectRefused(await callSubmit(signed), { status: 409 }, row);
+        expectReasonAndHash(message, /^Preparation expired; .+\.$/, row.txHash);
+        expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+        expect(mock.rpc._getLedgerEntries).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+    it("landed: reported as paid", async () => {
+      const { row, signed, spy } = await expireBetweenChecks();
+      mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER + 5 });
+      try {
+        expect((await json(await callSubmit(signed))).data).toMatchObject({
+          txHash: row.txHash,
+          status: "SUCCESS",
+        });
+        expect(mock.rpc.getTransaction).toHaveBeenCalledTimes(1);
+        await expectNothingRefusedOrSent();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
   it.each(
     causes.flatMap(([check, cause]) =>
       ["throws", "is unclear"].map((how) => [check, how, cause] as const),
