@@ -61,8 +61,12 @@ export async function reconcileExpiredSwapIntents({
       readLatestLedger,
       Math.max(0, budgetMs - (Date.now() - started)),
     );
-  } catch {
-    log.warn("latest ledger unavailable; expired swap intents left open for a retry");
+  } catch (error) {
+    // The name only: an RPC error's message can hold the endpoint's URL.
+    log.warn(
+      { error: error instanceof Error ? error.name : "unknown" },
+      "latest ledger unavailable; expired swap intents left open for a retry",
+    );
     return { checked, closed, failed: rows.length, truncated: true };
   }
   const check = async (row: (typeof rows)[number]) => {

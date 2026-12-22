@@ -34,6 +34,8 @@ const lacksCoverage = [
   { latestLedgerCloseTime: undefined },
   { latestLedgerCloseTime: 1001 },
   { oldestLedgerCloseTime: "bad" },
+  { oldestLedgerCloseTime: "" },
+  { oldestLedgerCloseTime: 800 },
   { latestLedgerCloseTime: "18446744073709551616" },
 ];
 beforeEach(() => {

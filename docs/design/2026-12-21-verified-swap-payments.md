@@ -562,14 +562,19 @@ that it is at least as recent as that ledger, that its own latest ledger closed 
 and that its history reaches back to `preparationLedger`.
 
 **Throughput** (measured 2026-12-22 from a developer machine against public testnet RPC, read-only,
-100 due intents with random hashes, local PostgreSQL). Before: about five calls a row, two of them
+150 due intents with random hashes, local PostgreSQL). Before: about five calls a row, two of them
 returning a whole ledger (about 1 MB, 1 s each), so 5 to 11 rows a run. Now: 32 to 80 rows a run,
-usually about 64, once a minute. A run whose ledger read takes longer than the budget (1 in 25
-samples) closes nothing and the next one goes on. That covers an API token abandoning every payment
-it may prepare (30 a minute). It does not cover one IP address using all of the app routes'
-allowance (120 a minute, over ten or more deployments) without pause: at 60 a minute closed, that
-would have to go on for about 14 days before the oldest intent outlived RPC's 7-day history and
-could never be proven expired.
+usually about 60, once a minute. That holds with every intent on one deployment and a pool of 3 or
+5 database connections, where a payer's own lock on that deployment waited at most 61 ms. A run
+whose ledger read takes longer than the budget (1 in 25 samples) closes nothing and the next one
+goes on.
+
+**The limit is about 60 abandoned payments a minute for the whole app**, not for each caller. One
+API token abandoning everything it may prepare (30 a minute) is within it. Two such tokens reach
+it, and one IP address using all of the app routes' allowance (120 a minute, over ten or more
+deployments) exceeds it. Above the limit the oldest open intent falls behind: at 120 a minute it
+takes about 14 days without pause, and at 240 about 9, before it outlives RPC's 7-day history and
+can never be proven expired.
 
 A resubmission of the exact signed transaction can record a landed result before this batch does
 (decision 16). The batch never expires by timeout alone, never submits, and runs every minute,
