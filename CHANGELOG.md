@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- `cron/reconcile-transactions` closes abandoned swap payments faster (#1334,
+  Sprint 2 D2): about 60 a run instead of about 10, in the same 2-second
+  budget. It reads the network's latest ledger once a run and then makes one
+  RPC call for each intent. The proof that a payment can never land has not
+  changed.
+
 - Fix a `pnpm audit` advisory in the test tooling: update jsdom's transitive
   `parse5` to 8.1.1
   ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)),
