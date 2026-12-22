@@ -1,0 +1,70 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { log } from "@/lib/log";
+
+/** RPC keeps about 7 days. A swap intent older than that can never be proven expired, and blocks
+ * its deployment's retirement for good, so this leaves about six days to act. */
+const ALERT_AFTER_SECONDS = 24 * 60 * 60;
+/** The cron runs every minute; the same backlog is logged once per this long, by this process. */
+export const BACKLOG_ALERT_INTERVAL_MS = 60 * 60_000;
+let lastAlertAt = 0;
+
+/** Test hook: forget when the backlog was last logged. */
+export function resetBacklogAlert(): void {
+  lastAlertAt = 0;
+}
+
+/**
+ * Report swap intents that are past their `maxTime` and still open, and log an error when the
+ * oldest is more than a day overdue (decision 17). It counts retiring deployments too: they
+ * reconcile their own intents, but one there can outlive RPC's history in the same way. Only
+ * a count and an age leave here, never an address. It never throws, so the cron goes on.
+ */
+export async function checkOverdueSwapIntents() {
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    // One `=` for each state, not `IN`: Postgres then finds the open rows in the index
+    // `[deploymentId, network, nodeId, state]` instead of reading every swap ever prepared.
+    // CASE, because it may evaluate a bare cast on rows the other conditions exclude.
+    const [row] = await db.$queryRaw<Array<{ overdue: bigint; oldest: bigint | null }>>`
+      SELECT count(*) AS "overdue", min("maxTime"::bigint) AS "oldest"
+      FROM (
+        SELECT "maxTime" FROM "WalletControlIntent"
+        WHERE "network" = ${env().STELLAR_NETWORK} AND "action" = 'swap.execute'
+          AND "state" = 'PREPARED'
+        UNION ALL
+        SELECT "maxTime" FROM "WalletControlIntent"
+        WHERE "network" = ${env().STELLAR_NETWORK} AND "action" = 'swap.execute'
+          AND "state" = 'SUBMITTING'
+      ) open
+      WHERE CASE WHEN "maxTime" ~ '^[0-9]{1,15}$'
+        THEN "maxTime"::bigint < ${BigInt(now)} ELSE false END
+    `;
+    const overdue = Number(row?.overdue ?? 0);
+    const oldestOverdueSeconds = row?.oldest == null ? 0 : now - Number(row.oldest);
+    const alert = oldestOverdueSeconds > ALERT_AFTER_SECONDS;
+    if (alert && Date.now() - lastAlertAt >= BACKLOG_ALERT_INTERVAL_MS) {
+      lastAlertAt = Date.now();
+      log.error(
+        {
+          code: "SWAP_INTENT_BACKLOG",
+          overdue,
+          oldestOverdueHours: Math.floor(oldestOverdueSeconds / 3600),
+        },
+        "expired swap payments are not being closed; past about 7 days they block retirement for good",
+      );
+    }
+    return { overdue, oldestOverdueSeconds, alert };
+  } catch (error) {
+    // The name only: a database error's message can hold the query and its values.
+    log.warn(
+      {
+        code: "SWAP_INTENT_BACKLOG_CHECK_FAILED",
+        error: error instanceof Error ? error.name : "unknown",
+      },
+      "could not check for overdue swap intents",
+    );
+    return { unavailable: true as const };
+  }
+}

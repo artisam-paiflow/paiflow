@@ -111,6 +111,14 @@ event gaps stay visible as specific blockers. Neither an elapsed timeout nor a
 FAILED/CANCELLED business status proves money movement settled. RETIRED is written
 under the admission lock only when coverage and all settlement obligations are verified.
 
+An unsent swap payment (`swap.execute`) blocks retirement until the same cron proves that it can
+never land, which needs RPC history of about 7 days. The log code `SWAP_INTENT_BACKLOG` means the
+oldest is more than a day overdue: act before it is 7 days old. Look at `expiredSwapIntents` in the
+cron's JSON. Many `failed` points to RPC being unavailable or not covering the period; many `closed`
+with `truncated: true` means payments are being prepared faster than they are closed. If the alert
+counts intents that the batch does not select, a deployment is stuck in RETIRING. Never close an
+intent by hand without proof of its result.
+
 ## Verified operator reconciliation
 
 `POST /api/admin/deployments/:id/settlement` requires an ADMIN session and is

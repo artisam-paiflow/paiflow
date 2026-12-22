@@ -1,8 +1,8 @@
 /**
  * Protected swaps on `POST /api/v1/deployments/:id/execute` and `…/execute/submit` (#1333).
  * The routes, token auth, intent storage, claim and audit run for real against PostgreSQL;
- * only the RPC client is mocked. A refusal test changes one thing, so the check it is named
- * after is the only one that can catch it. SOW §6.1 D2, API path.
+ * only the RPC client is mocked. A refusal test changes one thing and is named after the
+ * first check that catches it. SOW §6.1 D2, API path.
  */
 import { randomUUID } from "node:crypto";
 import {

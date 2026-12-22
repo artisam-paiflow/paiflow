@@ -9,7 +9,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   Sprint 2 D2): about 60 a run instead of about 10, in the same 2-second
   budget. It reads the network's latest ledger once a run and then makes one
   RPC call for each intent. The proof that a payment can never land has not
-  changed.
+  changed. It also reports how many are overdue, and logs an error
+  (`SWAP_INTENT_BACKLOG`) when the oldest is more than a day overdue, because
+  after about 7 days one could block its deployment's retirement for good.
 
 - Fix a `pnpm audit` advisory in the test tooling: update jsdom's transitive
   `parse5` to 8.1.1
@@ -22,9 +24,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   the same preparation, checks, single send and refusal audit as the partner
   API, need no login or token because the payer's signature authorizes the
   payment, and are limited for each IP address: 120 requests a minute overall,
-  and 12 preparations and 20 submissions a minute for one deployment. Sandbox
-  sessions may use them. The trigger page still uses the plain deposit until
-  D3. No migration.
+  30 of them preparations, and 12 preparations and 20 submissions a minute for
+  one deployment. Sandbox sessions may use them. The trigger page still uses
+  the plain deposit until D3. No migration.
 
 - The partner API protects swap payments by default (#1333, Sprint 2 D2). For a
   Receive XLM → Swap to USDC → Pay deployment whose contracts support it,
