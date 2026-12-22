@@ -1,16 +1,16 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { reconcile, serviceReconcile, controlReconcile, swapExpiry, deliver, lease } = vi.hoisted(
-  () => ({
+const { reconcile, serviceReconcile, controlReconcile, swapExpiry, swapBacklog, deliver, lease } =
+  vi.hoisted(() => ({
     reconcile: vi.fn(),
     serviceReconcile: vi.fn(),
     controlReconcile: vi.fn(),
     swapExpiry: vi.fn(),
+    swapBacklog: vi.fn(),
     deliver: vi.fn(),
     lease: vi.fn(),
-  }),
-);
+  }));
 vi.mock("@/lib/stellar/reconcile-transactions", () => ({ reconcileTransactions: reconcile }));
 vi.mock("@/lib/stellar/reconcile-control-intents", () => ({
   reconcileControlIntents: controlReconcile,
@@ -18,6 +18,7 @@ vi.mock("@/lib/stellar/reconcile-control-intents", () => ({
 vi.mock("@/lib/stellar/reconcile-expired-swap-intents", () => ({
   reconcileExpiredSwapIntents: swapExpiry,
 }));
+vi.mock("@/lib/stellar/overdue-swap-intents", () => ({ checkOverdueSwapIntents: swapBacklog }));
 vi.mock("@/lib/stellar/reconcile-service-transactions", () => ({
   reconcileServiceTransactions: serviceReconcile,
 }));
@@ -36,6 +37,7 @@ beforeEach(() => {
   reconcile.mockResolvedValue({ checked: 1, confirmed: 1, failed: 0, unresolved: 0 });
   controlReconcile.mockResolvedValue({ checked: 1, repaired: 1, failed: 0 });
   swapExpiry.mockResolvedValue({ checked: 1, closed: 1, failed: 0, truncated: false });
+  swapBacklog.mockResolvedValue({ overdue: 2, oldestOverdueSeconds: 90_000, alert: true });
   serviceReconcile.mockResolvedValue({ checked: 1, confirmed: 1, failed: 0, unresolved: 0 });
   deliver.mockResolvedValue({ delivered: 1 });
   lease.mockImplementation(async (_name: string, _ttl: number, run: () => Promise<unknown>) => ({
@@ -62,6 +64,7 @@ describe("transaction reconciliation cron boundary", () => {
     expect(serviceReconcile).not.toHaveBeenCalled();
     expect(controlReconcile).not.toHaveBeenCalled();
     expect(swapExpiry).not.toHaveBeenCalled();
+    expect(swapBacklog).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
   });
 
@@ -88,6 +91,7 @@ describe("transaction reconciliation cron boundary", () => {
     expect(serviceReconcile).not.toHaveBeenCalled();
     expect(controlReconcile).not.toHaveBeenCalled();
     expect(swapExpiry).not.toHaveBeenCalled();
+    expect(swapBacklog).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
   });
 
@@ -106,7 +110,11 @@ describe("transaction reconciliation cron boundary", () => {
     expect((await response.json()).data).toMatchObject({
       serviceTransactions: { checked: 1, confirmed: 1 },
       expiredSwapIntents: { checked: 1, closed: 1 },
+      overdueSwapIntents: { overdue: 2, oldestOverdueSeconds: 90_000, alert: true },
     });
+    expect(swapBacklog.mock.invocationCallOrder[0]).toBeGreaterThan(
+      swapExpiry.mock.invocationCallOrder[0]!,
+    );
     expect(deliver).toHaveBeenCalledWith({ batch: 20, budgetMs: 6_000 });
     expect(reconcile.mock.invocationCallOrder[0]).toBeLessThan(
       deliver.mock.invocationCallOrder[0]!,

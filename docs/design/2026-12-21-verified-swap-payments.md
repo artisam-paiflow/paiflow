@@ -4,7 +4,8 @@
 > before any code is written, so #1331–#1334 implement one agreed design. Owner decisions 1–11
 > are in epic #1265 (body and comments); decision 12 was added by the owner on 2026-12-21 while
 > this record was written, decision 13 on 2026-12-22 at its review, decisions 14 and 15 on
-> 2026-12-22 during implementation (#1332), and decision 16 on 2026-12-22 at the review of #1333.
+> 2026-12-22 during implementation (#1332), decision 16 on 2026-12-22 at the review of #1333, and
+> decision 17 on 2026-12-22 after the review of #1334.
 > Everything marked **Proposed in this record** is a choice the issues left to the record; the
 > rest restates a decision. The SOW is the contract and is not edited; where this record reads it,
 > that is stated here. File and line references are to `develop`
@@ -71,7 +72,7 @@ matches, all before anything is sent to Soroban RPC.
 ## Decisions
 
 Decisions 1–11 are the owner's, confirmed 2026-12-21 in #1265, where their full wording is.
-They are summarised here so the design below can cite them. Decisions 12 to 16 were
+They are summarised here so the design below can cite them. Decisions 12 to 17 were
 added after that.
 
 1. **Who picks the values in D2:** the server picks `min_out` and the expiry (about 60 s) from a
@@ -158,6 +159,19 @@ added after that.
     Why: the payer can broadcast the prepared transaction themselves, and refusing a payment that
     landed invites paying twice. It is most likely after `maxTime` and before the expiry cron has
     recorded the result.
+
+17. **Prepare limit and backlog alert** (owner, 2026-12-22).
+    - On the public app routes, one IP address may make at most 30 requests to prepare a minute
+      over all deployments. The other limits stay, and submitting is never blocked by this one.
+    - The cron logs an error when the oldest swap intent that is past its `maxTime` and still
+      open is more than one day overdue.
+
+    Why: one address could store 120 intents a minute, and the expiry cron closes about 60 for the
+    whole app. Kept up for about 14 days, the oldest would pass RPC's 7-day history. It could then
+    never be proven expired and would block its deployment's retirement for good, which decision
+    14 does not accept: it accepts a block only until the intent is reconciled.
+    **Accepted limits:** people behind one address share the 30, and several addresses together
+    can still exceed what the cron closes. The alert is for that case; it leaves about six days.
 
 ## Design
 
@@ -571,10 +585,29 @@ goes on.
 
 **The limit is about 60 abandoned payments a minute for the whole app**, not for each caller. One
 API token abandoning everything it may prepare (30 a minute) is within it. Two such tokens reach
-it, and one IP address using all of the app routes' allowance (120 a minute, over ten or more
-deployments) exceeds it. Above the limit the oldest open intent falls behind: at 120 a minute it
+it, and until decision 17 one IP address using all of the app routes' allowance (120 a minute, over
+ten or more deployments) exceeded it. Above the limit the oldest open intent falls behind: at 120 a minute it
 takes about 14 days without pause, and at 240 about 9, before it outlives RPC's 7-day history and
-can never be proven expired.
+can never be proven expired. Since decision 17 one address may prepare only 30 a minute, so it
+takes more than two of them, or the API tokens above, to get there.
+
+**The backlog alert** (decision 17). After the batch, `checkOverdueSwapIntents()`
+(`lib/stellar/overdue-swap-intents.ts`) counts the swap intents on this network that are past
+`maxTime` and still `PREPARED` or `SUBMITTING`, and takes the age of the oldest. It includes
+`RETIRING` deployments, which the batch leaves to retirement: one there can outlive RPC's history
+too. A `RETIRED` deployment has none, because an open intent prevents that state.
+
+- Every run returns `overdueSwapIntents: { overdue, oldestOverdueSeconds, alert }` in the cron's
+  JSON.
+- Over one day it also logs an error with code `SWAP_INTENT_BACKLOG`, the count and the age in
+  hours, at most once an hour for each process. Neither holds an address, a hash or an envelope.
+- **It reaches no one by itself.** The app has no operator notification: Sentry is a stub, and
+  the cron still answers 200, because cron-job.org stops calling a job that keeps failing. Someone
+  must watch the logs for both codes named here, or a log alert must be set up outside the app.
+- It is one query, which uses an existing index while few intents are open: 7 ms with 300,000
+  closed ones. With 300,000 open ones it took 0.2 to 1.8 s. The query is given up after 2 s, so it
+  cannot hold up the cron; that, or any other failure, returns `{ unavailable: true }` and logs an
+  error with code `SWAP_INTENT_BACKLOG_CHECK_FAILED`, also at most once an hour. If the cron does not run at all, nothing is reported.
 
 A resubmission of the exact signed transaction can record a landed result before this batch does
 (decision 16). The batch never expires by timeout alone, never submits, and runs every minute,
@@ -729,7 +762,10 @@ Both are public and token-less: the payer's signature is the authorization, as o
 `trigger` and `submit-trigger` are (`app/api/deployments/[id]/submit-trigger/route.ts:101`), and
 rate-limited per IP as the hosted routes are (`lib/hosted-execution/routes.ts:60-69`): 120 a
 minute per IP overall (`protected-swap:ip:<ip>`), and per deployment and IP 12 a minute for
-prepare and 20 for submit. A deployment that is not protected-capable is refused
+prepare and 20 for submit. Decision 17 adds 30 prepares a minute per IP over all deployments
+(`protected-swap:prepare-ip:<ip>`). It is checked first, so a preparation it refuses does not count
+toward the 120. The windows are fixed and start at different times, so at most about 60 prepares can
+fall into one window of the 120, and at least about 60 requests stay for submitting. A deployment that is not protected-capable is refused
 ("This deployment does not take protected swap payments").
 
 - `middleware.ts`: add `/^\/api\/deployments\/[^/]+\/protected-swap\/(prepare|submit)$/` to

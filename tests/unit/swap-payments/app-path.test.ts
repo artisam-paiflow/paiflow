@@ -1100,6 +1100,29 @@ describe("rate limits for each address", () => {
     await expectLimited(await callSubmit(deposit, "", {}, { id: id.toUpperCase() }));
     expect(await audits()).toHaveLength(20);
   });
+  it("prepare: 30 a minute over all deployments, then no RPC call, no row, and submitting works", async () => {
+    // Several deployments, so that the limit of 12 for each one is not near.
+    const { signed } = await prepared();
+    const first = id;
+    id = await deploy();
+    await json(await callPrepare());
+    await spend(`protected-swap:prepare-ip:${ip}`, 2, 28);
+    id = await deploy();
+    for (let i = 29; i <= 30; i++) await json(await callPrepare());
+    for (const fn of Object.values(mock.rpc)) fn.mockClear();
+    id = await deploy();
+    await expectLimited(await callPrepare());
+    expectNoRpc();
+    await expectNothingStored();
+    // Another address may, and the refused one can still submit what it signed, however often it
+    // was refused: only the 4 real preparations count toward the limit it shares with submitting.
+    await json(await callPrepare({}, { ip: newIp() }));
+    for (let i = 0; i < 5; i++) await expectLimited(await callPrepare());
+    expect(await peekRateLimit(`protected-swap:ip:${ip}`)).toMatchObject({ count: 4 });
+    expect((await json(await callSubmit(signed, undefined, {}, { id: first }))).data.status).toBe(
+      "PENDING",
+    );
+  });
   it("120 a minute over both routes and all deployments", async () => {
     // A new deployment for each pair, so that no limit of one deployment is near.
     const onNewDeployment = async (check: (response: Response) => Promise<unknown>) => {
