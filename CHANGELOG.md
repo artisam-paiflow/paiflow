@@ -11,6 +11,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   RPC call for each intent. The proof that a payment can never land has not
   changed.
 
+- Fix a `pnpm audit` advisory in the test tooling: update jsdom's transitive
+  `parse5` to 8.1.1
+  ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)),
+  with the `entities` 9.0.0 it requires. Lockfile only; no runtime dependency
+  changes.
+
 - The partner API protects swap payments by default (#1333, Sprint 2 D2). For a
   Receive XLM → Swap to USDC → Pay deployment whose contracts support it,
   `POST /api/v1/deployments/:id/execute` returns an `execute_swap_v1`
