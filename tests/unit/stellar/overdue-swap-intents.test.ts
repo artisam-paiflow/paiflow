@@ -161,8 +161,22 @@ describe("overdue swap intents", () => {
     }
     expect(BACKLOG_ALERT_INTERVAL_MS).toBe(3_600_000);
   });
+  it("a row whose maxTime is not a number does not break the check", async () => {
+    await intent(2 * DAY);
+    await intent(0, { maxTime: "soon" });
+    await intent(0, { maxTime: "" });
+    expect(await checkOverdueSwapIntents()).toMatchObject({ overdue: 1, alert: true });
+  });
+  it("a query that takes too long is given up, so the cron goes on", async () => {
+    await intent(2 * DAY);
+    await db.$transaction(async (other) => {
+      await other.$executeRaw`LOCK TABLE "WalletControlIntent" IN ACCESS EXCLUSIVE MODE`;
+      expect(await checkOverdueSwapIntents({ budgetMs: 100 })).toEqual({ unavailable: true });
+    });
+    expect(await checkOverdueSwapIntents({ budgetMs: 100 })).toMatchObject({ overdue: 1 });
+  });
   it("a failing check does not throw, and logs no query or address", async () => {
-    vi.spyOn(db, "$queryRaw").mockRejectedValue(new Error(`relation missing ${payer}`));
+    vi.spyOn(db, "$transaction").mockRejectedValue(new Error(`relation missing ${payer}`));
     expect(await checkOverdueSwapIntents()).toEqual({ unavailable: true });
     expect(mock.warn).toHaveBeenCalledExactlyOnceWith(
       { code: "SWAP_INTENT_BACKLOG_CHECK_FAILED", error: "Error" },

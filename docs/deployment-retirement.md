@@ -113,11 +113,21 @@ under the admission lock only when coverage and all settlement obligations are v
 
 An unsent swap payment (`swap.execute`) blocks retirement until the same cron proves that it can
 never land, which needs RPC history of about 7 days. The log code `SWAP_INTENT_BACKLOG` means the
-oldest is more than a day overdue: act before it is 7 days old. Look at `expiredSwapIntents` in the
-cron's JSON. Many `failed` points to RPC being unavailable or not covering the period; many `closed`
-with `truncated: true` means payments are being prepared faster than they are closed. If the alert
-counts intents that the batch does not select, a deployment is stuck in RETIRING. Never close an
-intent by hand without proof of its result.
+oldest is more than a day overdue: act before it is 7 days old. The code
+`SWAP_INTENT_BACKLOG_CHECK_FAILED` on every run means that the backlog is not being watched.
+
+Compare the cron's JSON over several runs, because a row that fails is left out for a minute and
+then tried again:
+
+- `expiredSwapIntents.failed` is high in some runs and `closed` stays near 0: RPC is unavailable, or
+  its history does not cover the period. Fix the RPC provider.
+- `closed` is high and `overdueSwapIntents.overdue` still grows: payments are prepared faster than
+  they are closed. Find and block the source at the edge, or raise `reconcileExpiredSwapIntents` in
+  `lib/cron/config.ts` after checking the RPC provider's limits.
+- Both stay at 0 for several runs: the overdue intents may belong to a RETIRING deployment, which
+  closes at most 20 a pass itself. Check its `serviceState` and `retirementBlocker`.
+
+Never close an intent by hand without proof of its result.
 
 ## Verified operator reconciliation
 

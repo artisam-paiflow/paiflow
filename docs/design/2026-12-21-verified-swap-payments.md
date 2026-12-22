@@ -161,8 +161,8 @@ added after that.
     recorded the result.
 
 17. **Prepare limit and backlog alert** (owner, 2026-12-22).
-    - On the public app routes, one IP address may prepare at most 30 payments a minute over all
-      deployments. The other limits stay, and submitting is never blocked by this one.
+    - On the public app routes, one IP address may make at most 30 requests to prepare a minute
+      over all deployments. The other limits stay, and submitting is never blocked by this one.
     - The cron logs an error when the oldest swap intent that is past its `maxTime` and still
       open is more than one day overdue.
 
@@ -603,10 +603,11 @@ too. A `RETIRED` deployment has none, because an open intent prevents that state
   hours, at most once an hour for each process. Neither holds an address, a hash or an envelope.
 - **It reaches no one by itself.** The app has no operator notification: Sentry is a stub, and
   the cron still answers 200, because cron-job.org stops calling a job that keeps failing. Someone
-  must watch the logs for the code, or a log alert must be set up outside the app.
-- It is one query on an existing index: 7 ms with 300,000 closed intents, and 1.8 s if 300,000
-  were open. A failed check is logged and does not stop the cron. If the cron does not run at all,
-  nothing is reported.
+  must watch the logs for both codes named here, or a log alert must be set up outside the app.
+- It is one query, which uses an existing index while few intents are open: 7 ms with 300,000
+  closed ones. With 300,000 open ones it took 0.2 to 1.8 s. It is given up after 2 s, so it cannot
+  hold up the cron; that, or any other failure, logs `SWAP_INTENT_BACKLOG_CHECK_FAILED` and
+  returns `{ unavailable: true }`. If the cron does not run at all, nothing is reported.
 
 A resubmission of the exact signed transaction can record a landed result before this batch does
 (decision 16). The batch never expires by timeout alone, never submits, and runs every minute,
@@ -763,7 +764,8 @@ rate-limited per IP as the hosted routes are (`lib/hosted-execution/routes.ts:60
 minute per IP overall (`protected-swap:ip:<ip>`), and per deployment and IP 12 a minute for
 prepare and 20 for submit. Decision 17 adds 30 prepares a minute per IP over all deployments
 (`protected-swap:prepare-ip:<ip>`). It is checked first, so a preparation it refuses does not count
-toward the 120: preparing uses at most 30 of them and the rest stay for submitting. A deployment that is not protected-capable is refused
+toward the 120. The windows are fixed and start at different times, so at most about 60 prepares can
+fall into one window of the 120, and at least about 60 requests stay for submitting. A deployment that is not protected-capable is refused
 ("This deployment does not take protected swap payments").
 
 - `middleware.ts`: add `/^\/api\/deployments\/[^/]+\/protected-swap\/(prepare|submit)$/` to
