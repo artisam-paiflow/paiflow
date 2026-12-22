@@ -142,7 +142,9 @@ added after that.
     looks that hash up on the network once.
     - `SUCCESS` or `FAILED`: the real result is recorded and the transaction's status returned, as
       for an intent already sent. It is not a refusal and nothing is sent.
-    - `NOT_FOUND`: refused by the same check name, and the intent stays `PREPARED`.
+    - `NOT_FOUND`: refused by the same check name and for the same reason, and the refusal also
+      says to check the original transaction's hash before paying again. The intent stays
+      `PREPARED`.
     - The lookup fails: `UPSTREAM_RPC`, saying that the result could not be confirmed, that this
       request sent nothing, and to check the transaction's hash before preparing another payment.
 
@@ -615,9 +617,10 @@ this order (decisions 8 and 10):
 **Before any refusal in steps 4 to 8 up to the claim** (decision 16): if the hash and the payer's
 signature show that this is the exact prepared transaction, look the hash up once
 (`getTransaction`), inside the request's RPC budget. A landed payment is recorded
-(`recordControlFinality`) and its status returned; `NOT_FOUND` lets the refusal stand; a failed
-lookup is `UPSTREAM_RPC`. If a simultaneous request claimed the intent during the lookup, the
-answer is `UNKNOWN`, not a refusal. An altered or unsigned transaction is refused with no RPC call.
+(`recordControlFinality`) and its status returned; `NOT_FOUND` lets the refusal stand, with the
+hash to check; a failed lookup is `UPSTREAM_RPC`. If a simultaneous request claimed the intent
+during the lookup, the answer is `UNKNOWN`, not a refusal. An altered or unsigned transaction is
+refused with no RPC call.
 
 Then `?wait` (default `true`, `ExecuteSubmitQuerySchema`, `lib/api/v1/schema.ts:112-118`) is
 honoured as `submitExecutionPayment` does (`lib/api/v1/execution-payments.ts:192-211`): wait for
@@ -679,10 +682,12 @@ Non-check refusals have plain messages: "no matching intent", "plain deposit", "
 swap". RPC unavailability during the ledger read or the simulation is `UPSTREAM_RPC`, with the
 check named in the message. A failed lookup before a refusal (decision 16) is also `UPSTREAM_RPC`:
 it says that the result could not be confirmed and that nothing was sent, and it is audited with
-reason `rpc_unavailable`. When the prepared transaction itself has expired and is not found, the
-`expiry` message says so and asks to check its hash again before paying again, because
-`NOT_FOUND` just after a broadcast is not proof. Structured error codes in OpenAPI and the SDK
-are D4.
+reason `rpc_unavailable`. When the lookup finds nothing, every refusal (failed checks, and the
+`CONFLICT` of a closed deployment or of `submitControlIntent`'s own expiry) keeps its code,
+`fields`, diagnostics and reason, and adds: "It was not found on the network. If you already sent
+it yourself, check transaction `<hash>` before paying again.", because `NOT_FOUND` just after a
+broadcast is not proof. Refusals without a lookup do not say this. Structured error codes in
+OpenAPI and the SDK are D4.
 
 ### App routes
 
