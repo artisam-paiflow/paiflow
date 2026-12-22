@@ -742,6 +742,22 @@ prepare and 20 for submit. A deployment that is not protected-capable is refused
 
 The existing `trigger` and `submit-trigger` routes and the trigger page are unchanged in D2.
 
+**Settled while building them (#1334):**
+
+- The deployment id is lower-cased in the rate-limit key, because PostgreSQL reads a UUID in any
+  letter case and each spelling would otherwise open another allowance.
+- An unknown, unconfirmed or other-network deployment gives one answer, "Deployment not found".
+- The refusal of a deployment that is not protected-capable writes no audit row: nothing about a
+  swap payment was refused, and none of the reasons under "Audit" describes it.
+- `submitControlIntent` writes `DEPLOY_TRIGGER` when it claims a token-less send, before the
+  network answers. The status lookup used to read that row as proof that the network took the
+  transaction, so a retry after an unanswered or refused send said `PENDING`. For `swap.execute`
+  only the recorded acceptance counts now, so the retry says `UNKNOWN` or `REJECTED`, as on the
+  API path.
+- Reading the status of a sent swap costs an RPC lookup from an allowance of 60 a minute that a
+  whole deployment shares, API tokens included. A resubmission with no token counts for its own
+  transaction instead, so a stranger cannot use up the lookups that others depend on.
+
 ### Audit
 
 Decision 5. **Proposed in this record:** two new `AuditAction` values (`lib/audit.ts`; `action`

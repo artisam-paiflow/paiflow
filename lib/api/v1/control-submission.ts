@@ -52,7 +52,13 @@ export async function submitControlIntent(input: {
   const intent = await readControlIntent(input.intent, input.deployment.id, input.action);
   const { tx, signer } = verifyControlTransaction(intent, input.signedXdr);
   linkApiTransaction(intent.txHash);
-  if (intent.state !== "PREPARED") return getTransactionStatus(input.deployment, intent.txHash);
+  // Anyone can resubmit their own sent swap with no token. Those lookups count for that one
+  // transaction, so they cannot use up the deployment's allowance, which API tokens share.
+  const status = () =>
+    input.action === "swap.execute" && !input.tokenId
+      ? getTransactionStatus(input.deployment, intent.txHash, `public-swap:${intent.txHash}`)
+      : getTransactionStatus(input.deployment, intent.txHash);
+  if (intent.state !== "PREPARED") return status();
   // Never reject a finality retry on wall-clock expiry; only the first send is bounded here.
   if (BigInt(intent.maxTime) <= BigInt(Math.floor(Date.now() / 1000)))
     throw new AppError(
@@ -111,7 +117,7 @@ export async function submitControlIntent(input: {
       return true;
     });
     // Across replicas only the claimant sends. A crashed claimant never enables another send.
-    if (!claimed) return getTransactionStatus(input.deployment, intent.txHash);
+    if (!claimed) return status();
     await beforeServiceSubmission(intent.txHash, "rpc");
     const submissionAttempt = await beginTransactionSubmission(intent.txHash);
     let send;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { SwapIntentSchema, type SwapIntent } from "@/lib/swap-payments/schema";
+import {
+  SwapIntentSchema,
+  SwapPrepareRequestSchema,
+  SwapSubmitRequestSchema,
+  type SwapIntent,
+} from "@/lib/swap-payments/schema";
 
 const G = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const C = "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD";
@@ -142,5 +147,45 @@ describe("SwapIntentSchema", () => {
     expect(accepts("minOutStroops", "1")).toBe(true);
     expect(accepts("expiresAtLedger", 1)).toBe(true);
     expect(accepts("maxTime", "1")).toBe(true);
+  });
+});
+
+describe("SwapPrepareRequestSchema", () => {
+  const body = { amount: "100000000", userAddress: G };
+  it("accepts the trigger page's fields, up to the largest i128", () => {
+    expect(SwapPrepareRequestSchema.parse(body)).toEqual(body);
+    expect(SwapPrepareRequestSchema.safeParse({ ...body, amount: I128_MAX }).success).toBe(true);
+  });
+  it.each<[string, object]>([
+    ["no amount", { amount: undefined }],
+    ["zero", { amount: "0" }],
+    ["a negative amount", { amount: "-1" }],
+    ["a decimal", { amount: "1.5" }],
+    ["an exponent", { amount: "1e9" }],
+    ["spaces", { amount: " 1" }],
+    ["a number", { amount: 1 }],
+    ["one above the largest i128", { amount: (2n ** 127n).toString() }],
+    ["no payer", { userAddress: undefined }],
+    ["a contract as payer", { userAddress: C }],
+    ["a mistyped payer", { userAddress: `${G.slice(0, -1)}A` }],
+    ["a field it does not know", { minOut: "1" }],
+  ])("refuses %s", (_name, change) => {
+    expect(SwapPrepareRequestSchema.safeParse({ ...body, ...change }).success).toBe(false);
+  });
+});
+
+describe("SwapSubmitRequestSchema", () => {
+  it("accepts a transaction up to the size limit", () => {
+    const body = { signedXdr: "A".repeat(200_000) };
+    expect(SwapSubmitRequestSchema.parse(body)).toEqual(body);
+  });
+  it.each<[string, object]>([
+    ["nothing", {}],
+    ["an empty transaction", { signedXdr: "" }],
+    ["a transaction over the size limit", { signedXdr: "A".repeat(200_001) }],
+    ["a transaction that is not text", { signedXdr: ["A".repeat(20)] }],
+    ["a field it does not know", { signedXdr: "A".repeat(20), intent: "x" }],
+  ])("refuses %s", (_name, body) => {
+    expect(SwapSubmitRequestSchema.safeParse(body).success).toBe(false);
   });
 });

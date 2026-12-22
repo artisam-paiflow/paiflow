@@ -82,6 +82,9 @@ const SANDBOX_PATHS = [
   new RegExp(
     `^/api/deployments/${ID}/(submit|submit-trigger|trigger|tx-status|status|events|poll-events|balances|sep7|qr)$`,
   ),
+  // A visitor may deploy Receive → Swap → Pay. Its payer signs the whole payment; the relayer
+  // signs nothing here.
+  new RegExp(`^/api/deployments/${ID}/protected-swap/(prepare|submit)$`),
 ];
 
 export function isSandboxAllowed(pathname: string): boolean {
