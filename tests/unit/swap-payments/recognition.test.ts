@@ -153,6 +153,27 @@ describe("row 9: protected", () => {
       { mode: "fixed", amountStroops: "2500000" },
       { amountStroops: "2500000", percentageBps: 0 },
     ],
+    // The builder keeps a field that the chosen mode does not use.
+    [
+      "full amount, with a fixed amount left over",
+      { fullAmount: true, mode: "fixed", amountStroops: "5" },
+      { amountStroops: "0", percentageBps: 10_000 },
+    ],
+    [
+      "full amount, with a percentage left over",
+      { fullAmount: true, mode: "percentage", percentage: 7 },
+      { amountStroops: "0", percentageBps: 10_000 },
+    ],
+    [
+      "percentage, with a fixed amount left over",
+      { mode: "percentage", percentage: 7, amountStroops: "5" },
+      { amountStroops: "0", percentageBps: 700 },
+    ],
+    [
+      "fixed, with a percentage left over",
+      { mode: "fixed", amountStroops: "5", percentage: 7 },
+      { amountStroops: "5", percentageBps: 0 },
+    ],
   ])("accepts a %s Pay, from one read of the three instances", async (_name, config, settings) => {
     await deploy(swapGraph(config, { slippageBps: 800 }));
     expect(await recognise()).toEqual({
@@ -268,6 +289,15 @@ describe("row 3: any other shape is legacy, with no RPC call", () => {
   it.each<[string, unknown]>([
     ["Receive -> Pay", chain(receive(), pay())],
     ["Receive -> Split", chain(receive(), split("split"))],
+    ["three steps without a swap", chain(receive(), pay(), pay("pay2"))],
+    [
+      "Receive -> Pay beside Swap -> Pay",
+      { ...base, edges: [edge("in", "pay"), edge("swap", "pay")] },
+    ],
+    [
+      "Receive -> Swap beside Receive -> Pay",
+      { ...base, edges: [edge("in", "swap"), edge("in", "pay")] },
+    ],
     ["Swap -> Split", chain(receive(), swap(), split("split"))],
     ["Swap -> Swap", chain(receive(), swap(), swap("swap2"))],
     ["Swap -> Swap -> Pay", chain(receive(), swap(), swap("swap2"), pay())],
@@ -617,6 +647,14 @@ describe("row 7: code, wiring, assets, router and slippage", () => {
     const paramsSnapshot = params();
     paramsSnapshot[1]!.params.slippageBps = 5_000;
     fixture.instances.swapper.storage.SlippageBps = u32(5_000);
+    expect(
+      await recognise({ paramsSnapshot } as unknown as Partial<SwapFixture["deployment"]>),
+    ).toEqual(refusedBy("wiring", /slippage/));
+  });
+});
+
+describe("constructor parameters nobody can read", () => {
+  it.each(["malformed", null, { nodes: [] }, [{ nodeId: 7 }]])("%j", async (paramsSnapshot) => {
     expect(
       await recognise({ paramsSnapshot } as unknown as Partial<SwapFixture["deployment"]>),
     ).toEqual(refusedBy("wiring", /slippage/));
