@@ -181,8 +181,17 @@ const amountsOutArgs = (amount: bigint, inId: string, outId: string) => [
   xdr.ScVal.scvVec([addr(inId), addr(outId)]),
 ];
 
-/** The output in a `router_get_amounts_out` answer for a single-hop path. */
-function routerOutput(amounts: unknown, amountIn: bigint, routerAddress: string): bigint {
+const AMOUNT_TOO_SMALL =
+  "The amount is too small to swap: Soroswap would pay out nothing for it. Choose a larger amount.";
+
+/** The output in a `router_get_amounts_out` answer for a single-hop path. `field` is what the
+ * caller's request names the amount. */
+function routerOutput(
+  amounts: unknown,
+  amountIn: bigint,
+  routerAddress: string,
+  field: "amount" | "amountStroops",
+): bigint {
   // An empty vec or a scalar would otherwise fall through as a real "~0" quote,
   // which is worse than a visible failure on a screen the operator signs from.
   const last = Array.isArray(amounts) ? amounts[amounts.length - 1] : undefined;
@@ -191,7 +200,7 @@ function routerOutput(amounts: unknown, amountIn: bigint, routerAddress: string)
     amounts.length !== 2 ||
     amounts[0] !== amountIn ||
     typeof last !== "bigint" ||
-    last <= 0n ||
+    last < 0n ||
     last > I128_MAX
   ) {
     throw new AppError(
@@ -199,6 +208,9 @@ function routerOutput(amounts: unknown, amountIn: bigint, routerAddress: string)
       `Soroswap router ${routerAddress} returned an unusable quote`,
     );
   }
+  // A real answer: the output rounds down to nothing.
+  if (last === 0n)
+    throw new AppError("VALIDATION", AMOUNT_TOO_SMALL, { [field]: [AMOUNT_TOO_SMALL] });
   return last;
 }
 
@@ -225,7 +237,7 @@ export async function readSoroswapLedgerQuote(
     context,
   );
   return {
-    amountOutStroops: routerOutput(value, amount, input.routerAddress).toString(),
+    amountOutStroops: routerOutput(value, amount, input.routerAddress, "amount").toString(),
     quoteLedger: latestLedger,
     requestedAt: Math.floor(simulationStartedAt / 1000).toString(),
     router: input.routerAddress,
@@ -253,7 +265,7 @@ export async function readSoroswapContractQuote(
     amountsOutArgs(amount, inId, outId),
     context,
   );
-  const amountOut = routerOutput(amounts, amount, pool.routerAddress);
+  const amountOut = routerOutput(amounts, amount, pool.routerAddress, "amountStroops");
 
   // `token_0` decides which reserve is the input side. Without this check a decode
   // that is neither asset picks the opposite orientation silently, and the minimum

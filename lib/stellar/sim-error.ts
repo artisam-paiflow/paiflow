@@ -13,9 +13,14 @@ export class SimulationError extends AppError {}
  * Build an AppError for a failed Soroban simulation. The user-facing message
  * is the translated friendly text; the raw diagnostic dump is preserved in
  * `details` so the UI can expose it behind a "show details" affordance.
+ * `frames` is what to translate when `raw` does not name the contracts itself.
  */
-export function simulationFailure(raw: string, hint?: SorobanErrorHint): SimulationError {
-  const t = translateSorobanError(raw, hint);
+export function simulationFailure(
+  raw: string,
+  hint?: SorobanErrorHint,
+  frames = raw,
+): SimulationError {
+  const t = translateSorobanError(frames, hint);
   return new SimulationError(
     "UPSTREAM_RPC",
     t.friendly,

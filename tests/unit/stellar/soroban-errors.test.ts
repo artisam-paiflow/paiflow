@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CONTRACT_ERRORS,
   contractKeyForParamsKind,
   contractKeyForTemplate,
   translateSorobanError,
@@ -147,5 +149,23 @@ describe("contract key mappings", () => {
     expect(contractKeyForParamsKind("streamer")).toBe("streamer");
     expect(contractKeyForParamsKind("webhook_trigger")).toBe("webhook");
     expect(contractKeyForParamsKind("subscription_dev_trigger")).toBeUndefined();
+  });
+});
+
+describe("the deposit trigger's error codes", () => {
+  it("are exactly the ones its contract defines, each with a message", () => {
+    const codes = [
+      ["contracts/triggers/deposit_trigger/src/lib.rs", "Error"],
+      ["contracts/execution-v1.rs", "ExecutionError"],
+    ].flatMap(([file, name]) => {
+      const body = new RegExp(`pub enum ${name} \\{([^}]*)\\}`).exec(
+        readFileSync(file!, "utf8"),
+      )![1]!;
+      return [...body.matchAll(/(\w+) = (\d+)/g)].map(([, error, code]) => [code, error]);
+    });
+    expect(codes).toHaveLength(12);
+    const table = Object.entries(CONTRACT_ERRORS.deposit_trigger);
+    expect(table.map(([code, { name }]) => [code, name])).toEqual(codes);
+    for (const [, { friendly }] of table) expect(friendly).toMatch(/^[A-Z].+\.$/);
   });
 });

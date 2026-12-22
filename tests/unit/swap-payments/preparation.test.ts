@@ -6,6 +6,7 @@ import {
   StrKey,
   Transaction,
   TransactionBuilder,
+  nativeToScVal,
   xdr,
 } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,9 +18,11 @@ import {
   ROUTER,
   USDC_SAC,
   XLM_SAC,
+  i128,
   invokedCall,
   otherContract,
   quoteSimulation,
+  swapReverts,
   swapSimulation,
 } from "@/tests/fixtures/protected-swap";
 import { paymentAccountResponse } from "@/tests/unit/stellar/payment-account-fixture";
@@ -217,6 +220,7 @@ describe("floor", () => {
     ["the 5% cap applies to 100% slippage", 10_000n, 10_000, 500, "9500"],
     ["no slippage means the whole quote", 10_000n, 0, 0, "10000"],
     ["a fraction of a stroop rounds up", 10_001n, 100, 100, "9901"],
+    ["the smallest possible fraction rounds up too", 99n, 101, 101, "99"],
     ["the smallest quote keeps a floor of one stroop", 1n, 500, 500, "1"],
     [
       "the largest i128 quote stays exact",
@@ -259,6 +263,10 @@ describe("an asked expiry", () => {
 });
 
 describe("RPC answers a preparation refuses", () => {
+  it("takes a quote from the very ledger the contracts were read on", async () => {
+    quote = (tx) => ({ ...quoteSimulation(tx, Q), latestLedger: LEDGER });
+    expect((await prepare()).intent.expiresAtLedger).toBe(LEDGER + 12);
+  });
   it("fails with UPSTREAM_RPC when the quote is older than the ledger read", async () => {
     quote = (tx) => ({ ...quoteSimulation(tx, Q), latestLedger: LEDGER - 1 });
     await expect(prepare()).rejects.toMatchObject({ code: "UPSTREAM_RPC" });
@@ -271,12 +279,33 @@ describe("RPC answers a preparation refuses", () => {
       await expect(prepare()).rejects.toMatchObject({ code: "UPSTREAM_RPC" });
     },
   );
-  it("fails with UPSTREAM_RPC on an unusable quote", async () => {
-    quote = (tx) => quoteSimulation(tx, 0n);
+  it.each([
+    ["negative", -1n],
+    ["oversized", 1n << 127n],
+  ])("fails with UPSTREAM_RPC on a %s quote", async (_name, out) => {
+    quote = (tx) => {
+      const answer = quoteSimulation(tx, 0n);
+      // Above i128 there is only a wider type to send.
+      const retval = xdr.ScVal.scvVec([
+        invokedCall(tx).args()[0]!,
+        out < 0n ? i128(out) : nativeToScVal(out, { type: "u256" }),
+      ]);
+      return { ...answer, result: { ...answer.result, retval } };
+    };
     await expect(prepare()).rejects.toMatchObject({
       code: "UPSTREAM_RPC",
       message: expect.stringContaining("unusable quote"),
     });
+  });
+  it("says the amount is too small when the router would pay out nothing", async () => {
+    quote = (tx) => quoteSimulation(tx, 0n);
+    await expect(prepare()).rejects.toMatchObject({
+      code: "VALIDATION",
+      message: expect.stringMatching(/too small to swap/),
+      fields: { amount: [expect.stringMatching(/too small to swap/)] },
+    });
+    // The swap itself is not simulated.
+    expect(mock.rpc.simulateTransaction).toHaveBeenCalledTimes(1);
   });
   it("reports a revert as a SimulationError that names the failing step", async () => {
     swap = () => ({
@@ -289,6 +318,21 @@ describe("RPC answers a preparation refuses", () => {
     const error = await prepare().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(SimulationError);
     expect(error).toMatchObject({ message: expect.stringContaining("Soroswap would return less") });
+  });
+  it.each(swapReverts)("names the reason of %s", async (_name, revert, message) => {
+    const answer = revert({
+      trigger: deployment.trigger.contract,
+      swapper: deployment.swapper.contract,
+      pay: deployment.pay.contract,
+      payer: PAYER,
+    });
+    swap = () => answer;
+    const error = await prepare().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SimulationError);
+    expect(error).toMatchObject({
+      message: expect.stringMatching(message),
+      details: `Soroban simulate failed: ${answer.error}`,
+    });
   });
   it("hides an RPC failure's own text", async () => {
     swap = () => {
