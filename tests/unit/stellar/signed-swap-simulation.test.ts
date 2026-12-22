@@ -94,7 +94,7 @@ const undeclared = xdr.LedgerKey.contractCode(
 );
 
 describe("simulation: the signed transaction as it stands", () => {
-  it("passes when it needs exactly what it declares, checking its own authorization", async () => {
+  it("passes unchanged, checking its own authorization and asking for no leeway", async () => {
     const before = signed.toXDR();
     expect(await simulateSignedSwap(signed, intent)).toEqual({ ok: true });
     expect(mock.rpc.simulateTransaction).toHaveBeenCalledExactlyOnceWith(
@@ -106,8 +106,45 @@ describe("simulation: the signed transaction as it stands", () => {
   });
   it("passes when it needs less than it declares", async () => {
     answer({
-      minResourceFee: "415061",
+      minResourceFee: "1",
       transactionData: swapResources().setResources(1, 1, 1),
+    });
+    expect(await simulateSignedSwap(signed, intent)).toEqual({ ok: true });
+  });
+});
+
+/** Testnet, D1's deployed flow: what `enforce` asked for nine ledgers after preparation. */
+const enforceAnswer = () =>
+  answer({
+    minResourceFee: "416871",
+    transactionData: swapResources().setResources(7_620_326, 260, 2_292),
+  });
+const declaring = (instructions: number, resourceFee: number) =>
+  altered(signed, (raw) => {
+    raw.fee(100 + resourceFee);
+    const data = raw.ext().sorobanData();
+    data.resources().instructions(instructions);
+    data.resourceFee(new xdr.Int64(resourceFee));
+  });
+
+describe("simulation: preparation's headroom, with the figures measured on testnet", () => {
+  it("passes a payment prepared with headroom", async () => {
+    enforceAnswer();
+    expect(await simulateSignedSwap(signed, intent)).toEqual({ ok: true });
+  });
+  it("still refuses one that declares only what the recording simulation asked for", async () => {
+    enforceAnswer();
+    expect(await simulateSignedSwap(declaring(7_575_524, 416_779), intent)).toEqual(
+      refused(/more instructions/),
+    );
+    expect(await simulateSignedSwap(declaring(8_284_158, 416_779), intent)).toEqual(
+      refused(/higher resource fee/),
+    );
+  });
+  it("passes a need of exactly the declared instructions and resource fee", async () => {
+    answer({
+      minResourceFee: "437846",
+      transactionData: swapResources().setResources(8_284_158, 260, 2_292),
     });
     expect(await simulateSignedSwap(signed, intent)).toEqual({ ok: true });
   });
@@ -155,9 +192,9 @@ describe("simulation: refused by name", () => {
       /footprint/,
       (d) => d.setReadWrite([...d.getReadWrite(), ...d.getReadOnly()]),
     ],
-    ["one more instruction", /more instructions/, (d) => d.setResources(7_575_525, 260, 2_292)],
-    ["one more disk read byte", /more disk read/, (d) => d.setResources(7_575_524, 261, 2_292)],
-    ["one more write byte", /more write/, (d) => d.setResources(7_575_524, 260, 2_293)],
+    ["one more instruction", /more instructions/, (d) => d.setResources(8_284_159, 260, 2_292)],
+    ["one more disk read byte", /more disk read/, (d) => d.setResources(8_284_158, 261, 2_292)],
+    ["one more write byte", /more write/, (d) => d.setResources(8_284_158, 260, 2_293)],
   ])("%s", async (_name, detail, change) => {
     needing(change);
     expect(await simulateSignedSwap(signed, intent)).toEqual(refused(detail));
@@ -167,11 +204,11 @@ describe("simulation: refused by name", () => {
     expect(await simulateSignedSwap(signed, intent)).toEqual({ ok: true });
   });
   it("a resource fee one stroop above the declared one", async () => {
-    answer({ minResourceFee: "415063" });
+    answer({ minResourceFee: "437847" });
     expect(await simulateSignedSwap(signed, intent)).toEqual(refused(/higher resource fee/));
   });
   it("a transaction fee that does not cover the resource fee", async () => {
-    const cheap = altered(signed, (raw) => raw.fee(415_061));
+    const cheap = altered(signed, (raw) => raw.fee(416_995));
     expect(await simulateSignedSwap(cheap, intent)).toEqual(refused(/does not cover/));
   });
   it("a transaction that declares no resources", async () => {

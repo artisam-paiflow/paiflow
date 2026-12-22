@@ -2,6 +2,7 @@ import "server-only";
 import {
   BASE_FEE,
   Contract,
+  SorobanDataBuilder,
   TransactionBuilder,
   rpc,
   type Account,
@@ -10,6 +11,7 @@ import {
 import { stellarPassphrase } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import type { SwapIntent } from "@/lib/swap-payments/schema";
+import { SWAP_INSTRUCTION_HEADROOM, declaredResourceFee } from "@/lib/swap-payments/terms";
 import { sorobanRpc } from "./client";
 import { depositSimulationFailure } from "./deposit-simulation-error";
 import { PROTECTED_SWAP_METHOD, protectedSwapArgs } from "./protected-swap-call";
@@ -70,7 +72,7 @@ export async function buildProtectedSwapTransaction(
   let simulation: rpc.Api.SimulateTransactionResponse;
   try {
     simulation = await observeRpcPhase("swap.preparation", intent.deploymentId, () =>
-      sorobanRpc().simulateTransaction(tx),
+      sorobanRpc().simulateTransaction(tx, { cpuInstructions: SWAP_INSTRUCTION_HEADROOM }),
     );
   } catch {
     // observeRpcPhase has logged the category; upstream detail never reaches the caller.
@@ -83,10 +85,21 @@ export async function buildProtectedSwapTransaction(
       "UPSTREAM_RPC",
       "This swap payment needs archived ledger entries restored first, so it cannot be prepared.",
     );
-  if (!isUsableSwapSimulation(simulation))
-    throw new AppError(
-      "UPSTREAM_RPC",
-      "Swap payment simulation returned no usable result. Please try again.",
-    );
-  return rpc.assembleTransaction(tx, simulation).build();
+  if (!isUsableSwapSimulation(simulation)) throw unusable();
+  try {
+    // The transaction's fee becomes BASE_FEE plus the resource fee in this data.
+    const transactionData = new SorobanDataBuilder(
+      simulation.transactionData.build(),
+    ).setResourceFee(declaredResourceFee(simulation.minResourceFee));
+    return rpc.assembleTransaction(tx, { ...simulation, transactionData }).build();
+  } catch {
+    // Only a fee the transaction format cannot hold (32 bits) gets here.
+    throw unusable();
+  }
 }
+
+const unusable = () =>
+  new AppError(
+    "UPSTREAM_RPC",
+    "Swap payment simulation returned no usable result. Please try again.",
+  );

@@ -241,12 +241,13 @@ const footprintKey = (contract: string) =>
       durability: xdr.ContractDataDurability.persistent(),
     }),
   );
-/** What the swap call needs: entries it reads, entries it writes, and resources. */
+/** What the swap call needs: entries it reads, entries it writes, and resources. The figures
+ * are what testnet answered for a preparation with 1,000,000 instructions of headroom. */
 export const swapResources = () =>
   new SorobanDataBuilder()
     .setFootprint([footprintKey(ROUTER)], [footprintKey(XLM_SAC), footprintKey(USDC_SAC)])
-    .setResources(7_575_524, 260, 2_292)
-    .setResourceFee("415062");
+    .setResources(8_284_158, 260, 2_292)
+    .setResourceFee("416996");
 
 /** RPC's answer to a contract call a payer signs, with the authorization the deposit
  * trigger asks for: the call itself, then the transfer from the payer to the trigger. */
@@ -259,7 +260,7 @@ export function swapSimulation(tx: Transaction) {
     id: "1",
     latestLedger: QUOTE_LEDGER,
     events: [],
-    minResourceFee: "415062",
+    minResourceFee: "416996",
     transactionData: swapResources(),
     result: {
       retval: xdr.ScVal.scvVoid(),

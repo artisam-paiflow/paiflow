@@ -40,7 +40,7 @@ import { protectedSwapArgs } from "@/lib/stellar/protected-swap-call";
 import { PROTECTED_SWAP_WASM_HASHES } from "@/lib/stellar/protected-swap-artifacts";
 import { SimulationError } from "@/lib/stellar/sim-error";
 import { prepareSwapTransaction } from "@/lib/swap-payments/preparation";
-import { swapFloor } from "@/lib/swap-payments/terms";
+import { declaredResourceFee, swapFloor } from "@/lib/swap-payments/terms";
 
 const PAYER = Keypair.random().publicKey();
 const NOW = 1_797_900_022;
@@ -109,7 +109,6 @@ describe("the prepared transaction", () => {
     expect(tx.operations).toHaveLength(1);
     expect(tx.operations[0]!.source).toBeUndefined();
     expect(tx.timeBounds).toEqual({ minTime: "0", maxTime: intent.maxTime });
-    expect(tx.fee).toBe(String(100 + 415_062));
     expect(addressString(call.contractAddress())).toBe(deployment.trigger.contract);
     expect(call.functionName().toString()).toBe("execute_swap_v1");
     expect(call.args().map((arg) => arg.switch().name)).toEqual([
@@ -162,6 +161,50 @@ describe("the prepared transaction", () => {
         .map((token) => addressString(token.address())),
     ).toEqual([XLM_SAC, USDC_SAC]);
     expect(mock.rpc.simulateTransaction).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("headroom", () => {
+  const declared = (tx: Transaction) => tx.toEnvelope().v1().tx().ext().sorobanData();
+
+  it("asks RPC for 1,000,000 instructions of leeway, on the swap's simulation only", async () => {
+    await prepare();
+    const [quoted, simulated] = mock.rpc.simulateTransaction.mock.calls;
+    expect(quoted).toHaveLength(1);
+    expect(simulated!.slice(1)).toEqual([{ cpuInstructions: 1_000_000 }]);
+  });
+  it("declares RPC's instructions, and its resource fee plus 5%", async () => {
+    const tx = decode((await prepare()).xdr);
+    expect(declared(tx).resources().instructions()).toBe(8_284_158);
+    // 416,996 + 20,849.8 rounded up, and one BASE_FEE on top for inclusion.
+    expect(declared(tx).resourceFee().toString()).toBe("437846");
+    expect(tx.fee).toBe("437946");
+  });
+  it("counts the 5% from minResourceFee, once, whatever fee the resource data carries", async () => {
+    swap = (tx) => ({
+      ...swapSimulation(tx),
+      minResourceFee: "1000001",
+      transactionData: swapSimulation(tx).transactionData.setResourceFee("7"),
+    });
+    const tx = decode((await prepare()).xdr);
+    expect(declared(tx).resourceFee().toString()).toBe("1050002");
+    expect(tx.fee).toBe("1050102");
+  });
+  it.each([
+    ["1", "2"],
+    ["20", "21"],
+    ["21", "23"],
+    ["1000000", "1050000"],
+    ["9007199254740993", "9457559217478043"],
+  ])("declares a fee of %s as %s", (fee, withHeadroom) => {
+    expect(declaredResourceFee(fee)).toBe(withHeadroom);
+  });
+  it("fails with UPSTREAM_RPC on a fee no transaction can hold", async () => {
+    swap = (tx) => ({ ...swapSimulation(tx), minResourceFee: "4294967295" });
+    await expect(prepare()).rejects.toMatchObject({
+      code: "UPSTREAM_RPC",
+      message: expect.stringContaining("no usable result"),
+    });
   });
 });
 
