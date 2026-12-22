@@ -1,9 +1,14 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { reconcileControlIntent } from "@/lib/api/v1/control-intent";
 import { createLimiter } from "@/lib/concurrency";
 import { CRON_LIMITS } from "@/lib/cron/config";
 import { db } from "@/lib/db";
-import { runDeploymentWork } from "@/lib/deployments/service-work";
+import {
+  limitLockWait,
+  runDeploymentWork,
+  withDeploymentLockLimit,
+} from "@/lib/deployments/service-work";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
 import { readLatestLedger, type ClosedLedger } from "./allowance-status";
@@ -11,6 +16,8 @@ import { withInteractiveRpcBudget } from "./interactive-rpc-budget";
 
 /** One slow row must not use up the shared cron's time. */
 const ROW_RPC_BUDGET_MS = 3_000;
+/** Nor may a deployment lock that another connection holds. A payment holds it for a few ms. */
+const ROW_LOCK_WAIT_MS = 500;
 
 /**
  * Close swap intents past their `maxTime`: never sent, or sent and never landed. Swap intents
@@ -20,6 +27,9 @@ const ROW_RPC_BUDGET_MS = 3_000;
  * clock only selects rows here, it never expires one, and nothing is ever sent.
  *
  * The newest ledger is read once, before every lookup, so each row costs one RPC call.
+ *
+ * A row whose deployment is locked for too long fails and is tried again later: an expiry is
+ * never recorded without that lock.
  *
  * Retirement reconciles its own intents, so only `ACTIVE` deployments are selected.
  */
@@ -69,16 +79,18 @@ export async function reconcileExpiredSwapIntents({
     );
     return { checked, closed, failed: rows.length, truncated: true };
   }
+  /** Before a row is tried, so that one that keeps failing goes behind the others. */
+  const postpone = (row: (typeof rows)[number], client: Prisma.TransactionClient) =>
+    client.walletControlIntent.updateMany({
+      where: { id: row.id, finalityNextCheckAt: row.finalityNextCheckAt },
+      data: { finalityNextCheckAt: new Date(Date.now() + 60_000) },
+    });
   const check = async (row: (typeof rows)[number]) => {
     if (Date.now() - started >= budgetMs) return;
     visited++;
     try {
       await runDeploymentWork(row.deploymentId, "swap-intent-expiry", async () => {
-        const claim = await db.walletControlIntent.updateMany({
-          where: { id: row.id, finalityNextCheckAt: row.finalityNextCheckAt },
-          // Before the reads, so a row that keeps failing goes behind the others.
-          data: { finalityNextCheckAt: new Date(Date.now() + 60_000) },
-        });
+        const claim = await postpone(row, db);
         if (!claim.count) return;
         checked++;
         try {
@@ -94,10 +106,19 @@ export async function reconcileExpiredSwapIntents({
       });
     } catch {
       retained(row.id);
+      // Not admitted, so not postponed yet.
+      await db
+        .$transaction(async (tx) => {
+          await limitLockWait(tx);
+          await postpone(row, tx);
+        })
+        .catch(() => undefined);
     }
   };
   // One at a time, a row's lookup would let only a few close in the budget.
   const limit = createLimiter(concurrency);
-  await Promise.all(rows.map((row) => limit(() => check(row))));
+  await Promise.all(
+    rows.map((row) => limit(() => withDeploymentLockLimit(ROW_LOCK_WAIT_MS, () => check(row)))),
+  );
   return { checked, closed, failed, truncated: visited < rows.length };
 }

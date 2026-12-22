@@ -33,6 +33,7 @@ vi.mock("@/lib/stellar/client", () => ({
 }));
 vi.mock("@/lib/redis", () => ({ redis: () => null }));
 
+import { reconcileControlIntent } from "@/lib/api/v1/control-intent";
 import { requestRetirement, reconcileRetirement } from "@/lib/deployments/retirement";
 import { remainingInteractiveRpcMs } from "@/lib/stellar/interactive-rpc-budget";
 import { reconcileExpiredSwapIntents } from "@/lib/stellar/reconcile-expired-swap-intents";
@@ -94,6 +95,30 @@ async function intent(options: Options = {}) {
         : {}),
     },
   });
+}
+/** Another connection holds the deployment's lock until `release`, or for 1.5 s. */
+async function holdLock(deploymentId: string) {
+  let release!: () => void;
+  const until = new Promise<void>((resolve) => (release = resolve));
+  let locked!: () => void;
+  const held = new Promise<void>((resolve) => (locked = resolve));
+  const state = { released: false };
+  const timer = setTimeout(release, 1_500);
+  const done = db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Deployment" WHERE "id" = ${deploymentId}::uuid FOR UPDATE`;
+    locked();
+    await until;
+    state.released = true;
+  });
+  await held;
+  return {
+    state,
+    release: () => {
+      clearTimeout(timer);
+      release();
+      return done;
+    },
+  };
 }
 const read = (id: string) => db.walletControlIntent.findUniqueOrThrow({ where: { id } });
 
@@ -191,6 +216,61 @@ describe("expiry batch for swap intents", () => {
     });
     expect((await read(bad.id)).state).toBe("PREPARED");
     expect((await read(good.id)).state).toBe("EXPIRED");
+  });
+  describe("another connection holds a deployment's lock", () => {
+    it("before the check: that row fails and is retried, and the batch does not wait for it", async () => {
+      const [held, free] = [await intent(), await intent({ nextCheck: new Date(1) })];
+      const lock = await holdLock(held.deploymentId);
+      const result = await reconcileExpiredSwapIntents({ concurrency: 1 });
+      expect(lock.state.released).toBe(false);
+      await lock.release();
+      expect(result).toEqual({ checked: 1, closed: 1, failed: 1, truncated: false });
+      // The limit ends with the batch's own transactions: no pooled connection keeps it.
+      const limits = await Promise.all(
+        Array.from(
+          { length: 10 },
+          () => db.$queryRaw<Array<{ lock_timeout: string }>>`SHOW lock_timeout`,
+        ),
+      );
+      expect(new Set(limits.map(([limit]) => limit!.lock_timeout))).toEqual(new Set(["0"]));
+      expect((await read(free.id)).state).toBe("EXPIRED");
+      const after = await read(held.id);
+      expect(after.state).toBe("PREPARED");
+      // Behind the others, as after a failed lookup.
+      expect(after.finalityNextCheckAt.getTime()).toBeGreaterThan(Date.now());
+      await db.walletControlIntent.update({
+        where: { id: held.id },
+        data: { finalityNextCheckAt: new Date(0) },
+      });
+      expect(await reconcileExpiredSwapIntents()).toMatchObject({ closed: 1, failed: 0 });
+      expect((await read(held.id)).state).toBe("EXPIRED");
+    });
+    it("after the lookup: no expiry is recorded without the lock", async () => {
+      const row = await intent({ state: "SUBMITTING" });
+      let lock!: Awaited<ReturnType<typeof holdLock>>;
+      mock.get.mockImplementation(async () => {
+        lock = await holdLock(row.deploymentId);
+        return notFound();
+      });
+      const result = await reconcileExpiredSwapIntents();
+      expect(lock.state.released).toBe(false);
+      expect((await read(row.id)).state).toBe("SUBMITTING");
+      await lock.release();
+      expect(result).toMatchObject({ checked: 1, closed: 0, failed: 1 });
+    });
+    it("every other caller still waits for it", async () => {
+      const row = await intent();
+      const lock = await holdLock(row.deploymentId);
+      const waiting = reconcileControlIntent(row.id, row.deploymentId, "swap.execute", {
+        sequence: 100,
+        closeTime: BigInt(maxTime + 1),
+      }).then((result) => [result.state, lock.state.released]);
+      // Longer than the batch would wait.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect((await read(row.id)).state).toBe("PREPARED");
+      await lock.release();
+      expect(await waiting).toEqual(["EXPIRED", true]);
+    });
   });
   it("reads the ledger once, before every lookup, then makes one call a row", async () => {
     for (let i = 0; i < 5; i++) await intent();
