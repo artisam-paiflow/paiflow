@@ -34,6 +34,7 @@ vi.mock("@/lib/stellar/client", () => ({
 vi.mock("@/lib/redis", () => ({ redis: () => null }));
 
 import { requestRetirement, reconcileRetirement } from "@/lib/deployments/retirement";
+import { remainingInteractiveRpcMs } from "@/lib/stellar/interactive-rpc-budget";
 import { reconcileExpiredSwapIntents } from "@/lib/stellar/reconcile-expired-swap-intents";
 
 const scratch = scratchDatabase();
@@ -228,8 +229,53 @@ describe("expiry batch for swap intents", () => {
   });
   it("two overlapping runs check a row once", async () => {
     await intent();
-    const runs = await Promise.all([reconcileExpiredSwapIntents(), reconcileExpiredSwapIntents()]);
-    expect(runs.reduce((sum, run) => sum + run.checked, 0)).toBe(1);
+    // Hold both runs after their SELECT, so both have the row before either claims it.
+    const query = db.$queryRaw.bind(db);
+    let waiting = 0;
+    let release!: () => void;
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi.spyOn(db, "$queryRaw").mockImplementation((async (
+      sql: TemplateStringsArray,
+      ...values: unknown[]
+    ) => {
+      const rows = await query(sql, ...values);
+      if (sql[0]?.includes('SELECT i."id", i."deploymentId", i."finalityNextCheckAt"')) {
+        expect(rows).toHaveLength(1);
+        if (++waiting === 2) release();
+        await both;
+      }
+      return rows;
+    }) as typeof db.$queryRaw);
+    try {
+      const runs = await Promise.all([
+        reconcileExpiredSwapIntents(),
+        reconcileExpiredSwapIntents(),
+      ]);
+      expect(waiting).toBe(2);
+      expect(runs.reduce((sum, run) => sum + run.checked, 0)).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("checks several rows at once, up to the concurrency limit, each with its own RPC limit", async () => {
+    for (let i = 0; i < 5; i++) await intent();
+    let running = 0;
+    let most = 0;
+    const left: number[] = [];
+    mock.latest.mockImplementation(async () => {
+      left.push(remainingInteractiveRpcMs());
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      running--;
+      return { sequence: 100 };
+    });
+    expect(await reconcileExpiredSwapIntents({ concurrency: 2 })).toMatchObject({ closed: 5 });
+    expect(most).toBe(2);
+    expect(left).toHaveLength(5);
+    for (const ms of left) {
+      expect(ms).toBeGreaterThan(0);
+      expect(ms).toBeLessThanOrEqual(3_000);
+    }
   });
   it("a retiring deployment closes its own swap intent, and keeps it", async () => {
     const row = await intent();

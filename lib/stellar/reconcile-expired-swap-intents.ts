@@ -1,5 +1,6 @@
 import "server-only";
 import { reconcileControlIntent } from "@/lib/api/v1/control-intent";
+import { createLimiter } from "@/lib/concurrency";
 import { CRON_LIMITS } from "@/lib/cron/config";
 import { db } from "@/lib/db";
 import { runDeploymentWork } from "@/lib/deployments/service-work";
@@ -22,7 +23,8 @@ const ROW_RPC_BUDGET_MS = 3_000;
 export async function reconcileExpiredSwapIntents({
   batch = CRON_LIMITS.reconcileExpiredSwapIntents.batch,
   budgetMs = CRON_LIMITS.reconcileExpiredSwapIntents.budgetMs,
-}: { batch?: number; budgetMs?: number } = {}) {
+  concurrency = CRON_LIMITS.reconcileExpiredSwapIntents.concurrency,
+}: { batch?: number; budgetMs?: number; concurrency?: number } = {}) {
   const started = Date.now();
   let visited = 0,
     checked = 0,
@@ -48,8 +50,8 @@ export async function reconcileExpiredSwapIntents({
     ORDER BY i."finalityNextCheckAt", i."id"
     LIMIT ${Math.max(0, Math.min(100, Math.floor(batch)))}
   `;
-  for (const row of rows) {
-    if (Date.now() - started >= budgetMs) break;
+  const check = async (row: (typeof rows)[number]) => {
+    if (Date.now() - started >= budgetMs) return;
     visited++;
     try {
       await runDeploymentWork(row.deploymentId, "swap-intent-expiry", async () => {
@@ -74,6 +76,9 @@ export async function reconcileExpiredSwapIntents({
     } catch {
       retained(row.id);
     }
-  }
+  };
+  // A row takes about five RPC calls in turn, so one at a time would close only a few a run.
+  const limit = createLimiter(concurrency);
+  await Promise.all(rows.map((row) => limit(() => check(row))));
   return { checked, closed, failed, truncated: visited < rows.length };
 }
