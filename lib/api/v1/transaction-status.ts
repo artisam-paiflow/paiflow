@@ -52,6 +52,34 @@ function terminal(
   };
 }
 
+const findAudit = (deploymentId: string, txHash: string) =>
+  db.auditLog.findFirst({
+    where: {
+      action: { in: AUDIT_ACTIONS },
+      AND: [
+        { metadata: { path: ["deploymentId"], equals: deploymentId } },
+        { metadata: { path: ["txHash"], equals: txHash } },
+      ],
+    },
+    select: { action: true },
+  });
+
+/** Whether this exact transaction was already submitted for this deployment. Database only. A
+ * preparation alone does not count, and another deployment's record is never revealed. */
+export async function wasSubmittedHere(deployment: Deployment, txHash: string): Promise<boolean> {
+  const { id: deploymentId, network } = deployment;
+  const signed = await db.signedTransaction.findFirst({
+    where: { deploymentId, network, txHash, kind: { not: "DEPLOY" } },
+    select: { id: true },
+  });
+  if (signed) return true;
+  const event = await db.contractEvent.findFirst({
+    where: { deploymentId, txHash },
+    select: { id: true },
+  });
+  return Boolean(event ?? (await findAudit(deploymentId, txHash)));
+}
+
 export async function getTransactionStatus(
   deployment: Deployment,
   txHash: string,
@@ -162,16 +190,7 @@ export async function getTransactionStatus(
       where: { deploymentId: deployment.id, txHash },
       select: { ledger: true },
     }),
-    db.auditLog.findFirst({
-      where: {
-        action: { in: AUDIT_ACTIONS },
-        AND: [
-          { metadata: { path: ["deploymentId"], equals: deployment.id } },
-          { metadata: { path: ["txHash"], equals: txHash } },
-        ],
-      },
-      select: { action: true },
-    }),
+    findAudit(deployment.id, txHash),
   ]);
   // Ingested successful contract events survive RPC history expiry.
   if (event) {

@@ -348,6 +348,55 @@ export const CONTRACT_ERRORS: Record<ContractErrorKey, Record<number, ContractEr
       name: "InvalidAmount",
       friendly: "The deposit amount must be positive.",
     },
+    // `ExecutionError` in contracts/execution-v1.rs, which this contract includes.
+    101: {
+      name: "InvalidPolicy",
+      friendly:
+        "This flow's payment settings aren't valid. Ask the flow's owner to check them and deploy the flow again.",
+    },
+    102: {
+      name: "InvalidInput",
+      friendly:
+        "The payment's details aren't valid for this flow. Pay from a standard Stellar account (G…) and prepare the payment again.",
+    },
+    103: {
+      name: "InvalidAmount",
+      friendly:
+        "The payer's balance is too low for this amount, or the flow doesn't accept the amount. Add funds or change the amount, then prepare the payment again.",
+    },
+    104: {
+      name: "Unauthorized",
+      friendly:
+        "The payment doesn't match the asset or caller this flow was set up for. Prepare the payment again.",
+    },
+    105: {
+      name: "StaleRevision",
+      friendly:
+        "The flow's settings changed after this payment was prepared. Prepare the payment again.",
+    },
+    106: {
+      name: "Unsupported",
+      friendly:
+        "This flow doesn't support this kind of payment. Prepare the payment again; if it still fails, contact the flow's owner.",
+    },
+    107: {
+      name: "Expired",
+      friendly: "The payment's time limit has passed. Prepare the payment again.",
+    },
+    108: {
+      name: "Replayed",
+      friendly:
+        "This payment was already used. Check the original transaction before paying again.",
+    },
+    109: {
+      name: "ArithmeticOverflow",
+      friendly: "The amount is too large. Choose a smaller amount.",
+    },
+    110: {
+      name: "ObligationConflict",
+      friendly:
+        "This flow still has earlier funds to settle. Try again after its owner has settled them.",
+    },
   },
   webhook: {
     1: ALREADY_INITIALIZED,

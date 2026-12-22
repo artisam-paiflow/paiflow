@@ -11,6 +11,8 @@ import {
   assertDeploymentService,
 } from "@/lib/deployments/service-work";
 import { db } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import { rateLimit } from "@/lib/rate-limit";
 const mocks = vi.hoisted(() => ({
   rpc: { getTransaction: vi.fn(), getLatestLedger: vi.fn() },
   coverage: vi.fn(),
@@ -478,6 +480,32 @@ describe("retirement with real PostgreSQL admission locks", () => {
     );
     expect(handler).toHaveBeenCalledTimes(1);
   });
+  it.each(["owner", "public"] as const)(
+    "answers an id that is not a UUID like an unknown one, after the rate limit: %s",
+    async (auth) => {
+      const handler = vi.fn(async () => new Response("ok"));
+      const route = deploymentServiceRoute(handler, auth);
+      const call = async (id: string, ip = "203.0.113.7") => {
+        const request = req("POST", "/api/deployments/x/trigger");
+        request.headers.set("x-forwarded-for", ip);
+        const response = await route(request, ctx(id));
+        return [response.status, await response.json()];
+      };
+      mocks.session.mockResolvedValue({ id: ownerId, role: "USER" });
+      const unknown = [404, { error: { code: "NOT_FOUND", message: "Deployment not found" } }];
+      expect(await call(randomUUID())).toEqual(unknown);
+      for (const id of ["nope", "", `${randomUUID()}0`, "1' OR '1'='1"])
+        expect(await call(id)).toEqual(unknown);
+      const spent = `198.51.100.${auth === "owner" ? 1 : 2}`;
+      for (let i = 0; i < 600; i++) await rateLimit(`service-admission:${spent}`, 600, 60);
+      expect((await call("nope", spent))[0]).toBe(429);
+      if (auth === "owner") {
+        mocks.session.mockRejectedValue(new AppError("UNAUTHENTICATED", "Sign in"));
+        expect((await call("nope"))[0]).toBe(401);
+      }
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
   it("excludes retired and retiring streamer jobs before the worker limit", async () => {
     const retired = await deployment();
     await requestRetirement(retired.id, ownerId);
