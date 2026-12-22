@@ -10,6 +10,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import type { Deployment } from "@prisma/client";
+import type { Mock } from "vitest";
 import { FlowGraphSchema } from "@/lib/flows/schema";
 import { flowToPipeline } from "@/lib/flows/to-params";
 import { preparePipelineDeployTx } from "@/lib/stellar/deploy";
@@ -307,4 +308,31 @@ export function altered(tx: Transaction, change: (raw: xdr.Transaction) => void)
   const envelope = xdr.TransactionEnvelope.fromXDR(tx.toEnvelope().toXDR());
   change(envelope.v1().tx());
   return TransactionBuilder.fromXDR(envelope.toXDR("base64"), Networks.TESTNET) as Transaction;
+}
+
+type RpcMock = Record<
+  "_getLedgerEntries" | "simulateTransaction" | "sendTransaction" | "getTransaction",
+  Mock
+>;
+/** The router's output for `SWAP_AMOUNT`, as testnet quoted it. */
+export const ROUTER_OUTPUT = 57_886_492n;
+export const SWAP_AMOUNT = "100000000";
+
+/** Healthy answers for a live deployment: accounts, the three contracts, the quote, the swap
+ * simulation, a queued send and a transaction no ledger holds yet. */
+export function answerSwapRpc(rpc: RpcMock, fixture: SwapFixture) {
+  rpc._getLedgerEntries.mockImplementation(async (...keys: xdr.LedgerKey[]) =>
+    keys[0]!.switch().name === "account"
+      ? paymentAccountResponse(
+          StrKey.encodeEd25519PublicKey(keys[0]!.account().accountId().ed25519()),
+        )
+      : ledgerAnswer(fixture, keys),
+  );
+  rpc.simulateTransaction.mockImplementation(async (tx: Transaction) =>
+    invokedCall(tx).functionName().toString() === "router_get_amounts_out"
+      ? quoteSimulation(tx, ROUTER_OUTPUT)
+      : swapSimulation(tx),
+  );
+  rpc.sendTransaction.mockResolvedValue({ status: "PENDING" });
+  rpc.getTransaction.mockResolvedValue({ status: "NOT_FOUND" });
 }

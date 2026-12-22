@@ -21,6 +21,12 @@ import { allowanceHasExpired } from "@/lib/stellar/allowance-status";
 import { sorobanRpc } from "@/lib/stellar/client";
 import { invalidateDashboardBalances } from "@/lib/stellar/dashboard-balance-cache";
 import {
+  PROTECTED_SWAP_METHOD,
+  networkPassphraseHash,
+  protectedSwapArgs,
+} from "@/lib/stellar/protected-swap-call";
+import { SwapIntentSchema } from "@/lib/swap-payments/schema";
+import {
   parsePaymentExecutionIntent,
   paymentExecutionArguments,
   paymentExecutionProtocol,
@@ -32,6 +38,7 @@ import {
 } from "@/lib/mutations/mutation-protocol";
 export const WalletControlActionSchema = z.enum([
   "payment.execute",
+  "swap.execute",
   "configuration.mutate",
   "subscription.cancel",
   "subscription.reactivate",
@@ -51,6 +58,7 @@ export const WalletControlSubmitSchema = z
 const actions = {
   "configuration.mutate": { method: "mutate_v1", kinds: ["DEPOSIT_TRIGGER"] },
   "payment.execute": { method: "execute_v1", kinds: ["DEPOSIT_TRIGGER"] },
+  "swap.execute": { method: PROTECTED_SWAP_METHOD, kinds: ["DEPOSIT_TRIGGER"] },
   "subscription.cancel": { method: "unsubscribe", kinds: ["SUBSCRIPTION"] },
   "subscription.reactivate": { method: "subscribe", kinds: ["SUBSCRIPTION"] },
   "schedule.pause": { method: "pause", kinds: ["STREAMER"] },
@@ -130,6 +138,27 @@ export function assertControlTransaction(tx: Transaction, binding: ControlBindin
           execution.payer !== binding.walletAddress ||
           execution.networkPassphraseHash !==
             createHash("sha256").update(stellarPassphrase()).digest("hex") ||
+          expected.some((arg, index) => !arg.toXDR().equals(args[index]!.toXDR()))
+        )
+          throw new Error();
+      }
+    } else if (action === "swap.execute") {
+      if (
+        args.length !== 7 ||
+        Address.fromScVal(args[0]!).toString() !== binding.walletAddress ||
+        args[2]!.switch().name !== "scvI128" ||
+        BigInt(String(scValToNative(args[2]!))) <= 0n
+      )
+        throw new Error();
+      if (binding.executionIntent !== null && binding.executionIntent !== undefined) {
+        const swap = SwapIntentSchema.parse(binding.executionIntent);
+        const expected = Object.values(protectedSwapArgs(swap));
+        if (
+          swap.deploymentId !== binding.deploymentId ||
+          swap.trigger.nodeId !== binding.nodeId ||
+          swap.trigger.contract !== binding.contractAddress ||
+          swap.payer !== binding.walletAddress ||
+          swap.networkPassphraseHash !== networkPassphraseHash(stellarPassphrase()) ||
           expected.some((arg, index) => !arg.toXDR().equals(args[index]!.toXDR()))
         )
           throw new Error();
