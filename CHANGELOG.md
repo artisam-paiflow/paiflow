@@ -12,7 +12,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   seconds instead of 180, and stores its intent. `…/execute/submit` sends only
   that exact transaction, once, after checking it against the stored intent,
   the live contracts and a new simulation; a refusal names the failed check and
-  is audited without the envelope. Those deployments no longer accept a plain
+  is audited without the envelope. Before refusing the exact prepared
+  transaction, it looks its hash up once, so a payment the payer broadcast
+  themselves is reported as paid, not refused. Those deployments no longer accept a plain
   `deposit` through the API, and their status can also be `UNKNOWN` or
   `REJECTED`. Every other deployment is unchanged. `cron/reconcile-transactions`
   closes expired swap intents. No migration.

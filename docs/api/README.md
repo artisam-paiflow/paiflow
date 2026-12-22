@@ -439,8 +439,10 @@ What to expect:
     `{ "code": "txTooLate", "message": "The transaction's 180-second window expired … Prepare it again." }`.
 - **Safe to retry.** Submissions are idempotent on the envelope hash. Sending the same envelope
   twice never executes the flow twice; the second call reports what happened to the first. If you
-  broadcast a protected swap yourself instead of submitting it here, submitting it afterwards can
-  be refused with `422` even though it was paid: check its hash before preparing another payment.
+  broadcast a protected swap yourself and then submit it here, you also get its status: Paiflow
+  looks its hash up once before refusing it. A `502` then means that the result could not be
+  confirmed and that this request sent nothing. After a `502` or a `422`, check the transaction
+  hash before preparing another payment.
 - **Events can catch up later.** Event ingestion is best effort within the remaining budget.
   A confirmed `SUCCESS` stays successful if optional catch-up runs out of time; missing or
   delayed events do not permit another payment.
