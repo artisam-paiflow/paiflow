@@ -149,7 +149,9 @@ added after that.
     It applies to every refusal of the exact transaction: an expired first send, `floor`, `wiring`,
     `recipient`, `simulation`, and a deployment that closes meanwhile. An altered or unsigned
     transaction is still refused with no RPC call, and an RPC failure inside a check is not a
-    refusal, so nothing is looked up. This replaces "expired first send → refused before RPC" for
+    refusal, so nothing is looked up. Nor is a deployment whose own record fails recognition
+    (rows 1–5): it is refused before any intent is looked for, and the same record had to pass
+    before the payment could be prepared. This replaces "expired first send → refused before RPC" for
     the exact transaction only.
     Why: the payer can broadcast the prepared transaction themselves, and refusing a payment that
     landed invites paying twice. It is most likely after `maxTime` and before the expiry cron has
