@@ -91,7 +91,9 @@ vi.mock("@/lib/api/v1/conditional-execution-payments", () => ({
 
 import { POST as prepareRoute } from "@/app/api/v1/deployments/[id]/execute/route";
 import { POST as submitRoute } from "@/app/api/v1/deployments/[id]/execute/submit/route";
+import { acquireWaitSlot } from "@/lib/api/v1/wait-slots";
 import { hashApiToken } from "@/lib/auth/api-token";
+import { peekRateLimit } from "@/lib/rate-limit";
 import { buildProtectedSwapTransaction } from "@/lib/stellar/prepare-protected-swap";
 import { SwapIntentSchema, type SwapIntent } from "@/lib/swap-payments/schema";
 import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
@@ -220,9 +222,14 @@ async function expectRefused(
   row?: { id: string },
 ) {
   const { error } = await json(response, expected.status ?? 422);
-  // Only a refusal that looked the payment up may say what the network has.
+  // Only a refusal that looked the payment up may say what the network has. A plain deposit is
+  // not looked up, but may still have been sent.
   if (mock.rpc.getTransaction.mock.calls.length === 0)
-    expect(error.message).not.toMatch(/not found on the network|check transaction/i);
+    expect(error.message).not.toMatch(
+      expected.reason === "plain_deposit"
+        ? /not found on the network/i
+        : /not found on the network|check transaction/i,
+    );
   expect(error.fields?.check).toEqual(expected.check ? [expected.check] : undefined);
   if (expected.check && (expected.status ?? 422) === 422)
     expect(error.message).toMatch(
@@ -486,11 +493,28 @@ describe("no stored intent: refused with no RPC call at all", () => {
     await expectRefused(await callSubmit(signed), refused);
     expectNoRpc();
   });
-  it("arguments that hold no readable payer or nonce", async () => {
+  it.each<[string, number, () => xdr.ScVal]>([
+    ["a nonce that is not bytes", 3, () => xdr.ScVal.scvVoid()],
+    ["a payer that is not an address", 0, () => xdr.ScVal.scvVoid()],
+    [
+      "a payer address of a type the SDK cannot read",
+      0,
+      () =>
+        xdr.ScVal.scvAddress(
+          xdr.ScAddress.scAddressTypeMuxedContract(
+            new xdr.MuxedContract({
+              id: xdr.Uint64.fromString("7"),
+              contractId: Buffer.alloc(32, 1) as unknown as xdr.ContractId,
+            }),
+          ),
+        ),
+    ],
+  ])("%s", async (_name, index, value) => {
     const { tx } = await prepared();
     const retyped = altered(tx, (raw) => {
-      raw.operations()[0]!.body().invokeHostFunctionOp().hostFunction().invokeContract().args()[3] =
-        xdr.ScVal.scvVoid();
+      raw.operations()[0]!.body().invokeHostFunctionOp().hostFunction().invokeContract().args()[
+        index
+      ] = value();
     });
     await expectRefused(await callSubmit(sign(retyped)), refused);
     expectNoRpc();
@@ -611,10 +635,12 @@ describe("the payer's signature: refused with no RPC call", () => {
 describe("not a protected swap payment: refused with no RPC call", () => {
   it("a plain deposit into this deployment's trigger", async () => {
     const deposit = signedEnvelope({ signer: PAYER, contract: fixture.contracts.trigger });
-    await expectRefused(await callSubmit(deposit), {
+    const hash = decode(deposit).hash().toString("hex");
+    const { message } = await expectRefused(await callSubmit(deposit), {
       reason: "plain_deposit",
       message: /^This deployment takes protected swap payments only/,
     });
+    expect(message).toContain(`check transaction ${hash} before paying again`);
     expectNoRpc();
   });
   it("another function of the trigger", async () => {
@@ -656,6 +682,151 @@ describe("not a protected swap payment: refused with no RPC call", () => {
     await json(await callSubmit(signed, "?wait=false", { intent: row.id }), 422);
     await json(await callSubmit("not-a-transaction"), 422);
     expect(await audits("SWAP_PAYMENT_SUBMIT_REFUSED")).toEqual([]);
+    expectNoRpc();
+  });
+});
+
+describe("a plain deposit that was already submitted here: its status, never a send", () => {
+  const plainDeposit = (signer = PAYER) => {
+    const deposit = signedEnvelope({ signer, contract: fixture.contracts.trigger });
+    return { deposit, txHash: decode(deposit).hash().toString("hex") };
+  };
+  /** What the plain-deposit path stores before it sends anything. */
+  const record = (
+    txHash: string,
+    data: Partial<Prisma.SignedTransactionUncheckedCreateInput> = {},
+  ) =>
+    db.signedTransaction.create({
+      data: {
+        txHash,
+        signerAddress: PAYER.publicKey(),
+        kind: "API_EXECUTE",
+        network: "testnet",
+        deploymentId: id,
+        ...data,
+      },
+    });
+  async function expectReported(deposit: string, expected: object) {
+    expect((await json(await callSubmit(deposit, ""))).data).toMatchObject(expected);
+    expect(mock.rpc.sendTransaction).not.toHaveBeenCalled();
+    expect(await audits("SWAP_PAYMENT_SUBMIT_REFUSED")).toEqual([]);
+  }
+  it.each(["TRIGGER", "API_EXECUTE"] as const)("%s, landed: from the database", async (kind) => {
+    const { deposit, txHash } = plainDeposit();
+    await record(txHash, { kind, outcome: "CONFIRMED", ledger: LEDGER - 9 });
+    await expectReported(deposit, { txHash, status: "SUCCESS", ledger: LEDGER - 9 });
+    expectNoRpc();
+  });
+  it("landed after its result was last read", async () => {
+    const { deposit, txHash } = plainDeposit();
+    await record(txHash, { outcome: "ACCEPTED", acceptedAt: new Date() });
+    mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER - 9 });
+    await expectReported(deposit, { txHash, status: "SUCCESS", ledger: LEDGER - 9 });
+  });
+  it("known only from its ingested event", async () => {
+    const { deposit, txHash } = plainDeposit();
+    await db.contractEvent.create({
+      data: {
+        deploymentId: id,
+        eventId: txHash,
+        kind: "RECEIVE",
+        ledger: LEDGER - 9,
+        txHash,
+        payload: {},
+        occurredAt: new Date(),
+      },
+    });
+    await expectReported(deposit, { txHash, status: "SUCCESS", ledger: LEDGER - 9 });
+  });
+  it("known only from the audit log", async () => {
+    const { deposit, txHash } = plainDeposit();
+    await db.auditLog.create({
+      data: { action: "API_EXECUTE_SUBMITTED", metadata: { deploymentId: id, txHash } },
+    });
+    mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER - 9 });
+    await expectReported(deposit, { txHash, status: "SUCCESS" });
+  });
+  it("stored but never sent: UNKNOWN, not paid and not on its way", async () => {
+    const { deposit, txHash } = plainDeposit();
+    await record(txHash);
+    await expectReported(deposit, { txHash, status: "UNKNOWN" });
+  });
+  it("turned down by the network: REJECTED", async () => {
+    const { deposit, txHash } = plainDeposit();
+    await record(txHash, { outcome: "REJECTED", failureCode: "RPC_REJECTED" });
+    await expectReported(deposit, { txHash, status: "REJECTED" });
+  });
+  it("a failed lookup is an error, not a refusal", async () => {
+    const { deposit, txHash } = plainDeposit();
+    await record(txHash);
+    mock.rpc.getTransaction.mockRejectedValue(new Error("down"));
+    expect((await json(await callSubmit(deposit), 502)).error.code).toBe("UPSTREAM_RPC");
+    expect(mock.rpc.sendTransaction).not.toHaveBeenCalled();
+    expect(await audits("SWAP_PAYMENT_SUBMIT_REFUSED")).toEqual([]);
+  });
+  it("on a deployment record that does not match its flow", async () => {
+    const pipelineSnapshot = structuredClone(
+      protectedFixture.deployment.pipelineSnapshot,
+    ) as Prisma.JsonObject[];
+    pipelineSnapshot[1]!.nodeId = "other";
+    await use(protectedFixture, { pipelineSnapshot });
+    const { deposit, txHash } = plainDeposit();
+    await record(txHash, { outcome: "CONFIRMED", ledger: LEDGER - 9 });
+    await expectReported(deposit, { txHash, status: "SUCCESS" });
+    const { error } = await json(await callSubmit(plainDeposit(Keypair.random()).deposit), 422);
+    expect(error.fields).toEqual({ check: ["wiring"] });
+    expect(error.message).toMatch(/check transaction [0-9a-f]{64} before paying again/);
+  });
+  it.each<[string, (txHash: string, other: string) => Promise<unknown>]>([
+    [
+      "submitted for another deployment",
+      (txHash, deploymentId) => record(txHash, { deploymentId }),
+    ],
+    [
+      "ingested for another deployment",
+      (txHash, deploymentId) =>
+        db.contractEvent.create({
+          data: {
+            deploymentId,
+            eventId: txHash,
+            kind: "RECEIVE",
+            ledger: LEDGER - 9,
+            txHash,
+            payload: {},
+            occurredAt: new Date(),
+          },
+        }),
+    ],
+    [
+      "audited for another deployment",
+      (txHash, deploymentId) =>
+        db.auditLog.create({
+          data: { action: "API_EXECUTE_SUBMITTED", metadata: { deploymentId, txHash } },
+        }),
+    ],
+    ["the deploy transaction", (txHash) => record(txHash, { kind: "DEPLOY" })],
+    [
+      "only prepared",
+      (txHash) =>
+        db.walletSubmissionPreparation.create({
+          data: {
+            deploymentId: id,
+            network: "testnet",
+            kind: "TRIGGER",
+            method: "deposit",
+            txHash,
+            sourceAddress: PAYER.publicKey(),
+            contractAddress: fixture.contracts.trigger,
+            maxTime: String(NOW + 50),
+            snapshotDigest: "x",
+          },
+        }),
+    ],
+  ])("%s does not count: refused, and nothing is revealed", async (_name, store) => {
+    const { deposit, txHash } = plainDeposit();
+    const refusal = (await json(await callSubmit(deposit), 422)).error;
+    await store(txHash, (await deploy()).id);
+    expect((await json(await callSubmit(deposit), 422)).error).toEqual(refusal);
     expectNoRpc();
   });
 });
@@ -1298,6 +1469,66 @@ describe("every other deployment keeps its path, with no new RPC call", () => {
   });
 });
 
+describe("whose requests they are", () => {
+  /** What the route passes on for each kind of token. */
+  async function asCaller(tokenType: "deployment_token" | "developer_token") {
+    const deployment = await db.deployment.findUniqueOrThrow({ where: { id } });
+    const recognition = recogniseSwapSnapshots(deployment);
+    if (recognition.kind !== "candidate") throw new Error("Not a candidate");
+    const { id: tokenId } =
+      tokenType === "deployment_token"
+        ? await db.deploymentApiToken.findFirstOrThrow({ where: { deploymentId: id } })
+        : await db.developerApiToken.create({
+            data: {
+              ownerId,
+              tokenHash: randomUUID(),
+              tokenPrefix: "pfd",
+              permission: "READ_OPERATE",
+            },
+          });
+    const caller = { path: "api", ip: "127.0.0.1", tokenId, tokenType } as const;
+    return { deployment, recognition, caller };
+  }
+  it.each(["deployment_token", "developer_token"] as const)(
+    "a %s is named in the audit log, and its waits share its own places",
+    async (tokenType) => {
+      const input = await asCaller(tokenType);
+      const { tokenId } = input.caller;
+      const deposit = signedEnvelope({ signer: PAYER, contract: fixture.contracts.trigger });
+      await expect(
+        submitSwapPayment({ ...input, signedXdr: deposit, wait: false }),
+      ).rejects.toMatchObject({ code: "VALIDATION" });
+      expect((await audits("SWAP_PAYMENT_SUBMIT_REFUSED"))[0]).toMatchObject({
+        userId: ownerId,
+        metadata: { tokenId, tokenType },
+      });
+      mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER + 5 });
+      const pay = async () =>
+        (await submitSwapPayment({ ...input, signedXdr: (await prepared()).signed, wait: true }))
+          .status;
+      const keys = [tokenId, `developer:${tokenId}`];
+      if (tokenType === "developer_token") keys.reverse();
+      const fill = (key: string) => Promise.all([1, 2, 3].map(() => acquireWaitSlot(key)));
+      await fill(keys[1]!);
+      // More than there are places, one after another: each is given back.
+      for (let i = 0; i < 4; i++) expect(await pay()).toBe("SUCCESS");
+      await fill(keys[0]!);
+      expect(await pay()).toBe("PENDING");
+    },
+  );
+  it("an unexpected error keeps its own text out of the audit log", async () => {
+    const { signed } = await prepared();
+    const find = vi
+      .spyOn(db.walletControlIntent, "findMany")
+      .mockRejectedValueOnce(new Error(`could not read ${signed}`));
+    await json(await callSubmit(signed), 500);
+    find.mockRestore();
+    const [refusal] = await audits("SWAP_PAYMENT_SUBMIT_REFUSED");
+    expect(refusal!.metadata).toMatchObject({ message: "Unexpected error" });
+    expectNoEnvelope(refusal);
+  });
+});
+
 describe("the same service without a token, for the app routes (#1334)", () => {
   const caller = { path: "app", ip: "127.0.0.1" } as const;
   async function deployment() {
@@ -1336,6 +1567,27 @@ describe("the same service without a token, for the app routes (#1334)", () => {
       status: "SUCCESS",
     });
     expect(await audits("SWAP_PAYMENT_SUBMIT_REFUSED")).toEqual([]);
+  });
+  it("reports a plain deposit it already submitted, from that transaction's own allowance", async () => {
+    const deposit = signedEnvelope({ signer: PAYER, contract: fixture.contracts.trigger });
+    const txHash = decode(deposit).hash().toString("hex");
+    await db.signedTransaction.create({
+      data: {
+        txHash,
+        signerAddress: PAYER.publicKey(),
+        kind: "TRIGGER",
+        network: "testnet",
+        deploymentId: id,
+      },
+    });
+    expect(
+      await submitSwapPayment({ ...(await deployment()), signedXdr: deposit, wait: true }),
+    ).toMatchObject({ txHash, status: "UNKNOWN" });
+    expect(await peekRateLimit(`v1:transaction-rpc:public-swap:${txHash}`)).toMatchObject({
+      count: 1,
+    });
+    expect(await peekRateLimit(`v1:transaction-rpc:${id}`)).toMatchObject({ count: 0 });
+    expect(await audits()).toEqual([]);
   });
   it("audits a refusal with no user and no token", async () => {
     await expect(

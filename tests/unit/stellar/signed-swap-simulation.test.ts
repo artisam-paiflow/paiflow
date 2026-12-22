@@ -17,6 +17,7 @@ import {
   altered,
   otherContract,
   swapResources,
+  swapReverts,
   swapSimulation,
 } from "@/tests/fixtures/protected-swap";
 
@@ -163,6 +164,19 @@ describe("simulation: refused by name", () => {
     expect(await simulateSignedSwap(signed, intent)).toEqual({
       ...refused(/Soroswap would return less/),
       details: expect.stringContaining("#507"),
+    });
+  });
+  it.each(swapReverts)("%s", async (_name, revert, message) => {
+    const answer = revert({
+      trigger: intent.trigger.contract,
+      swapper: intent.swapper.contract,
+      pay: intent.pay.contract,
+      payer: intent.payer,
+    });
+    mock.rpc.simulateTransaction.mockResolvedValue(answer);
+    expect(await simulateSignedSwap(signed, intent)).toEqual({
+      ...refused(message),
+      details: `Soroban simulate failed: ${answer.error}`,
     });
   });
   it("an answer that needs a restore first", async () => {

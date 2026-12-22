@@ -12,7 +12,7 @@ import { submitControlIntent } from "@/lib/api/v1/control-submission";
 import { waitForFinal } from "@/lib/api/v1/execute";
 import { prepareFailure } from "@/lib/api/v1/prepare-error";
 import type { ExecutePrepared, TransactionStatus } from "@/lib/api/v1/schema";
-import { getTransactionStatus } from "@/lib/api/v1/transaction-status";
+import { getTransactionStatus, wasSubmittedHere } from "@/lib/api/v1/transaction-status";
 import { acquireWaitSlot } from "@/lib/api/v1/wait-slots";
 import { audit } from "@/lib/audit";
 import { env, stellarPassphrase } from "@/lib/env";
@@ -176,14 +176,28 @@ export async function prepareSwapPayment(input: {
   }
 }
 
-/** The transaction's one contract call, if it is on this trigger. */
-function triggerCall(tx: Transaction, trigger: string): xdr.InvokeContractArgs | null {
+/** The transaction's one contract call, if that is all it does. */
+function onlyCall(tx: Transaction) {
   const [op, ...others] = tx.operations;
   if (op?.type !== "invokeHostFunction" || others.length !== 0) return null;
   try {
     // Throws on any other host function.
     const call = op.func.invokeContract();
-    return Address.fromScAddress(call.contractAddress()).toString() === trigger ? call : null;
+    return {
+      contract: Address.fromScAddress(call.contractAddress()).toString(),
+      method: call.functionName().toString(),
+      call,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The hash of a plain `deposit`, when the deployment record cannot say which trigger is its own. */
+function plainDepositHash(signedXdr: string): string | null {
+  try {
+    const tx = parseControlTransaction(signedXdr);
+    return onlyCall(tx)?.method === "deposit" ? tx.hash().toString("hex") : null;
   } catch {
     return null;
   }
@@ -192,9 +206,14 @@ function triggerCall(tx: Transaction, trigger: string): xdr.InvokeContractArgs |
 /** The payer and nonce a swap intent is found by. */
 function lookupKey(call: xdr.InvokeContractArgs) {
   const [payer, , , nonce] = call.args();
-  return payer?.switch().name === "scvAddress" && nonce?.switch().name === "scvBytes"
-    ? { payer: Address.fromScVal(payer).toString(), nonce: nonce.bytes().toString("hex") }
-    : null;
+  if (!payer || !nonce) return null;
+  try {
+    // Both throw on a value of another type, and the first on an address type the SDK cannot
+    // read. No stored intent has either.
+    return { payer: Address.fromScVal(payer).toString(), nonce: nonce.bytes().toString("hex") };
+  } catch {
+    return null;
+  }
 }
 
 /** The stored intent of a signed transaction, in any state. From the envelope and the database
@@ -204,19 +223,13 @@ async function findSubmittedIntent(
   candidate: SwapCandidate,
   evidence: Partial<Evidence>,
 ) {
-  const call = triggerCall(tx, candidate.trigger.contract);
-  const method = call?.functionName().toString();
-  if (method === "deposit")
-    throw new SwapSubmissionRefusal(
-      "plain_deposit",
-      "This deployment takes protected swap payments only, not a plain deposit. Prepare the payment again and sign the transaction it returns",
-    );
-  if (!call || method !== PROTECTED_SWAP_METHOD)
+  const only = onlyCall(tx);
+  if (only?.contract !== candidate.trigger.contract || only.method !== PROTECTED_SWAP_METHOD)
     throw new SwapSubmissionRefusal(
       "not_protected_swap",
       "The transaction is not a protected swap payment on this deployment's trigger",
     );
-  const key = lookupKey(call);
+  const key = lookupKey(only.call);
   if (key) evidence.payer = key.payer;
   const row = key && (await findSwapIntent({ deploymentId: candidate.deploymentId, ...key }));
   if (!row)
@@ -243,13 +256,13 @@ function isSignedOriginal(row: WalletControlIntent, signedXdr: string): boolean 
 const failedCheck = (error: unknown) =>
   error instanceof AppError && error.code === "VALIDATION" ? error.fields?.check?.[0] : undefined;
 
-/** The same refusal, as a new error. `NOT_FOUND` right after a broadcast is not proof, so the
- * payer is told to check the original before paying again. */
-function notFoundRefusal(refusal: AppError, txHash: string): AppError {
+/** The same refusal, as a new error that tells the payer to check the original transaction before
+ * paying again. `NOT_FOUND` right after a broadcast is not proof, so that is said even then. */
+function checkFirst(refusal: AppError, txHash: string, found = ""): AppError {
   const reason = /[.!?]$/.test(refusal.message) ? refusal.message : `${refusal.message}.`;
   return new AppError(
     refusal.code,
-    `${reason} It was not found on the network. If you already sent it yourself, check transaction ${txHash} before paying again.`,
+    `${reason} ${found}If you already sent it yourself, check transaction ${txHash} before paying again.`,
     refusal.fields,
     refusal.details,
     refusal.retryAfterSeconds,
@@ -302,11 +315,38 @@ export async function submitSwapPayment(input: {
     await auditRefusal("SWAP_PAYMENT_SUBMIT_REFUSED", input, evidence, error);
     throw error;
   };
-  if (recognition.kind === "refused") return refuse(recognitionRefused(recognition));
+  /** A plain deposit is never sent from here, but it may have been submitted before this
+   * deployment took protected swaps only. Then its status is the answer: a refusal would invite a
+   * second payment. */
+  const refuseDeposit = async (hash: string, error: AppError): Promise<TransactionStatus> => {
+    if (!(await wasSubmittedHere(deployment, hash))) return refuse(error);
+    linkApiTransaction(hash);
+    return getTransactionStatus(
+      deployment,
+      hash,
+      // As in `submitControlIntent()`: public lookups do not use up the deployment's allowance.
+      caller.path === "app" ? `public-swap:${hash}` : undefined,
+    );
+  };
+  if (recognition.kind === "refused") {
+    const refusal = recognitionRefused(recognition);
+    const hash = plainDepositHash(signedXdr);
+    return hash ? refuseDeposit(hash, checkFirst(refusal, hash)) : refuse(refusal);
+  }
   const { candidate } = recognition;
   const tx = parseControlTransaction(signedXdr);
-  evidence.txHash = tx.hash().toString("hex");
+  const submittedHash = tx.hash().toString("hex");
+  evidence.txHash = submittedHash;
   evidence.payer = tx.source;
+  const only = onlyCall(tx);
+  if (only?.contract === candidate.trigger.contract && only.method === "deposit")
+    return refuseDeposit(
+      submittedHash,
+      new SwapSubmissionRefusal(
+        "plain_deposit",
+        `This deployment takes protected swap payments only, not a plain deposit. If you already sent it yourself, check transaction ${submittedHash} before paying again. Otherwise prepare the payment again and sign the transaction it returns`,
+      ),
+    );
   const { row, intent } = await findSubmittedIntent(tx, candidate, evidence).catch(refuse);
   const { id, txHash } = row;
 
@@ -331,7 +371,7 @@ export async function submitSwapPayment(input: {
     // A simultaneous request claimed it meanwhile: it is on its way, not refused.
     if (!(await isUnsentSwapIntent(id)))
       return { txHash, network: env().STELLAR_NETWORK, status: "UNKNOWN" };
-    return refuse(notFoundRefusal(error, txHash));
+    return refuse(checkFirst(error, txHash, "It was not found on the network. "));
   };
 
   if (row.state === "PREPARED") {

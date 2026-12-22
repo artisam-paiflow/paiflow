@@ -33,6 +33,7 @@ import {
   native,
   otherContract,
   pay,
+  quoteSimulation,
   receive,
   swap,
   swapDeployment,
@@ -84,6 +85,7 @@ vi.mock("@/lib/env", async (original) => ({
 
 import { POST as prepareRoute } from "@/app/api/deployments/[id]/protected-swap/prepare/route";
 import { POST as submitRoute } from "@/app/api/deployments/[id]/protected-swap/submit/route";
+import { acquireWaitSlot } from "@/lib/api/v1/wait-slots";
 import { peekRateLimit, rateLimit } from "@/lib/rate-limit";
 import { buildProtectedSwapTransaction } from "@/lib/stellar/prepare-protected-swap";
 import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
@@ -209,7 +211,11 @@ async function expectRefused(
   const { error } = await json(response, expected.status ?? 422);
   // Only a refusal that looked the payment up may say what the network has.
   if (mock.rpc.getTransaction.mock.calls.length === 0)
-    expect(error.message).not.toMatch(/not found on the network|check transaction/i);
+    expect(error.message).not.toMatch(
+      expected.reason === "plain_deposit"
+        ? /not found on the network/i
+        : /not found on the network|check transaction/i,
+    );
   expect(error.fields?.check).toEqual(expected.check ? [expected.check] : undefined);
   if (expected.check)
     expect(error.message).toMatch(
@@ -850,7 +856,8 @@ describe("a preparation that cannot be protected stores and returns nothing", ()
     pipelineSnapshot[1]!.nodeId = "other";
     await use(protectedFixture, { pipelineSnapshot });
     await expectNotPrepared(await callPrepare(), 422, { check: "wiring" });
-    await expectRefused(await callSubmit(signedEnvelope()), { check: "wiring" });
+    const swapCall = signedEnvelope({ fn: "execute_swap_v1" });
+    await expectRefused(await callSubmit(swapCall), { check: "wiring" });
     expectNoRpc();
   });
   it("an RPC failure on the ledger read, without naming the endpoint", async () => {
@@ -866,6 +873,13 @@ describe("a preparation that cannot be protected stores and returns nothing", ()
         : healthy(tx),
     );
     await expectNotPrepared(await callPrepare(), 422, {});
+  });
+  it("an amount too small to swap", async () => {
+    mock.rpc.simulateTransaction.mockImplementation(async (tx: Transaction) =>
+      quoteSimulation(tx, 0n),
+    );
+    const error = await expectNotPrepared(await callPrepare({ amount: "1" }), 422, {});
+    expect(error.fields).toEqual({ amount: [error.message] });
   });
   it("a payer account that does not exist", async () => {
     const healthy = mock.rpc._getLedgerEntries.getMockImplementation()!;
@@ -1070,6 +1084,21 @@ describe("open to the public: what a stranger can and cannot do", () => {
     release();
     for (const response of await Promise.all(waiting))
       expect((await json(response)).data.status).toBe("SUCCESS");
+    // Their places are free again.
+    expect((await json(await callSubmit((await prepared()).signed, ""))).data.status).toBe(
+      "SUCCESS",
+    );
+  });
+  it("only this payer's requests on this deployment share those places", async () => {
+    mock.rpc.getTransaction.mockResolvedValue({ status: "SUCCESS", ledger: LEDGER + 5 });
+    const fill = (key: string) => Promise.all([1, 2, 3].map(() => acquireWaitSlot(key)));
+    const pay = async () =>
+      (await json(await callSubmit((await prepared()).signed, ""))).data.status;
+    for (const key of [`public-execution:${id}`, `public-execution:${id}:${OWNER}`, "undefined"])
+      await fill(key);
+    expect(await pay()).toBe("SUCCESS");
+    await fill(`public-execution:${id}:${PAYER.publicKey()}`);
+    expect(await pay()).toBe("PENDING");
   });
 });
 
@@ -1136,6 +1165,17 @@ describe("rate limits for each address", () => {
     await onNewDeployment(counted);
     await onNewDeployment(expectLimited);
     await json(await callPrepare({}, { ip: newIp() }));
+  });
+  it("every limit counts for 60 seconds", async () => {
+    await json(await junk(), 422);
+    await json(await callPrepare({ amount: "0" }), 422);
+    const keys = [`ip:${ip}`, `prepare-ip:${ip}`, `${id}:prepare:${ip}`, `${id}:submit:${ip}`];
+    const counts = () =>
+      Promise.all(keys.map(async (key) => (await peekRateLimit(`protected-swap:${key}`)).count));
+    vi.setSystemTime(NOW * 1000 + 60_000);
+    expect(await counts()).toEqual([2, 1, 1, 1]);
+    vi.setSystemTime(NOW * 1000 + 60_001);
+    expect(await counts()).toEqual([0, 0, 0, 0]);
   });
   it("forwarding headers that hold no address share one allowance", async () => {
     const forged = () => callPrepare({ amount: "0" }, { ip: randomBytes(6).toString("hex") });

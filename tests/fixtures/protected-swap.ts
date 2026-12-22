@@ -303,6 +303,132 @@ export const quoteSimulation = (tx: Transaction, amountOut: bigint) => ({
   },
 });
 
+/**
+ * RPC's answer to a call that reverts, in the shape testnet gives it: `error` holds the code
+ * alone, and the contracts that raised and passed it on are only in `events`, the origin first.
+ */
+export const revertedSimulation = (
+  code: number,
+  frames: Array<{
+    contract: string;
+    data?: xdr.ScVal;
+    type?: xdr.ContractEventType;
+    /** Its own error, if it is not the one the call failed with. */
+    code?: number;
+  }>,
+) => ({
+  _parsed: true as const,
+  id: "1",
+  latestLedger: QUOTE_LEDGER,
+  error: `HostError: Error(Contract, #${code})`,
+  events: frames.map(
+    ({ contract, data, type, code: own = code }) =>
+      new xdr.DiagnosticEvent({
+        inSuccessfulContractCall: false,
+        event: new xdr.ContractEvent({
+          ext: new xdr.ExtensionPoint(0),
+          contractId: StrKey.decodeContract(contract) as unknown as xdr.Hash,
+          type: type ?? xdr.ContractEventType.diagnostic(),
+          body: new xdr.ContractEventBody(
+            0,
+            new xdr.ContractEventV0({
+              topics: [
+                xdr.ScVal.scvSymbol("error"),
+                xdr.ScVal.scvError(xdr.ScError.sceContract(own)),
+              ],
+              data: data ?? xdr.ScVal.scvVoid(),
+            }),
+          ),
+        }),
+      }),
+  ),
+});
+type SwapParties = Record<"trigger" | "swapper" | "pay" | "payer", string>;
+/** Reverted swap simulations, and what preparation and submission must both say about each. */
+export const swapReverts: Array<
+  [string, (parties: SwapParties) => ReturnType<typeof revertedSimulation>, RegExp]
+> = (() => {
+  const outOfRange = xdr.ScVal.scvVec([
+    xdr.ScVal.scvString("resulting balance is not within the allowed range"),
+    i128(20_000_000n),
+    i128(10n),
+    i128((1n << 63n) - 1n),
+  ]);
+  const transfer = (from: string, to: string) =>
+    xdr.ScVal.scvVec([
+      xdr.ScVal.scvString("contract call failed"),
+      xdr.ScVal.scvSymbol("transfer"),
+      xdr.ScVal.scvVec([address(from), address(to), i128(BigInt(SWAP_AMOUNT))]),
+    ]);
+  return [
+    [
+      "an amount above the payer's balance",
+      ({ trigger }) => revertedSimulation(103, [{ contract: trigger }]),
+      /balance is too low for this amount/,
+    ],
+    [
+      "an amount that takes the payer below its reserve",
+      ({ trigger, payer }) =>
+        revertedSimulation(10, [
+          { contract: XLM_SAC, data: outOfRange },
+          { contract: trigger, data: transfer(payer, trigger) },
+        ]),
+      /must keep a small reserve of XLM/,
+    ],
+    [
+      "an XLM balance error that is not the payer's",
+      ({ trigger, swapper }) =>
+        revertedSimulation(10, [
+          { contract: XLM_SAC, data: outOfRange },
+          { contract: swapper, data: transfer(swapper, ROUTER) },
+          { contract: trigger },
+        ]),
+      /There isn't enough XLM to cover this transfer/,
+    ],
+    [
+      "the same code from another token",
+      ({ trigger, swapper, payer }) =>
+        revertedSimulation(10, [
+          { contract: USDC_SAC, data: outOfRange },
+          { contract: swapper, data: transfer(payer, trigger) },
+          { contract: trigger },
+        ]),
+      /There isn't enough USDC to cover this transfer/,
+    ],
+    [
+      "a pool that pays too little",
+      ({ trigger, swapper }) =>
+        revertedSimulation(507, [
+          { contract: ROUTER },
+          { contract: swapper },
+          { contract: trigger },
+        ]),
+      /Soroswap would return less/,
+    ],
+    [
+      "the trigger's number raised by the Pay contract",
+      ({ trigger, swapper, pay }) =>
+        revertedSimulation(103, [{ contract: pay }, { contract: swapper }, { contract: trigger }]),
+      /error #103/,
+    ],
+    [
+      "an earlier error that was not what failed the call",
+      ({ trigger }) =>
+        revertedSimulation(103, [{ contract: ROUTER, code: 507 }, { contract: trigger }]),
+      /balance is too low for this amount/,
+    ],
+    [
+      "a contract that only publishes something like an error",
+      ({ trigger, pay }) =>
+        revertedSimulation(103, [
+          { contract: trigger, type: xdr.ContractEventType.contract() },
+          { contract: pay },
+        ]),
+      /error #103/,
+    ],
+  ];
+})();
+
 /** A copy of a transaction with one thing in its envelope changed. */
 export function altered(tx: Transaction, change: (raw: xdr.Transaction) => void): Transaction {
   const envelope = xdr.TransactionEnvelope.fromXDR(tx.toEnvelope().toXDR());

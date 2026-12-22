@@ -149,6 +149,12 @@ describe("createSwapIntent", () => {
     await refused({ unsignedXdr: tx.toXDR() }).toMatchObject({ code: "VALIDATION" });
     expect(mock.create).not.toHaveBeenCalled();
   });
+  it.each([1, 60])("accepts a maxTime %i seconds away", async (seconds) => {
+    const intent = { ...prepared.intent, maxTime: String(NOW + seconds) };
+    const tx = await buildProtectedSwapTransaction(intent, new Account(payer.publicKey(), "41"));
+    await createSwapIntent({ deployment: row(), intent, unsignedXdr: tx.toXDR() });
+    expect(mock.create).toHaveBeenCalledTimes(1);
+  });
   it.each([
     ["already past", 0],
     ["more than 60 seconds away", 61],
