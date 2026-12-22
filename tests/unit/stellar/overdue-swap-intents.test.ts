@@ -8,7 +8,6 @@ import { scratchDatabase } from "@/tests/helpers/scratch-database";
 const mock = vi.hoisted(() => ({
   client: null as unknown as PrismaClient,
   error: vi.fn(),
-  warn: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({
   db: new Proxy(
@@ -21,7 +20,7 @@ vi.mock("@/lib/db", () => ({
     },
   ),
 }));
-vi.mock("@/lib/log", () => ({ log: { error: mock.error, warn: mock.warn, info: vi.fn() } }));
+vi.mock("@/lib/log", () => ({ log: { error: mock.error } }));
 
 import {
   BACKLOG_ALERT_INTERVAL_MS,
@@ -175,10 +174,15 @@ describe("overdue swap intents", () => {
     });
     expect(await checkOverdueSwapIntents({ budgetMs: 100 })).toMatchObject({ overdue: 1 });
   });
-  it("a failing check does not throw, and logs no query or address", async () => {
+  it("a failing check does not throw, and logs an error once an hour, with no query or address", async () => {
+    await intent(2 * DAY);
+    await checkOverdueSwapIntents();
+    mock.error.mockClear();
     vi.spyOn(db, "$transaction").mockRejectedValue(new Error(`relation missing ${payer}`));
-    expect(await checkOverdueSwapIntents()).toEqual({ unavailable: true });
-    expect(mock.warn).toHaveBeenCalledExactlyOnceWith(
+    // The backlog logged just before does not hide it.
+    for (let i = 0; i < 2; i++)
+      expect(await checkOverdueSwapIntents()).toEqual({ unavailable: true });
+    expect(mock.error).toHaveBeenCalledExactlyOnceWith(
       { code: "SWAP_INTENT_BACKLOG_CHECK_FAILED", error: "Error" },
       expect.any(String),
     );

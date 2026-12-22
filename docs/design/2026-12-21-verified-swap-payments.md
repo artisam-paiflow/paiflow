@@ -605,9 +605,9 @@ too. A `RETIRED` deployment has none, because an open intent prevents that state
   the cron still answers 200, because cron-job.org stops calling a job that keeps failing. Someone
   must watch the logs for both codes named here, or a log alert must be set up outside the app.
 - It is one query, which uses an existing index while few intents are open: 7 ms with 300,000
-  closed ones. With 300,000 open ones it took 0.2 to 1.8 s. It is given up after 2 s, so it cannot
-  hold up the cron; that, or any other failure, logs `SWAP_INTENT_BACKLOG_CHECK_FAILED` and
-  returns `{ unavailable: true }`. If the cron does not run at all, nothing is reported.
+  closed ones. With 300,000 open ones it took 0.2 to 1.8 s. The query is given up after 2 s, so it
+  cannot hold up the cron; that, or any other failure, returns `{ unavailable: true }` and logs an
+  error with code `SWAP_INTENT_BACKLOG_CHECK_FAILED`, also at most once an hour. If the cron does not run at all, nothing is reported.
 
 A resubmission of the exact signed transaction can record a landed result before this batch does
 (decision 16). The batch never expires by timeout alone, never submits, and runs every minute,

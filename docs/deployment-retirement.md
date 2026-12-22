@@ -114,7 +114,10 @@ under the admission lock only when coverage and all settlement obligations are v
 An unsent swap payment (`swap.execute`) blocks retirement until the same cron proves that it can
 never land, which needs RPC history of about 7 days. The log code `SWAP_INTENT_BACKLOG` means the
 oldest is more than a day overdue: act before it is 7 days old. The code
-`SWAP_INTENT_BACKLOG_CHECK_FAILED` on every run means that the backlog is not being watched.
+`SWAP_INTENT_BACKLOG_CHECK_FAILED` means that the check itself failed. Once can be a passing database
+problem. If it repeats, the backlog is not being watched; if `SWAP_INTENT_BACKLOG` came before it,
+the backlog may have grown too large to count in 2 seconds, so treat it as a backlog. Each code is
+logged at most once an hour.
 
 Compare the cron's JSON over several runs, because a row that fails is left out for a minute and
 then tried again:
@@ -122,8 +125,10 @@ then tried again:
 - `expiredSwapIntents.failed` is high in some runs and `closed` stays near 0: RPC is unavailable, or
   its history does not cover the period. Fix the RPC provider.
 - `closed` is high and `overdueSwapIntents.overdue` still grows: payments are prepared faster than
-  they are closed. Find and block the source at the edge, or raise `reconcileExpiredSwapIntents` in
-  `lib/cron/config.ts` after checking the RPC provider's limits.
+  they are closed. Find the source in the edge's request logs (the app stores no address for a
+  successful preparation) and block it there. To close more in each run, raise `concurrency` or
+  `budgetMs` of `reconcileExpiredSwapIntents` in `lib/cron/config.ts`, after checking the RPC
+  provider's limits and the cron's total time. A larger `batch` alone does nothing.
 - Both stay at 0 for several runs: the overdue intents may belong to a RETIRING deployment, which
   closes at most 20 a pass itself. Check its `serviceState` and `retirementBlocker`.
 
