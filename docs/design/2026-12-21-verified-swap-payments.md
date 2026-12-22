@@ -119,10 +119,11 @@ added after that.
     shape, was rejected: it adds an RPC read to every deposit into an old Swap → Pay deployment
     and makes those deposits fail when RPC is down, which they do not today.
 14. **No cap on open swap intents per payer** (owner, 2026-12-22). `createSwapIntent` has no
-    open-intent limit. The bounds are the per-IP rate limits and the expiry cron, which closes an
-    unsent intent once `allowanceHasExpired` proves it. A cap was rejected because preparing is
-    public and unsigned: anyone could fill the cap in a payer's name and block that payer from
-    paying.
+    open-intent limit. The bounds are the rate limits (per IP on the app routes, per token on the
+    API) and the expiry cron, which closes an unsent intent once `allowanceHasExpired` proves it.
+    A cap was rejected because preparing is public and unsigned: anyone could fill the cap in a
+    payer's name and block that payer from paying. Accepted consequence: anyone can also create
+    open intents within those limits, and an open intent blocks retirement until it is reconciled.
 15. **Headroom at preparation** (owner, 2026-12-22). The prepared transaction declares more than
     its simulation asked for: the simulation runs with an instruction leeway of 1 000 000, and the
     declared resource fee is the simulated `minResourceFee` plus 5%, rounded up. The submission
