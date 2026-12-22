@@ -729,6 +729,9 @@ The existing `trigger` and `submit-trigger` routes and the trigger page are unch
   transaction, so a retry after an unanswered or refused send said `PENDING`. For `swap.execute`
   only the recorded acceptance counts now, so the retry says `UNKNOWN` or `REJECTED`, as on the
   API path.
+- Reading the status of a sent swap costs an RPC lookup from an allowance of 60 a minute that a
+  whole deployment shares, API tokens included. A resubmission with no token counts for its own
+  transaction instead, so a stranger cannot use up the lookups that others depend on.
 
 ### Audit
 

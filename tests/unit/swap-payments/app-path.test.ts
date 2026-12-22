@@ -2,8 +2,8 @@
  * Protected swaps on the public app routes, `POST /api/deployments/:id/protected-swap/prepare`
  * and `…/submit` (#1334). The routes, their service admission, rate limits, intent storage, claim
  * and audit run for real against PostgreSQL; only the RPC client is mocked. A refusal test changes
- * one thing, so the check it is named after is the only one that can catch it. SOW §6.1 D2, app
- * path. The API path has the same cases in `api-path.test.ts`.
+ * one thing and is named after the first check that catches it. SOW §6.1 D2, app path. The API
+ * path has the same cases in `api-path.test.ts`.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import {
@@ -86,6 +86,7 @@ import { POST as prepareRoute } from "@/app/api/deployments/[id]/protected-swap/
 import { POST as submitRoute } from "@/app/api/deployments/[id]/protected-swap/submit/route";
 import { buildProtectedSwapTransaction } from "@/lib/stellar/prepare-protected-swap";
 import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
+import { getTransactionStatus } from "@/lib/api/v1/transaction-status";
 import { SwapIntentSchema, type SwapIntent } from "@/lib/swap-payments/schema";
 import { submitSwapPayment } from "@/lib/swap-payments/service";
 
@@ -1020,6 +1021,24 @@ describe("open to the public: what a stranger can and cannot do", () => {
     const { signed } = await prepared();
     expect((await json(await callSubmit(signed))).data.status).toBe("PENDING");
   });
+  it("resubmitting a sent payment does not use up anyone else's status lookups", async () => {
+    const [mine, theirs] = [await prepared(), await prepared()];
+    await json(await callSubmit(mine.signed));
+    await json(await callSubmit(theirs.signed));
+    // 60 lookups a minute for one transaction, from as many addresses as it takes.
+    for (let i = 0; i < 60; i++)
+      await json(await callSubmit(mine.signed, "?wait=false", {}, { ip: newIp() }));
+    mock.rpc.getTransaction.mockClear();
+    await json(await callSubmit(mine.signed, "?wait=false", {}, { ip: newIp() }), 429);
+    expect(mock.rpc.getTransaction).not.toHaveBeenCalled();
+    expect((await json(await callSubmit(theirs.signed))).data.status).toBe("PENDING");
+    // What an API token reads.
+    const deployment = await db.deployment.findUniqueOrThrow({ where: { id } });
+    for (const { row } of [mine, theirs])
+      expect(await getTransactionStatus(deployment, row.txHash!)).toMatchObject({
+        status: "PENDING",
+      });
+  });
   it("a fourth waiting request for one payer is answered at once", async () => {
     const payments = [];
     for (let i = 0; i < 4; i++) payments.push(await prepared());
@@ -1079,7 +1098,7 @@ describe("rate limits for each address", () => {
     await expectLimited(await callPrepare());
     await json(await callPrepare({}, { ip: newIp() }));
   });
-  it("made-up forwarding headers share one allowance", async () => {
+  it("forwarding headers that hold no address share one allowance", async () => {
     const forged = () => callPrepare({ amount: "0" }, { ip: randomBytes(6).toString("hex") });
     for (let i = 0; i < 12; i++) await json(await forged(), 422);
     await expectLimited(await forged());
