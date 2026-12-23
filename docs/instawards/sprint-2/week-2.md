@@ -17,8 +17,9 @@ server routes and through the developer API.
   the minimum USDC, the expiry, the time limit, the contracts and the recipient.
 - **Checked before signing.** The prepared transaction is returned only if it encodes that intent in every field,
   and the deployed Pay contract pays the expected recipient.
-- **Checked again before sending.** An altered field is refused with a message that names the failed check. A
-  protected swap that Paiflow never prepared is refused as having no matching intent. Neither reaches Stellar RPC.
+- **Checked again before sending.** An altered amount, token, minimum, expiry, time limit or authorization is refused
+  with a message that names the failed check. Anything else that is not the prepared transaction, or that Paiflow never
+  prepared, is refused with the reason. None of these reaches Stellar RPC.
   The deployed contracts are then read again and the signed transaction is simulated, before it is sent once.
 - **The developer API is protected by default.** A deployment that supports protected swaps no longer accepts a plain
   `deposit` there. Until now the API's deposit path stored no intent at all.
