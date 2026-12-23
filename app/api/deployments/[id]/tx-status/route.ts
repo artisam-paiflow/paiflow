@@ -9,6 +9,7 @@ import { deploymentServiceRoute } from "@/lib/deployments/service-route";
 import { recordTransactionOutcome } from "@/lib/analytics/outcomes";
 import { sorobanRpc } from "@/lib/stellar/client";
 import { AppError, withErrorHandler } from "@/lib/errors";
+import { walletSubmissionHasExpired } from "@/lib/stellar/wallet-submission-expiry";
 import { invalidateDashboardBalances } from "@/lib/stellar/dashboard-balance-cache";
 import { audit, wasTxSubmittedFor } from "@/lib/audit";
 import { enforceRateLimit, clientIp } from "@/lib/rate-limit";
@@ -340,6 +341,11 @@ async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
         data: { status: "FAILED", txHash, errorMessage: "Transaction failed on the network" },
       });
     }
+
+    // Absence alone proves nothing. Only a closed ledger past the prepared time limit,
+    // with history covering the whole window, lets a payer safely start again.
+    if (got.status === "NOT_FOUND" && (await walletSubmissionHasExpired(id, txHash)))
+      return NextResponse.json({ data: { status: "EXPIRED", txHash } });
 
     // NOT_FOUND or other intermediate states → still pending
     return NextResponse.json({ data: { status: "PENDING", txHash } });

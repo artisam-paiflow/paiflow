@@ -13,6 +13,7 @@ import {
   walletConnectIdentity,
 } from "@/components/deploy/wallet-connect-connection";
 import type { WalletConnectClient } from "@/components/deploy/wallet-kit";
+import { isExplicitSigningRejection } from "@/lib/wallet-signing-recovery";
 const signer = Keypair.random();
 const other = Keypair.random();
 const address = signer.publicKey();
@@ -164,5 +165,18 @@ describe("exact approved WalletConnect signing", () => {
     expect(
       TransactionBuilder.fromXDR(result.signedTxXdr, Networks.TESTNET).signatures,
     ).toHaveLength(2);
+  });
+
+  it.each([
+    [{ code: 5000, message: "User rejected" }, true],
+    [{ code: 5001, message: "Unsupported chain" }, false],
+    [new Error("Request expired"), false],
+    [undefined, false],
+  ])("treats only the wallet's own refusal as a rejection: %j", async (error, rejected) => {
+    request.mockRejectedValue(error);
+    const caught: unknown = await connection()
+      .signTransaction(original().toXDR(), { address, networkPassphrase: Networks.TESTNET })
+      .catch((reason: unknown) => reason);
+    expect(isExplicitSigningRejection(caught)).toBe(rejected);
   });
 });

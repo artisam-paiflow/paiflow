@@ -113,6 +113,14 @@ export default function ContractCallButton({
       // This controller deliberately belongs to no view. A changed action or
       // unmount must not discard an irreversible dispatch's hash or outcome.
       const outcome = await pollTxStatus(deploymentId, saved.txHash);
+      if (outcome.status === "EXPIRED") {
+        clearPendingContractCall(pendingKey, saved.txHash);
+        if (isCurrentView()) {
+          setStatusMessage(null);
+          toast.info("That request expired and never went through. You can safely try again.");
+        }
+        return;
+      }
       if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED") {
         throw new Error("Transaction finality is unknown.");
       }
