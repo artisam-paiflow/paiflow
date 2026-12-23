@@ -46,9 +46,11 @@ which come with D3, and they do **not** count towards the usage metrics in SOW Â
 - **Printed errors.** Four older tests in 06 cause a database error on purpose and print it. The printed text is in
   07 only; the tests pass.
 
-The command, from the repository root:
+The commands, from the repository root, after `pnpm install`. Set `DATABASE_URL` to an **empty, disposable** local
+PostgreSQL first: the tests delete rows. The migration step creates the tables they need.
 
 ```bash
+pnpm exec prisma migrate deploy
 pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit \
   --outputFile.junit=junit.xml \
   tests/unit/swap-payments \
