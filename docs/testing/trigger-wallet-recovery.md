@@ -30,6 +30,11 @@ visible action and expire after two minutes. Legacy, mismatched, or ambiguous
 hints require reconnecting without automatically preparing/signing the old action.
 Removing a pairing hint never removes a financial pending record.
 
+Other signing screens (deploy, contract controls, configuration, hosted payments and
+flow templates) use the same named wallet links on phones (#1356). WalletConnect's own
+sheet opens a generic `wc:` link, which Freighter for Android doesn't answer, so it is
+only a fallback for other wallets and for scanning a QR code from a second device.
+
 Once the marker is saved and submission dispatched, UI cancellation cannot cancel
 that write, replace its hash from an HTTP response, or erase unknown finality.
 Read-only polling starts without waiting for the submit response and outlives the
