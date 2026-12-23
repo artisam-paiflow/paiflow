@@ -52,6 +52,13 @@ describe("pollTxStatus", () => {
       errorMessage: "Approval expired without confirmation",
     });
   });
+  it("resolves EXPIRED without reporting a poll failure", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ status: "EXPIRED" }));
+    const outcome = settle(pollTxStatus(DEPLOYMENT_ID, TX_HASH));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect((await outcome).value).toEqual({ status: "EXPIRED" });
+    expect(track).not.toHaveBeenCalled();
+  });
   it("resolves SUCCESS and asks for the right transaction", async () => {
     fetchMock.mockResolvedValueOnce(ok({ status: "PENDING" }));
     fetchMock.mockResolvedValueOnce(ok({ status: "SUCCESS" }));

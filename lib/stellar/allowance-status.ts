@@ -2,7 +2,14 @@ import "server-only";
 import { AppError } from "@/lib/errors";
 import { sorobanRpc } from "./client";
 
-type ExpirySubject = { txHash: string; maxTime: string; preparationLedger?: number };
+type ExpirySubject = {
+  txHash: string;
+  maxTime: string;
+  preparationLedger?: number;
+  /** Unix seconds at which the envelope was recorded, before anyone could sign it. Used only
+   * when no preparation ledger was stored. */
+  preparedAt?: bigint;
+};
 /** A ledger the network has closed. Read it before the lookup it is used to judge. */
 export type ClosedLedger = { sequence: number; closeTime: bigint };
 /** `OPEN`: the network's own clock has not passed `maxTime` yet, so nothing is known. */
@@ -30,7 +37,7 @@ export async function readLatestLedger(): Promise<ClosedLedger> {
 }
 
 /** The newest ledger, with its close time read back by its sequence. */
-async function readBackLatestLedger(): Promise<ClosedLedger> {
+export async function readBackLatestLedger(): Promise<ClosedLedger> {
   const server = sorobanRpc();
   const { sequence } = await server.getLatestLedger();
   if (!validSequence(sequence)) throw new Error("Invalid latest ledger");
@@ -40,6 +47,13 @@ async function readBackLatestLedger(): Promise<ClosedLedger> {
   });
   if (ledgers[0]?.sequence !== sequence) throw new Error("Invalid latest ledger");
   return closedLedger(sequence, ledgers[0].ledgerCloseTime);
+}
+
+/** Whether the lookup's retained history reaches back to before the envelope existed. */
+function coversPreparation(tx: ExpirySubject, oldestLedger: number, oldestCloseTime: string) {
+  if (tx.preparationLedger !== undefined)
+    return validSequence(tx.preparationLedger) && oldestLedger <= tx.preparationLedger;
+  return tx.preparedAt !== undefined && BigInt(oldestCloseTime) <= tx.preparedAt;
 }
 
 /**
@@ -59,12 +73,11 @@ export async function lookUpExpiry(tx: ExpirySubject, closed: ClosedLedger): Pro
   // Legacy intents without a preparation bound must retain unknown finality.
   if (
     final.status !== "NOT_FOUND" ||
-    !validSequence(tx.preparationLedger) ||
     !validSequence(final.latestLedger) ||
     !validSequence(final.oldestLedger) ||
     !validTime(final.latestLedgerCloseTime) ||
     !validTime(final.oldestLedgerCloseTime) ||
-    final.oldestLedger > tx.preparationLedger ||
+    !coversPreparation(tx, final.oldestLedger, final.oldestLedgerCloseTime) ||
     final.latestLedger < closed.sequence ||
     final.latestLedger < final.oldestLedger ||
     BigInt(final.latestLedgerCloseTime) < closed.closeTime ||

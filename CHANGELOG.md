@@ -11,6 +11,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   and a new `es-toolkit` 1.53.1+ override
   ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)).
 
+- A payment that expires before it is signed no longer blocks the payment page in
+  that browser for good (#1357). `tx-status` can now answer `EXPIRED`, only when the
+  network proves the transaction can never land, and the payer can then try again.
+  Pressing Cancel in a WalletConnect wallet also frees the page at once.
+
 - `cron/reconcile-transactions` closes abandoned swap payments faster (#1334,
   Sprint 2 D2): about 60 a run instead of about 10, in the same 2-second
   budget. It reads the network's latest ledger once a run and then makes one
