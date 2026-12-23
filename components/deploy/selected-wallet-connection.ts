@@ -2,9 +2,41 @@ import type { WalletKit } from "./wallet-kit";
 import { selectWallet } from "./select-wallet";
 import { walletConnectConnection } from "./wallet-connect-connection";
 import { pairWalletConnect } from "./wallet-connect-pairing";
+import { createMobileWalletPicker, showSigningPrompt } from "./mobile-wallet-picker";
 
 export function assertWalletAttemptActive(signal: AbortSignal): void {
   signal.throwIfAborted();
+}
+
+/**
+ * WalletConnect's own Android sheet opens a generic `wc:` link, which Freighter doesn't answer
+ * (#1356). Offer the supported wallets by name and open each through its own link.
+ */
+async function connectMobileWallet(
+  shared: WalletKit,
+  network: "testnet" | "mainnet",
+  signal: AbortSignal,
+) {
+  if (!shared.client || !shared.modal) throw new Error("WalletConnect is not configured.");
+  const picker = createMobileWalletPicker(shared.modal);
+  const approved = await pairWalletConnect(shared.client, picker, network, signal);
+  assertWalletAttemptActive(signal);
+  if (!approved) return null;
+  const connection = walletConnectConnection(shared.client, network, approved, signal);
+  const walletId = picker.selectedWalletId();
+  if (!walletId) return connection;
+  return {
+    ...connection,
+    walletId,
+    signTransaction: async (...args: Parameters<typeof connection.signTransaction>) => {
+      const close = showSigningPrompt(walletId, signal);
+      try {
+        return await connection.signTransaction(...args);
+      } finally {
+        close();
+      }
+    },
+  };
 }
 
 /** Pin the selected connection instead of SWK 1.x's account-based topic search. */
@@ -14,6 +46,7 @@ export async function connectSelectedWallet(
   signal: AbortSignal,
 ) {
   assertWalletAttemptActive(signal);
+  if (shared.mobile) return connectMobileWallet(shared, network, signal);
   const wallet = await selectWallet(shared.kit, signal);
   assertWalletAttemptActive(signal);
   if (!wallet) return null;

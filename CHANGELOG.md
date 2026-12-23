@@ -5,6 +5,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix signing on Android phones outside the payment page (#1356): deploys and the
+  other wallet screens now list Freighter, LOBSTR and xBull by name and open the
+  chosen app directly. Before, they sent a generic link that Freighter doesn't
+  answer. While the wallet holds a request, the page shows a button back to it.
+
 - Fix two `pnpm audit` advisories in the wallet and Stellar SDK dependencies by
   raising transitive overrides: `axios` 1.21.0+
   ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc))

@@ -5,13 +5,17 @@ import type { WalletConnectClient } from "./wallet-kit";
 
 // WCmodal 2.x has one global controller, even across different modal instances.
 // Never allow one surface's cleanup to close another surface's QR.
+export type PairingSurface = Pick<
+  WalletConnectModal,
+  "openModal" | "closeModal" | "subscribeModal"
+>;
 let active: object | undefined;
 const acceptedTopics = new WeakMap<WalletConnectClient, Set<string>>();
 
 /** Own the QR lifecycle rather than SWK 1.x's uncancellable approval() handler. */
 export function pairWalletConnect(
   client: WalletConnectClient,
-  modal: WalletConnectModal,
+  modal: PairingSurface,
   network: "testnet" | "mainnet",
   signal: AbortSignal,
 ): Promise<ApprovedWalletConnection | null> {
