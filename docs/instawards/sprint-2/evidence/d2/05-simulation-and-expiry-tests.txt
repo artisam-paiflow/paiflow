@@ -1,0 +1,89 @@
+# Simulation of the signed transaction before sending, and closing expired intents
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 21 test files in README.md>
+# Commit 77c26c53 (public 37931c1a, the same tree), clean checkout. 23 December 2026, 09:34 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC is mocked: no network, no transaction.
+# Whole run: 21 test files passed, 1,108 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 77 tests passed.
+
+## tests/unit/stellar/signed-swap-simulation.test.ts: 31 passed
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: the signed transaction as it stands > passes unchanged, checking its own authorization and asking for no leeway 18ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: the signed transaction as it stands > passes when it needs less than it declares 5ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: preparation's headroom, with the figures measured on testnet > passes a payment prepared with headroom 5ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: preparation's headroom, with the figures measured on testnet > still refuses one that declares only what the recording simulation asked for 7ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: preparation's headroom, with the figures measured on testnet > passes a need of exactly the declared instructions and resource fee 4ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a failing simulation, with the contract's reason 5ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > an amount above the payer's balance 4ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > an amount that takes the payer below its reserve 5ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > an XLM balance error that is not the payer's 4ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > the same code from another token 12ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a pool that pays too little 4ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > the trigger's number raised by the Pay contract 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > an earlier error that was not what failed the call 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a contract that only publishes something like an error 2ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > an answer that needs a restore first 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > an archived entry the transaction does not declare as restored 7ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a read outside its footprint 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a write outside its footprint 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a write to an entry it only declares as read 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > one more instruction 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > one more disk read byte 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > one more write byte 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a read of an entry it declares as written is not a shortfall 2ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a resource fee one stroop above the declared one 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a transaction fee that does not cover the resource fee 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: refused by name > a transaction that declares no resources 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: could not run > an RPC error is UPSTREAM_RPC, names the check and hides upstream text 5ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: could not run > an answer with no result is UPSTREAM_RPC, never a pass 4ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: could not run > an answer with no resource fee is UPSTREAM_RPC, never a pass 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: could not run > an answer with a malformed resource fee is UPSTREAM_RPC, never a pass 3ms
+✓ |node| tests/unit/stellar/signed-swap-simulation.test.ts > simulation: could not run > an answer with no transaction data is UPSTREAM_RPC, never a pass 2ms
+
+## tests/unit/stellar/reconcile-expired-swap-intents.test.ts: 31 passed
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > expires a PREPARED intent once the ledger proves it never landed, and never sends 74ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > expires a SUBMITTING intent once the ledger proves it never landed, and never sends 48ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > leaves the intent as it is when the network's clock has not passed maxTime 127ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > leaves the intent as it is when RPC history starts after the preparation 70ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > leaves the intent as it is when the lookup server is behind maxTime 42ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > leaves the intent as it is when the lookup server is behind the ledger read before it 45ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > leaves the intent as it is when RPC fails 45ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > records the real result of a transaction that landed: SUCCESS 62ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > records the real result of a transaction that landed: FAILED 52ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > one bad row does not stop the batch 50ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > another connection holds a deployment's lock > before the check: that row fails and is retried, and the batch does not wait for it 706ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > another connection holds a deployment's lock > after the lookup: no expiry is recorded without the lock 574ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > another connection holds a deployment's lock > just after an expiry is recorded: nothing about it is left unfinished 275ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > another connection holds a deployment's lock > every other caller still waits for it 643ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > reads the ledger once, before every lookup, then makes one call a row 154ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > a row the network's clock has not passed waits, without a lookup, while others close 63ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > changes nothing, and does not throw, when the ledger read fails 23ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > changes nothing, and does not throw, when the ledger read has no close time 12ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > the ledger read gets no more time than the batch has 40ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > never replaces a result recorded while the lookup was running 97ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > does not select another action 14ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > does not select an unexpired intent 10ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > does not select a finished intent 21ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > does not select an intent checked a moment ago 22ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > does not select a retiring deployment, which reconciles its own 17ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > does not select another network 12ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > takes the longest-waiting rows first, up to the batch and time limits 59ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > a retiring deployment's row does not use up the batch 79ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > two overlapping runs check a row once 66ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > checks several rows at once, up to the concurrency limit, each with its own RPC limit 324ms
+✓ |node| tests/unit/stellar/reconcile-expired-swap-intents.test.ts > expiry batch for swap intents > a retiring deployment closes its own swap intent, and keeps it 218ms
+
+## tests/unit/stellar/overdue-swap-intents.test.ts: 15 passed
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > none open, or none past its maxTime yet: nothing to report 33ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > the oldest exactly a day overdue: reported, no alert 23ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > the oldest a second over a day overdue: an error with the count and age, and no address 27ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > counts a PREPARED intent 10ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > counts a SUBMITTING intent 8ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > counts a retiring deployment's intent, which the expiry batch does not select 13ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > ignores another action 10ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > ignores another network 9ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > ignores an expired intent 11ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > ignores a paid intent 8ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > ignores a failed intent 12ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > logs the same backlog once an hour, and reports it every time 25ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > a row whose maxTime is not a number does not break the check 48ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > a query that takes too long is given up, so the cron goes on 154ms
+✓ |node| tests/unit/stellar/overdue-swap-intents.test.ts > overdue swap intents > a failing check does not throw, and logs an error once an hour, with no query or address 12ms

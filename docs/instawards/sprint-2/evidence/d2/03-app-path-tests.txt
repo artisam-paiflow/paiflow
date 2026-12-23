@@ -1,0 +1,132 @@
+# The app path: POST /api/deployments/:id/protected-swap/prepare and …/submit
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 21 test files in README.md>
+# Commit 77c26c53 (public 37931c1a, the same tree), clean checkout. 23 December 2026, 09:34 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC is mocked: no network, no transaction.
+# Whole run: 21 test files passed, 1,108 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 122 tests passed.
+
+## tests/unit/swap-payments/app-path.test.ts: 113 passed
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > wait=true, the default: sends the prepared transaction and returns its result 306ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > wait=false: answers PENDING once the network has it 183ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > wait=true: reports a payment that failed on-chain 277ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > re-reads the contracts, then simulates the signed bytes, then sends 166ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > returns only the unsigned transaction, its network and its expiry 50ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > records the send as a trigger payment with no user and no token 150ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > prepare, sign, submit, with no login and no token > two open intents for one payer can both be paid 324ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > no stored intent: refused with no RPC call at all > a well-formed swap payment Paiflow never prepared 86ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > no stored intent: refused with no RPC call at all > another nonce 104ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another deployment 99ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another payer 66ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another action 81ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another network 82ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > amount: a different XLM amount 93ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > tokens: a different input token 64ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > tokens: a different output token 72ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > minimum: a min_out one stroop lower 96ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > expiry: a later expires_at_ledger 105ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > time_bounds: a later maxTime 94ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > auth: an authorization without the nested transfer 92ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > envelope: a raised fee 95ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > envelope: an added memo 119ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > envelope: another sequence number 105ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > expiry: altered and expired 91ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the payer's signature: refused with no RPC call > unsigned 107ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the payer's signature: refused with no RPC call > signed by another key 74ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the payer's signature: refused with no RPC call > signed for another network 104ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the payer's signature: refused with no RPC call > expiry: the prepared transaction, unsigned and expired 106ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the payer's signature: refused with no RPC call > expiry: the prepared transaction, signed by another key and expired 104ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > not a protected swap payment: refused with no RPC call > a plain deposit into this deployment's trigger 52ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > not a protected swap payment: refused with no RPC call > another function of the trigger 41ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > not a protected swap payment: refused with no RPC call > the prepared call sent to another contract 122ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > not a protected swap payment: refused with no RPC call > the prepared call with a second operation 68ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > wiring: the live swapper no longer runs the trusted code 156ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > recipient: the live Pay contract pays someone else 194ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: a failing simulation 147ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: a resource shortfall 147ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: a fee shortfall 133ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > an RPC failure in the wiring and recipient checks is an error, not a refusal 177ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > an RPC failure in the simulation check is an error, not a refusal 139ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: a payment the payer broadcast is reported with its result, SUCCESS 218ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: a payment the payer broadcast is reported with its result, FAILED 264ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: a payment the payer broadcast is reported with its result, SUCCESS 181ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: a payment the payer broadcast is reported with its result, FAILED 154ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: a payment the payer broadcast is reported with its result, SUCCESS 152ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: a payment the payer broadcast is reported with its result, FAILED 148ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: a payment the payer broadcast is reported with its result, SUCCESS 216ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: a payment the payer broadcast is reported with its result, FAILED 257ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: a payment the payer broadcast is reported with its result, SUCCESS 188ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: a payment the payer broadcast is reported with its result, FAILED 174ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: a payment the network does not have is refused by name, with its hash 70ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: a payment the network does not have is refused by name, with its hash 95ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: a payment the network does not have is refused by name, with its hash 67ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: a payment the network does not have is refused by name, with its hash 79ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: a payment the network does not have is refused by name, with its hash 70ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: when the lookup fails, the result is unconfirmed and not refused 65ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: when the lookup fails, the result is unconfirmed and not refused 60ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: when the lookup fails, the result is unconfirmed and not refused 81ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: when the lookup fails, the result is unconfirmed and not refused 63ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: when the lookup fails, the result is unconfirmed and not refused 78ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > a deployment that closes meanwhile: a landed payment is still reported 127ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > a deployment that closes meanwhile: a payment not found is refused with its hash 68ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > already sent: one send, however often it is submitted > returns the stored status without re-checking or simulating 383ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > already sent: one send, however often it is submitted > submitted on the app and API paths at once, it is sent once 191ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > already sent: one send, however often it is submitted > a retry after a send with no answer says UNKNOWN again, not PENDING, and does not send 421ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > already sent: one send, however often it is submitted > a retry after a send that the network refused says REJECTED again, not PENDING, and does not send 361ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > already sent: one send, however often it is submitted > a retry after the network accepted it says PENDING until it lands 135ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > already sent: one send, however often it is submitted > another transaction with a sent payment's nonce is refused, not sent 108ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > wiring: a live contract that does not run the trusted code 25ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > recipient: a live Pay contract that pays someone else 25ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > wiring: a deployment record that does not match its flow, with no RPC call 53ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > an RPC failure on the ledger read, without naming the endpoint 32ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > a simulation that reverts 28ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > an amount too small to swap 35ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a preparation that cannot be protected stores and returns nothing > a payer account that does not exist 30ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > Receive -> Pay: no RPC call, no row 74ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > an old swap deployment: no RPC call, no row 86ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > a swap deployment whose trigger build is unknown: no RPC call, no row 88ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > Swap -> Split: no RPC call, no row 90ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > Swap -> Pay -> Pay: no RPC call, no row 76ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > policy-v1: no RPC call, no row 85ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a deployment that does not take protected swaps is refused on both routes > conditional (version 2): no RPC call, no row 77ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > an unknown, unconfirmed or other-network deployment: one answer that tells nothing 193ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > a deployment being retired takes no new request 37ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses no amount and stores nothing 30ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a zero amount and stores nothing 27ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a negative amount and stores nothing 26ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a decimal amount and stores nothing 25ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses an amount that is a number and stores nothing 25ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses an amount above i128 and stores nothing 28ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a megabyte of digits and stores nothing 29ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a contract as payer and stores nothing 22ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a muxed payer and stores nothing 19ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > prepare refuses a minimum of the caller's own, which is D3's and stores nothing 27ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > submit refuses an envelope over the size limit and stores nothing 30ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > submit refuses text that is not an envelope and stores nothing 32ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > submit refuses an intent id and stores nothing 24ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > submit refuses an unknown wait value and stores nothing 32ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > a body of "{" is refused, not an error 38ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > a body of "null" is refused, not an error 39ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > a body of "[]" is refused, not an error 55ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > a body of "\"text\"" is refused, not an error 34ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > preparing in someone else's name does not stop them from paying 239ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > resubmitting a sent payment does not use up anyone else's status lookups 437ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > a fourth waiting request for one payer is answered at once 705ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > open to the public: what a stranger can and cannot do > only this payer's requests on this deployment share those places 268ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > rate limits for each address > prepare: 12 a minute for one deployment, then no RPC call and no row 398ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > rate limits for each address > submit: 20 a minute for one deployment, then no row 459ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > rate limits for each address > prepare: 30 a minute over all deployments, then no RPC call, no row, and submitting works 292ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > rate limits for each address > 120 a minute over both routes and all deployments 124ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > rate limits for each address > every limit counts for 60 seconds 31ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > rate limits for each address > forwarding headers that hold no address share one allowance 147ms
+✓ |node| tests/unit/swap-payments/app-path.test.ts > a sandbox visitor's own swap deployment > is payable, by its payer's signature alone and never the relayer's 102ms
+
+## tests/unit/swap-payments/middleware.test.ts: 9 passed
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > prepare is open with no login 8ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > submit is open with no login 1ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > prepare is open to a sandbox session 1ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > submit is open to a sandbox session 1ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > the sibling path "" is not 2ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > the sibling path "/prepare/more" is not 1ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > the sibling path "/reconcile" is not 1ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > the sibling path "/prepared" is not 0ms
+✓ |node| tests/unit/swap-payments/middleware.test.ts > protected swap routes in the middleware > the sibling path "/PREPARE" is not 1ms

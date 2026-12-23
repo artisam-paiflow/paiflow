@@ -43,7 +43,7 @@ export function savePendingContractCall(key: string, pending: PendingContractCal
   window.dispatchEvent(new Event(CONTRACT_CALL_PENDING_EVENT));
 }
 
-/** Call only after authoritative SUCCESS or FAILED; never clear a different hash. */
+/** Call only after authoritative SUCCESS, FAILED or on-chain proven EXPIRED; never clear a different hash. */
 export function clearPendingContractCall(key: string, hash: string): void {
   if (readPendingContractCall(key)?.txHash === hash) localStorage.removeItem(key);
   window.dispatchEvent(new Event(CONTRACT_CALL_PENDING_EVENT));

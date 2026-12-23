@@ -36,7 +36,8 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 /**
  * Polls `/api/deployments/:id/tx-status` until the transaction is final.
- * Resolves on SUCCESS or FAILED; rejects when its fate could not be learned.
+ * Resolves on SUCCESS, FAILED or EXPIRED (the server proved on chain that it can never land);
+ * rejects when its fate could not be learned.
  *
  * React-free on purpose: vitest runs under node with no jsdom, so the loop
  * lives here and `usePollTxStatus` only wraps it.
@@ -109,6 +110,7 @@ export async function pollTxStatus(
 
     if (data.status === "SUCCESS") return { status: "SUCCESS" };
     if (data.status === "FAILED") return { status: "FAILED", errorMessage: data.errorMessage };
+    if (data.status === "EXPIRED") return { status: "EXPIRED" };
     consecutiveRetries = 0;
     lastRetryableStatus = undefined;
     delay = POLL_INTERVAL_MS;

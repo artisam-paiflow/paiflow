@@ -23,6 +23,8 @@ export type WalletConnectClient = InstanceType<typeof SignClient>;
 
 export type WalletKit = {
   kit: StellarWalletsKit;
+  /** Phones have no extension: pair with a wallet app through its own link instead. */
+  mobile: boolean;
   lantern?: LanternModule;
   /** null when WalletConnect is not configured; desktop Freighter remains available. */
   module: WalletConnectModule | null;
@@ -74,6 +76,7 @@ export async function getWalletKit(network: "testnet" | "mainnet"): Promise<Wall
       });
       return {
         kit,
+        mobile,
         lantern: lanternModule,
         module: null,
         client: null,
@@ -138,6 +141,7 @@ export async function getWalletKit(network: "testnet" | "mainnet"): Promise<Wall
 
     return {
       kit,
+      mobile,
       lantern: lanternModule,
       module: walletConnectModule,
       client: walletConnectClient,

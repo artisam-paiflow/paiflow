@@ -30,13 +30,30 @@ visible action and expire after two minutes. Legacy, mismatched, or ambiguous
 hints require reconnecting without automatically preparing/signing the old action.
 Removing a pairing hint never removes a financial pending record.
 
+Other signing screens (deploy, contract controls, configuration, hosted payments and
+flow templates) use the same named wallet links on phones (#1356). WalletConnect's own
+sheet opens a generic `wc:` link, which Freighter for Android doesn't answer, so it is
+only a fallback for other wallets and for scanning a QR code from a second device.
+
 Once the marker is saved and submission dispatched, UI cancellation cannot cancel
 that write, replace its hash from an HTTP response, or erase unknown finality.
 Read-only polling starts without waiting for the submit response and outlives the
 view. A remount or status check only polls the saved hash: it never prepares,
-signs, or resubmits. Only authoritative `SUCCESS` or `FAILED` clears that hash.
-Transport failures, HTTP errors, `NOT_FOUND`, elapsed time, and a closed view do
-not establish failure. Unknown transactions continue blocking replacement.
+signs, or resubmits. Only authoritative `SUCCESS`, `FAILED` or `EXPIRED` clears that
+hash. Transport failures, HTTP errors, `NOT_FOUND`, elapsed time, and a closed view
+do not establish failure. Unknown transactions continue blocking replacement.
+
+`EXPIRED` (#1357) covers a payment or control the wallet never signed, such as a
+request left open too long. `tx-status` returns it only when all of these hold: the
+server recorded that hash for this deployment before returning the unsigned envelope;
+a closed ledger is past the recorded time limit; and a later `NOT_FOUND` lookup covers
+the ledger history from five minutes before the preparation. The browser supplies
+only the hash. If any part can't be shown, the answer stays `PENDING` and the block
+stays. That includes a hash whose window is older than the RPC's retained history.
+
+A WalletConnect wallet's own refusal (JSON-RPC code `5000`, which Freighter mobile
+sends on Cancel) counts as an explicit rejection of a sign-only request. Every other
+WalletConnect error leaves the outcome unknown.
 
 ## Existing public subscription allowance protocol
 
