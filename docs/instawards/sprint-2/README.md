@@ -39,7 +39,7 @@ address, WASM hash and transaction hash produced during the sprint.
 |                          | Deliverable                                                                                  | Issue | Week | Status      |
 | ------------------------ | -------------------------------------------------------------------------------------------- | ----- | ---- | ----------- |
 | [D1](deliverables/d1.md) | Guaranteed Minimum Payout: the payer-approved minimum and quote expiry enforced on-chain     | #1264 | 1    | Evidenced   |
-| [D2](deliverables/d2.md) | Verified Payments: prepared and signed swap transactions checked against the approved intent | #1265 | 2    | Not started |
+| [D2](deliverables/d2.md) | Verified Payments: prepared and signed swap transactions checked against the approved intent | #1265 | 2    | Evidenced   |
 | [D3](deliverables/d3.md) | Quote-Bound Transactions: quote approval at payment time, expiry and re-quote                | #1266 | 3    | Not started |
 | [D4](deliverables/d4.md) | API & SDK Support for Protected Swaps: API, OpenAPI, SDK, example, five testnet runs         | #1267 | 4    | Not started |
 
