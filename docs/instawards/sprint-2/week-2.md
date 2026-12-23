@@ -17,9 +17,10 @@ server routes and through the developer API.
   the minimum USDC, the expiry, the time limit, the contracts and the recipient.
 - **Checked before signing.** The prepared transaction is returned only if it encodes that intent in every field,
   and the deployed Pay contract pays the expected recipient.
-- **Checked again before sending.** An altered transaction is refused with a message that names the failed check.
-  So is a protected swap that Paiflow never prepared. Neither reaches Stellar RPC. The deployed contracts are then
-  read again and the signed transaction is simulated, before it is sent once.
+- **Checked again before sending.** An altered amount, token, minimum, expiry, time limit or authorization is refused
+  with a message that names the failed check. Anything else that is not the prepared transaction, or that Paiflow never
+  prepared, is refused with the reason. None of these reaches Stellar RPC.
+  The deployed contracts are then read again and the signed transaction is simulated, before it is sent once.
 - **The developer API is protected by default.** A deployment that supports protected swaps no longer accepts a plain
   `deposit` there. Until now the API's deposit path stored no intent at all.
 - **The app's trigger page has not changed yet.** It keeps the plain `deposit` until D3, when it starts to show the
@@ -124,6 +125,10 @@ The [design record](https://github.com/artisam-paiflow/paiflow/blob/develop/docs
 - **Some errors were unclear.** Contract errors are explained in more cases, an amount too small to swap says so, and a
   malformed deployment id is "not found" instead of a server error (#1348).
 - **A security advisory in the test tooling** (`parse5`) was fixed by an update (#1342). It never reached the running app.
+
+The `parse5` update, and the parts of #1348 that improve features from before D2 (error messages on the plain `deposit`
+path, in the swap quote and in the builder preview, and "not found" for a malformed deployment id on existing routes),
+are unbilled and not claimed as D2 work.
 
 ## Next week
 

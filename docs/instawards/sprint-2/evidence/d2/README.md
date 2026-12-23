@@ -46,9 +46,12 @@ which come with D3, and they do **not** count towards the usage metrics in SOW �
 - **Printed errors.** Four older tests in 06 cause a database error on purpose and print it. The printed text is in
   07 only; the tests pass.
 
-The command, from the repository root:
+The commands, from the repository root, after `pnpm install`. First **export `DATABASE_URL` in the shell**, pointing at
+an **empty, disposable** local PostgreSQL. The tests delete rows, and they do not read `.env`: without the export they
+use the default local `paiflow` database. The migration step creates the tables they need.
 
 ```bash
+pnpm exec prisma migrate deploy
 pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit \
   --outputFile.junit=junit.xml \
   tests/unit/swap-payments \
@@ -67,13 +70,16 @@ pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit \
 
 ## D2's lines in file 06
 
-| Test file                           | What D2 added                                                                                                     |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `subscription/expiry`               | The groups "expiry from one lookup, against a ledger read before it" and "the ledger read of a batch"             |
-| `stellar/reconcile-control-intents` | The two "repairs a protected swap payment from its … receipt" tests                                               |
-| `stellar/soroban-errors`            | "the deposit trigger's error codes"                                                                               |
-| `stellar/soroswap`                  | "says so when the router would pay out nothing", and the cases "a negative output" and "a zero for another input" |
-| `cron/reconcile-transactions`       | The four existing tests now also cover the expiry job and the backlog check                                       |
-| `deployments/retirement`            | The two "answers an id that is not a UUID like an unknown one" tests                                              |
-| `middleware-sandbox`                | The lines that name `protected-swap`                                                                              |
-| `api/write-route-rate-limits`       | The two lines that name `protected-swap`                                                                          |
+Rows marked † test fixes to earlier features (#1348). They are part of the 1,108 tests in the run, but are
+[not claimed as D2 work](../../deliverables/d2.md#notes).
+
+| Test file                           | What changed during D2                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `subscription/expiry`               | The groups "expiry from one lookup, against a ledger read before it" and "the ledger read of a batch"               |
+| `stellar/reconcile-control-intents` | The two "repairs a protected swap payment from its … receipt" tests                                                 |
+| `stellar/soroban-errors`            | "the deposit trigger's error codes", shared by protected swaps and the plain `deposit` († for the plain `deposit`)  |
+| `stellar/soroswap`                  | "says so when the router would pay out nothing", and the cases "a negative output" and "a zero for another input" † |
+| `cron/reconcile-transactions`       | The four existing tests now also cover the expiry job and the backlog check                                         |
+| `deployments/retirement`            | The two "answers an id that is not a UUID like an unknown one" tests †                                              |
+| `middleware-sandbox`                | The lines that name `protected-swap`                                                                                |
+| `api/write-route-rate-limits`       | The two lines that name `protected-swap`                                                                            |
