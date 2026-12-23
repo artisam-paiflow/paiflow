@@ -22,4 +22,6 @@
 
 - [Evidence index](evidence/README.md)
   - [D1 evidence](evidence/d1/README.md)
+  - [D2 evidence](evidence/d2/README.md)
+    - [D2 check matrix](evidence/d2/08-check-matrix.md)
 - [Instawards Phase 1 (Sprint 1)](https://paiflow.gitbook.io/paiflow-docs)
