@@ -7,7 +7,8 @@
 
 Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
 **15-minute recording** of you using the app, and a short survey. You don't need to know how to
-code. The incentive is **₱100**.
+code. The reward is **₱150**, plus **₱30** for each friend you refer who finishes the test
+([how it works](#your-reward-and-referrals)).
 
 **What Paiflow is.** A way to build payment flows without code. You connect blocks — "when money
 arrives", "pay someone", "split it", "convert it" — and Paiflow turns them into contracts on the
@@ -149,7 +150,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 **Think out loud the whole time**: what you're looking for, what you expect to happen, what
 surprised you. Silence is the one thing we can't learn from. **If you're stuck for about three
 minutes, say what you're stuck on and move on to the next step.** That is a useful result, and it
-doesn't affect your incentive.
+doesn't affect your reward.
 
 ### Step 1 — First look and sign in (3 minutes)
 
@@ -222,9 +223,21 @@ mean you're done.
      flow you built. It takes about five minutes.
 3. Press **Submit**.
 
-The submitted survey and a working recording link make you eligible for the **₱100** incentive.
-"I got stuck at step 2" counts exactly the same as a perfect run. We'll reply about the incentive on
-the message this guide came in.
+### Your reward and referrals
+
+- **₱150 for testing.** You get it when you submit the survey with a recording link that works.
+  "I got stuck at step 2" counts exactly the same as a perfect run. We'll reply about it on the
+  message this guide came in.
+- **₱30 for each friend you refer who finishes the test.** You're paid only after **your friend** has
+  submitted the survey with a recording link that works. Signing up or joining the group isn't
+  enough on its own. You don't have to take the test yourself to refer someone.
+
+These amounts are for tests started **on or after 23 December 2026**. A test starts on the day the
+tester creates their Paiflow account (step 1). If you started before that, your reward is ₱100, and
+friends who started before that don't count as referrals.
+
+To refer someone, send them the sign-up form you used (ask us if you need the link again) and tell
+them to put **your full name** under **Who referred you?** That's how we know to pay you.
 
 **Thank you.** Fifteen minutes of somebody thinking out loud is the most useful thing we get.
 
