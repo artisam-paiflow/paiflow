@@ -107,8 +107,8 @@ The [design record](https://github.com/artisam-paiflow/paiflow/blob/develop/docs
   extra 5% fee. D2 does not cap the fee that RPC proposes.
 - **Look a payment up before refusing it** (decision 16, 22 December). A payer can send the prepared transaction themselves.
   Paiflow checks the network once before it refuses that exact transaction, so nobody is told to pay twice.
-- **A limit on preparing, and a backlog alert** (decision 17, 22 December). One address may prepare at most 30 payments a
-  minute through the app routes. An error is logged if expired payments are left open for more than a day; someone has to
+- **A limit on preparing, and a backlog alert** (decision 17, 22 December). One IP address may make at most 30 requests to
+  prepare a payment a minute through the app routes, over all flows. An error is logged if expired payments are left open for more than a day; someone has to
   watch the logs, because the app does not notify anyone.
 
 ## Issues found and fixed
