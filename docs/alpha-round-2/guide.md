@@ -232,10 +232,6 @@ mean you're done.
   submitted the survey with a recording link that works. Signing up or joining the group isn't
   enough on its own. You don't have to take the test yourself to refer someone.
 
-These amounts are for tests started **on or after 23 December 2026**. A test starts on the day the
-tester creates their Paiflow account (step 1). If you started before that, your reward is ₱100, and
-friends who started before that don't count as referrals.
-
 To refer someone, send them the sign-up form you used (ask us if you need the link again) and tell
 them to put **your full name** under **Who referred you?** That's how we know to pay you.
 
