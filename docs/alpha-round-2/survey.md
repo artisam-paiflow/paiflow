@@ -12,8 +12,9 @@ what they just did. English only. Mark required questions with **(required)**.
 
 Form settings: **don't** collect email addresses automatically (question 2 asks for the one that
 matters), **don't** require sign-in, one response per person is enough. The script also adds a
-progress bar, a thank-you message that mentions the ₱100, a responses spreadsheet, and answer
-checks on question 2 (an email), question 3 (C and two digits) and question 6 (a link).
+progress bar, a thank-you message that mentions the ₱150 and the ₱30 referral, a responses
+spreadsheet, and answer checks on question 2 (an email), question 3 (C and two digits) and question
+6 (a link).
 
 ## Section 1 — You and your card
 
@@ -71,6 +72,9 @@ compared on one number.
 
 - Match each response to its tester by **Google email + card number**, and check the card number
   against the card that tester was sent. The email finds their Paiflow account.
-- The incentive (₱100) is released for a submitted form with a recording link that opens and shows
-  the screen with the tester's voice. How far the tester got does not matter.
+- The reward (₱150; ₱100 for testers who started before 23 December 2026) is released for a
+  submitted form with a recording link that opens and shows the screen with the tester's voice. How
+  far the tester got does not matter.
+- The same check releases ₱30 to the person who referred them, named in the sign-up form. A sign-up
+  without a finished test earns no referral.
 - Recording-link problems: reply to the tester once asking for a viewable link before deciding.
