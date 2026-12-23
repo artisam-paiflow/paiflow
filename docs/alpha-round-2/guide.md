@@ -150,7 +150,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 **Think out loud the whole time**: what you're looking for, what you expect to happen, what
 surprised you. Silence is the one thing we can't learn from. **If you're stuck for about three
 minutes, say what you're stuck on and move on to the next step.** That is a useful result, and it
-doesn't affect your incentive.
+doesn't affect your reward.
 
 ### Step 1 — First look and sign in (3 minutes)
 
@@ -230,7 +230,11 @@ mean you're done.
   message this guide came in.
 - **₱30 for each friend you refer who finishes the test.** You're paid only after **your friend** has
   submitted the survey with a recording link that works. Signing up or joining the group isn't
-  enough on its own.
+  enough on its own. You don't have to take the test yourself to refer someone.
+
+These amounts are for tests started **on or after 23 December 2026**. A test starts on the day the
+tester creates their Paiflow account (step 1). If you started before that, your reward is ₱100, and
+friends who started before that don't count as referrals.
 
 To refer someone, send them the sign-up form you used (ask us if you need the link again) and tell
 them to put **your full name** under **Who referred you?** That's how we know to pay you.

@@ -24,7 +24,7 @@ const SURVEY = {
     "There are no wrong answers.",
   confirmation:
     "Thank you! We've got your answers. We'll check that your recording link opens, then be in " +
-    "touch about your ₱150.\n\n" +
+    "touch about your reward.\n\n" +
     "Know someone who'd like to test too? You get ₱30 for each friend you refer who finishes the " +
     "test, once they've submitted this survey with a working recording link. Ask them to put your " +
     "full name under \"Who referred you?\" on the sign-up form.",
