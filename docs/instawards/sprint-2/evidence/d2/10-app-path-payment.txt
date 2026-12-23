@@ -1,0 +1,57 @@
+# D2, ADDITIONAL to SOW §6.1 (#1335): one protected payment on testnet through the public app routes.
+# §6.1 asks for repository links or PRs and automated test results only. This record is extra: it does not count
+# towards the SOW §6.3 usage metrics, and it was not made through the app's trigger page or Freighter (both D3).
+# Made on staging, signed by a script with a new test wallet, on 22 December 2026.
+# Transaction e3c0dab90d40e2cf6b8e9f56ec82d5e19a1edb60aad2e9dcf4b2d36c2e516ecc, ledger 6381547, SUCCESS.
+# https://stellar.expert/explorer/testnet/tx/e3c0dab90d40e2cf6b8e9f56ec82d5e19a1edb60aad2e9dcf4b2d36c2e516ecc
+# Raw RPC record (signed envelope removed): 10-app-path-payment.getTransaction.json. Explorer copy: 12-app-path-payment-explorer.png.
+# Every figure below was read back on 23 December from testnet RPC and Horizon. Which routes were used, and what
+# they answered, comes from the script's run: the ledger does not record it.
+
+Routes   POST /api/deployments/:id/protected-swap/prepare and …/submit (no login, no token)
+Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, deployed on 18 December for D1: the same flow as D1's payment 09
+Trigger  CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6 (WASM 9404daa6…)
+Swapper  CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS (WASM 0d39bd89…), slippage 100 bps
+Payer    CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT (WASM dcfc03ef…), pays the whole swap output
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+Paid by  GDCL5QW44X7FSFSK22237PGDKJAAZRP2ZPXEZB4Q3NZRII33XCXSD5BT
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  function          execute_swap_v1 on the trigger, the transaction's only operation
+  amount            100000000   (10 XLM)
+  asset             CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC (XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           57304138
+  expires_at_ledger 6381558     (landed 11 ledgers before it)
+  nonce             24f435fc0e5c0c1662c9dfb4d24793967086d29bc3c6ac4ec176ff3b8fbd0da4
+  time bounds       minTime 0, maxTime 2026-12-22 09:23:58 UTC
+  authorization     one source-account entry: this call, with one nested call, the payer's transfer of 10 XLM to
+                    the trigger. This is exactly the authorization D2's `auth` check accepts.
+
+Result
+  status            SUCCESS, 2026-12-22 09:23:12 UTC
+  swap output       57882967 USDC stroops (>= min_out 57304138)
+  recipient USDC    150066782 -> 207949749, +57882967 (the whole output)
+  payer XLM change  -100426711 = -(100000000 amount + 426711 fee)
+  fee charged       426711 stroops (0.0426711 XLM) of a 516490 maximum: 100 inclusion + 23978
+                    non-refundable + 402633 refundable (of which 396265 rent)
+
+Submitted twice, paid once
+  The script then submitted the same signed transaction again and got SUCCESS with the same hash. That answer was
+  observed by the script; the ledger cannot show it. What the ledger does show: this is the only transaction
+  the payer's account has ever sent (Horizon, 23 December; the balance is 9989.9573289 XLM), so nothing was paid
+  twice.
+
+Contract events, in order, from the RPC record (addresses shortened):
+  XLM transfer payer GDCL5QW4…CXSD5BT -> trigger CDR232…37W6 = 100000000
+  XLM transfer trigger CDR232…37W6 -> swapper CC6IJ3…JRCS = 100000000
+  XLM transfer swapper CC6IJ3…JRCS -> pair CCBX3NZT…7RQS = 100000000
+  USDC transfer pair CCBX3NZT…7RQS -> swapper CC6IJ3…JRCS = 57882967
+  pair CCBX3NZT…7RQS SoroswapPair sync = {new_reserve_0:9796293840930,new_reserve_1:16873638779373}
+  pair CCBX3NZT…7RQS SoroswapPair swap = {amount_0_in:0,amount_0_out:57882967,amount_1_in:100000000,amount_1_out:0,to:swapper CC6IJ3…JRCS}
+  router CCJUD55A…7BRD SoroswapRouter swap = {amounts:[100000000,57882967],path:[XLM,USDC],to:swapper CC6IJ3…JRCS}
+  USDC transfer swapper CC6IJ3…JRCS -> payer contract CC6DL6…3XHT = 57882967
+  USDC transfer payer contract CC6DL6…3XHT -> recipient GC5Q654O…NIN3L6O6 = 57882967
+  payer contract CC6DL6…3XHT pay recipient GC5Q654O…NIN3L6O6 = [USDC,57882967]
+  swapper CC6IJ3…JRCS swap XLM USDC = [100000000,57882967]
+  trigger CDR232…37W6 deposit payer GDCL5QW4…CXSD5BT = 100000000

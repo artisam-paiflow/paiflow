@@ -1,0 +1,252 @@
+# The swap intent, its storage, which deployments take the protected path, and the other submission routes
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 21 test files in README.md>
+# Commit 77c26c53 (public 37931c1a, the same tree), clean checkout. 23 December 2026, 09:34 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC is mocked: no network, no transaction.
+# Whole run: 21 test files passed, 1,108 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 236 tests passed.
+
+## tests/unit/swap-payments/schema.test.ts: 54 passed
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts a realistic intent and returns it unchanged, also after JSON storage 7ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts every Pay setting and the edges of each range 2ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > requires every field 8ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses unknown fields at every level 2ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed amount in amountStroops 3ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed amount in quote.amountOutStroops 2ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed amount in floor.amountStroops 2ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed amount in minOutStroops 3ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed amount in pay.amountStroops 3ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses zero in amountStroops 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses zero in quote.amountOutStroops 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses zero in floor.amountStroops 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses zero in minOutStroops 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed ledger in quote.quoteLedger 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed ledger in expiresAtLedger 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed ledger in stateLedger 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed time in quote.requestedAt 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a malformed time in maxTime 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses anything but 32 lowercase hex bytes in nonce 2ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses anything but 32 lowercase hex bytes in networkPassphraseHash 4ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses anything but 32 lowercase hex bytes in codeHashes.trigger 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses anything but 32 lowercase hex bytes in codeHashes.swapper 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses anything but 32 lowercase hex bytes in codeHashes.payer 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a wallet address in payer 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a wallet address in pay.recipient 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a contract address in trigger.contract 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a contract address in swapper.contract 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a contract address in pay.contract 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a contract address in asset 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a contract address in assetOut 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > accepts only a contract address in quote.router 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses another version, flow type, deployment ID or empty node ID 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses basis points out of range, and a floor discount above the 5% cap 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > refuses a Pay that is both a fixed amount and a percentage, or neither 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapIntentSchema > leaves relations between fields to the verifier, which names the failed check 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > accepts the trigger page's fields, up to the largest i128 1ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses no amount 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses zero 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses a negative amount 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses a decimal 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses an exponent 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses spaces 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses a number 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses one above the largest i128 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses no payer 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses a contract as payer 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses a mistyped payer 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapPrepareRequestSchema > refuses a field it does not know 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapSubmitRequestSchema > accepts a transaction up to the size limit 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapSubmitRequestSchema > refuses nothing 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapSubmitRequestSchema > refuses an empty transaction 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapSubmitRequestSchema > refuses a transaction over the size limit 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapSubmitRequestSchema > refuses a transaction that is not text 0ms
+✓ |node| tests/unit/swap-payments/schema.test.ts > SwapSubmitRequestSchema > refuses a field it does not know 0ms
+
+## tests/unit/swap-payments/persistence.test.ts: 21 passed
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > stores the prepared pair 47ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose amount is not the transaction's 14ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose input token is not the transaction's 16ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose output token is not the transaction's 11ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose minimum is not the transaction's 9ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose nonce is not the transaction's 9ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose ledger expiry is not the transaction's 7ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose payer is not the transaction's 7ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose maxTime is not the transaction's 8ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose network is not the transaction's 6ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose deployment is not the transaction's 6ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an intent whose trigger contract is not the transaction's 7ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses a signed transaction 9ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses another function on the trigger 6ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > accepts a maxTime 1 seconds away 7ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > accepts a maxTime 60 seconds away 6ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses a maxTime already past 6ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses a maxTime more than 60 seconds away 7ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses an unconfirmed deployment 4ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses a deployment on another network 4ms
+✓ |node| tests/unit/swap-payments/persistence.test.ts > createSwapIntent > refuses a deployment that is closing 5ms
+
+## tests/unit/swap-payments/recognition.test.ts: 133 passed
+✓ |node| tests/unit/swap-payments/recognition.test.ts > the protected set > holds the three reviewed D1 builds and leaves the policy lists' meaning alone 20ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a full amount Pay, from one read of the three instances 20ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a percentage Pay, from one read of the three instances 19ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a fixed Pay, from one read of the three instances 14ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a full amount, with a fixed amount left over Pay, from one read of the three instances 12ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a full amount, with a percentage left over Pay, from one read of the three instances 7ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a percentage, with a fixed amount left over Pay, from one read of the three instances 9ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts a fixed, with a percentage left over Pay, from one read of the three instances 10ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > returns values a swap intent accepts unchanged 14ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > accepts USDC written as a custom asset with the same code and issuer 12ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > judges a stored graph after its migration: a legacy email step is not a step 7ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 9: protected > does not depend on the order RPC returns the entries in 5ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > rows 1 and 2: existing paths, never protected > leaves a conditional deployment to its own path: {"generation":"conditional-v2"} 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > rows 1 and 2: existing paths, never protected > leaves a conditional deployment to its own path: {"version":2} 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > rows 1 and 2: existing paths, never protected > leaves a conditional deployment to its own path: {"version":2,"nodes":"malformed"} 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > rows 1 and 2: existing paths, never protected > leaves a policy-configured deployment to its own path: {"version":1,"nodes":[{"kind":"pay","nodeId":"pay","recipient":"execution"}]} 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > rows 1 and 2: existing paths, never protected > leaves a policy-configured deployment to its own path: "malformed" 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > rows 1 and 2: existing paths, never protected > leaves a policy-configured deployment to its own path: null 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Receive -> Pay 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Receive -> Split 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > three steps without a swap 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Receive -> Pay beside Swap -> Pay 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Receive -> Swap beside Receive -> Pay 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Swap -> Split 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Swap -> Swap 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Swap -> Swap -> Pay 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Swap -> Pay -> Pay 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Swap -> Pay -> Split 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > Receive -> Pay -> Swap 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a payment in USDC 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > USDC -> XLM 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a swap that takes USDC 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > XLM -> XLM 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > another issuer's USDC 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a placeholder issuer 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > another trigger 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a disconnected extra step 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a third edge 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a missing edge 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a doubled edge 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > reversed edges 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > a branch handle 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > an unreadable graph 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 3: any other shape is legacy, with no RPC call > no graph 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > treats the builds from before Sprint 2 D1 as legacy 7ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > looks only at the trigger: another step on the trusted trigger build is still legacy 5ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > reads a salt stored as a JSON-serialized Buffer too 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > finds the trigger by salt, not by position 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > missing unsignedXdr 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > empty unsignedXdr 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > garbage unsignedXdr 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > truncated unsignedXdr 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > a transaction that is not one deploy_pipeline call 29ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > missing salt 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > null salt 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > another node's salt 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > short salt 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > not base64 salt 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > a number salt 2ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > a Buffer of the wrong length salt 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > a Buffer with impossible bytes salt 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > the right salt in any other encoding 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > two blueprints with the trigger's salt, or none 5ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > a malformed blueprint 6ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 4: the trigger build comes from the stored deploy transaction > a snapshot without exactly one trigger entry 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > a missing step 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > an extra step 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > a malformed extra entry 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > another kind 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > two swappers 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > another node ID 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > swapped node IDs 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > a shared address 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > an invalid address 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > a wallet address 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 5: a snapshot that does not match the graph is refused, with no RPC call > no trigger address 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > RPC fails, and the upstream error stays private 5ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > the interactive RPC budget is spent 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > no entries 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > an empty list 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > one missing entry 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > an entry nobody asked for 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > a fourth entry 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > one contract twice 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > no ledger 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > ledger 0 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > a change after the reported ledger 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > an expired instance 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > another contract's data under a requested key 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > unreadable data 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 6: an unusable ledger read is an error, never legacy > a contract that is not WASM 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong trigger code 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong swapper code 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong payer code 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong trigger asset 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong trigger next step 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong no trigger next step 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong a second trigger next step 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong trigger next-step data 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong swapper asset in 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong swapper asset out 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong slippage 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong slippage of another type 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong router 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong swapper parent 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong swapper next step 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong swapper next-step data 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong payer asset 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong payer parent 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong a step after Pay 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong an unreadable step after Pay 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong absent payer next steps 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses a wrong absent swapper parent 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses the new trigger deployed with an unknown swapper 6ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses the new trigger deployed with an unknown payer 4ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses unknown code whose storage Paiflow cannot read; it is not an RPC error 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses when this environment has no router 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses slippage that is unreadable both in the snapshot and on-chain 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 7: code, wiring, assets, router and slippage > refuses when the graph and the constructor parameters disagree on slippage 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > constructor parameters nobody can read > "malformed" 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > constructor parameters nobody can read > null 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > constructor parameters nobody can read > {"nodes":[]} 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > constructor parameters nobody can read > {"nodeId":7} 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a different on-chain recipient 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a different on-chain contract recipient 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a different on-chain amount 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a different on-chain amount type 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a different on-chain percentage 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a fixed Pay one stroop off, beyond float precision 5ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses when the graph and the constructor parameters disagree, even if the chain matches one 7ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses a fixed Pay whose amounts disagree, or are zero on every side 6ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > refuses missing or repeated constructor parameters for the Pay step 3ms
+✓ |node| tests/unit/swap-payments/recognition.test.ts > row 8: the Pay settings against the deployed configuration > reports wiring first when both are wrong 3ms
+
+## tests/unit/swap-payments/recognition-stored-row.test.ts: 1 passed
+✓ |node| tests/unit/swap-payments/recognition-stored-row.test.ts > recognises the row the prepare route writes 96ms
+
+## tests/unit/swap-payments/existing-submission-routes.test.ts: 27 passed
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > submit-trigger refuses it 87ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > submit-invoke refuses it 83ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > deploy submit refuses it 45ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > app configuration/submit does not find the swap's intent 55ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 configuration/submit does not find the swap's intent 84ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 funding/submit (schedule) does not find the swap's intent 63ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 funding/submit (webhook) does not find the swap's intent 42ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 schedule/pause/submit does not find the swap's intent 57ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 schedule/resume/submit does not find the swap's intent 53ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 schedule/retrieve/submit does not find the swap's intent 46ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 subscription/cancel/submit does not find the swap's intent 53ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 subscription/reactivate/submit does not find the swap's intent 49ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action payment.execute with this exact hash cannot send it 32ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action configuration.mutate with this exact hash cannot send it 31ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action subscription.cancel with this exact hash cannot send it 47ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action subscription.reactivate with this exact hash cannot send it 29ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.pause with this exact hash cannot send it 26ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.resume with this exact hash cannot send it 28ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.retrieve with this exact hash cannot send it 35ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.fund with this exact hash cannot send it 35ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action webhook.fund with this exact hash cannot send it 54ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 execute/submit, policy-v1 branch, does not find it 133ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 execute/submit, version-2 branch, does not find it 95ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > hosted-execution/submit has no payment form for this deployment 34ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > subscription-allowance/submit accepts only the approval it prepared 61ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > deploy submit refuses it for a deployment waiting for its own signature 111ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > template-instance submit refuses it, in the service both routes share 68ms

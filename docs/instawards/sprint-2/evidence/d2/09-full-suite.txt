@@ -1,0 +1,7 @@
+# Full test suite on the D2 code
+
+The full Vitest suite passed: 8,756 tests passed, 28 were skipped and 0 failed (8,784 tests in 519 files). It ran
+on 22 December 2026 at 16:46 (UTC+8) on commit 8fa1c235 (public bfb8b7e6), locally, because hosted CI is down.
+That commit has exactly the same files as develop's tip 77c26c53 (public 37931c1a), where the results in 01-07
+were made: both have Git tree 3e7eee57. The 28 skipped tests are in six older test files, none of them a D2 file.
+The totals were counted from the run's JUnit file, which is left out here because of its size (2.1 MB).
