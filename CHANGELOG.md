@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix two `pnpm audit` advisories in the wallet and Stellar SDK dependencies by
+  raising transitive overrides: `axios` 1.21.0+
+  ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc))
+  and a new `es-toolkit` 1.53.1+ override
+  ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)).
+
 - `cron/reconcile-transactions` closes abandoned swap payments faster (#1334,
   Sprint 2 D2): about 60 a run instead of about 10, in the same 2-second
   budget. It reads the network's latest ledger once a run and then makes one
