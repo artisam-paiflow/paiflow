@@ -6,7 +6,7 @@ settings:
 
 overrides:
   protobufjs: ">=7.6.6 <8"
-  axios: ">=1.18.0 <2"
+  axios: ">=1.21.0 <2"
   follow-redirects: ">=1.16.2 <2"
   ws: ">=8.23.0 <9"
   form-data: ">=4.0.6 <5"
@@ -40,6 +40,7 @@ overrides:
   cross-spawn@7: ">=7.1.1 <8"
   semver@7: ">=7.8.6 <8"
   terser@5: ">=5.51.3 <6"
+  es-toolkit: ">=1.53.1 <2"
 
 importers:
   .:
@@ -3480,10 +3481,10 @@ packages:
       }
     engines: { node: ">=4" }
 
-  axios@1.20.0:
+  axios@1.21.1:
     resolution:
       {
-        integrity: sha512-r8aOh8j9cGKpgQAqpzrUHnSIc6a59Y3Xf/cv8sy1DrHCkZHzQGEuoq1tARk6qSyDdtQGSDgpb9kFlruzPvrgwg==,
+        integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==,
       }
 
   balanced-match@4.0.4:
@@ -4364,10 +4365,10 @@ packages:
       }
     engines: { node: ">= 0.4" }
 
-  es-toolkit@1.45.1:
+  es-toolkit@1.53.2:
     resolution:
       {
-        integrity: sha512-/jhoOj/Fx+A+IIyDNOvO3TItGmlMKhtX8ISAHKE90c4b/k1tqaqEZ+uUqfpU8DMnW5cgNJv606zS55jGvza0Xw==,
+        integrity: sha512-iUqZ+NlwH4jUgRmXZUxFBsV/9762TQEa1O4IXLFBmDEjVHScBytKuseX23I0+v9ShZ5MYxEx6WKNzm6IPnex8g==,
       }
 
   es6-promise@4.2.8:
@@ -9154,7 +9155,7 @@ snapshots:
   "@stellar/stellar-sdk@13.3.0":
     dependencies:
       "@stellar/stellar-base": 13.1.0
-      axios: 1.20.0
+      axios: 1.21.1
       bignumber.js: 9.3.1
       eventsource: 2.0.2
       feaxios: 0.0.23
@@ -9171,7 +9172,7 @@ snapshots:
       "@noble/ed25519": 3.2.0
       "@noble/hashes": 2.2.0
       "@stellar/js-xdr": 4.0.0
-      axios: 1.20.0
+      axios: 1.21.1
       base32.js: 0.1.0
       bignumber.js: 11.1.5
       buffer: 6.0.3
@@ -9677,7 +9678,7 @@ snapshots:
       "@walletconnect/types": 2.26.0(ioredis@5.10.1)
       "@walletconnect/utils": 2.26.0(ioredis@5.10.1)(typescript@5.9.3)(zod@4.6.7)
       "@walletconnect/window-getters": 1.0.1
-      es-toolkit: 1.45.1
+      es-toolkit: 1.53.2
       events: 3.3.0
       uint8arrays: 3.1.1
     transitivePeerDependencies:
@@ -10067,7 +10068,7 @@ snapshots:
 
   axe-core@4.13.0: {}
 
-  axios@1.20.0:
+  axios@1.21.1:
     dependencies:
       follow-redirects: 1.16.2
       form-data: 4.0.6
@@ -10531,7 +10532,7 @@ snapshots:
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
-  es-toolkit@1.45.1: {}
+  es-toolkit@1.53.2: {}
 
   es6-promise@4.2.8: {}
 
