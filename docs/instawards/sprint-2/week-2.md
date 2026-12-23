@@ -23,8 +23,8 @@ server routes and through the developer API.
   The deployed contracts are then read again and the signed transaction is simulated, before it is sent once.
 - **The developer API is protected by default.** A deployment that Paiflow recognises as supporting protected
   swaps no longer accepts a plain `deposit` there. Until now the API's deposit path stored no intent at all.
-- **The app's trigger page has not changed yet.** It keeps the plain `deposit` until D3, when it starts to show the
-  payer a quote. In D2 the app path is the two new server routes and their tests.
+- **The app's trigger page still uses the plain `deposit`** until D3, when it starts to show the payer a quote. In D2 the
+  app path is the two new server routes and their tests.
 - **Nothing else changed path.** Non-swap deposits, older swap deployments, Swap → Split, and execution-v1 and conditional
   payments keep their existing paths.
 - **Tests.** Every check in SOW §6.1 has a test with an altered or mismatched transaction, listed in the
