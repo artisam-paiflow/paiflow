@@ -50,7 +50,7 @@ export function savePendingDeploy(key: string, pending: PendingDeploy): void {
   }
   window.dispatchEvent(new Event(DEPLOY_PENDING_EVENT));
 }
-/** Only authoritative chain finality clears the matching deployment/hash pair. */
+/** Only authoritative chain finality, or expiry proven on chain, clears the matching deployment/hash pair. */
 export function clearPendingDeploy(key: string, pending: PendingDeploy): void {
   const actual = readPendingDeploy(key);
   if (actual?.deploymentId === pending.deploymentId && actual.txHash === pending.txHash) {

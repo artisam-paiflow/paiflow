@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- A deploy that expires before it is signed no longer leaves the deploy page stuck on
+  "Deploying…" in that browser (#1362). `tx-status` can now answer `EXPIRED` for a
+  deploy, with the same on-chain proof as payments (#1357), and the page then says
+  nothing was deployed and lets the user deploy the flow again. It also checks by
+  itself while a wallet request is open and when the user returns to the browser.
+
 - Fix a `pnpm audit` advisory in the Stellar SDK dependencies by raising the
   transitive `axios` override to 1.22.0+
   ([GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)).
