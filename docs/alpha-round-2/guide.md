@@ -7,7 +7,7 @@
 
 Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
 **15-minute recording** of you using the app, and a short survey. You don't need to know how to
-code. The reward is **₱150**, plus **₱30** for each friend you refer who finishes the test
+code. The reward is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
 
 **What Paiflow is.** A way to build payment flows without code. You connect blocks — "when money
@@ -225,10 +225,10 @@ mean you're done.
 
 ### Your reward and referrals
 
-- **₱150 for testing.** You get it when you submit the survey with a recording link that works.
+- **₱200 for testing.** You get it when you submit the survey with a recording link that works.
   "I got stuck at step 2" counts exactly the same as a perfect run. We'll reply about it on the
   message this guide came in.
-- **₱30 for each friend you refer who finishes the test.** You're paid only after **your friend** has
+- **₱100 for each friend you refer who finishes the test.** You're paid only after **your friend** has
   submitted the survey with a recording link that works. Signing up or joining the group isn't
   enough on its own. You don't have to take the test yourself to refer someone.
 
