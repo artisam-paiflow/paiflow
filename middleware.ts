@@ -30,6 +30,8 @@ const PUBLIC_PATHS = [
   /^\/api\/deployments\/[^/]+\/submit-trigger$/,
   // Public wallet routes enforce owner opt-in and receipt capability in their handlers.
   /^\/api\/deployments\/[^/]+\/hosted-execution\/(state|ownership|prepare|submit|receipt)$/,
+  // Public: the payer's signature is the authorization, and nothing here is relayer-signed.
+  /^\/api\/deployments\/[^/]+\/protected-swap\/(prepare|submit)$/,
   /^\/api\/deployments\/[^/]+\/tx-status$/,
   /^\/api\/deployments\/[^/]+\/streamer-state$/,
   // Machine-auth endpoints handle their own secret-token auth inside the route.

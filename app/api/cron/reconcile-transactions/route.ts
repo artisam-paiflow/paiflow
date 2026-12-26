@@ -5,6 +5,8 @@ import { CRON_LIMITS } from "@/lib/cron/config";
 import { withCronLease } from "@/lib/cron/lease";
 import { reconcileTransactions } from "@/lib/stellar/reconcile-transactions";
 import { reconcileControlIntents } from "@/lib/stellar/reconcile-control-intents";
+import { reconcileExpiredSwapIntents } from "@/lib/stellar/reconcile-expired-swap-intents";
+import { checkOverdueSwapIntents } from "@/lib/stellar/overdue-swap-intents";
 import { reconcileServiceTransactions } from "@/lib/stellar/reconcile-service-transactions";
 import { log } from "@/lib/log";
 import { drainApiRequests } from "@/lib/api/request-history/delivery";
@@ -20,6 +22,9 @@ export async function POST(req: NextRequest) {
       async () => {
         const outcomes = await reconcileTransactions();
         const controlIntents = await reconcileControlIntents();
+        const expiredSwapIntents = await reconcileExpiredSwapIntents();
+        // After the batch, so it reports only what the batch left open.
+        const overdueSwapIntents = await checkOverdueSwapIntents();
         const serviceTransactions = await reconcileServiceTransactions();
         const analytics = await deliverOutbox(CRON_LIMITS.analyticsDelivery);
         let requests: Awaited<ReturnType<typeof drainApiRequests>> | { unavailable: true };
@@ -42,6 +47,8 @@ export async function POST(req: NextRequest) {
           ...outcomes,
           serviceTransactions,
           controlIntents,
+          expiredSwapIntents,
+          overdueSwapIntents,
           analytics,
           requests,
           requestAnalytics,

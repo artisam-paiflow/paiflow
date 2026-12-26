@@ -417,4 +417,53 @@ describe("mobile trigger using the shared wallet kit", () => {
       false,
     );
   });
+
+  const pendingKey = "paiflow_contract_call_pending:deployment-id:testnet";
+  const unsigned = JSON.stringify({
+    txHash: hash,
+    phase: "signing",
+    attemptId: "11111111-1111-4111-8111-111111111111",
+  });
+  const payButton = () =>
+    screen.getByRole("button", { name: /connect wallet & trigger/i }) as HTMLButtonElement;
+
+  it("lets the payer start again once an unsigned payment is proven expired", async () => {
+    localStorage.setItem(pendingKey, unsigned);
+    mocks.poll.mockResolvedValue({ status: "EXPIRED" });
+    await mount();
+    expect(mocks.poll).toHaveBeenCalledWith("deployment-id", hash);
+    expect(localStorage.getItem(pendingKey)).toBeNull();
+    expect(payButton().disabled).toBe(false);
+    expect(screen.queryByText(/outcome is/i)).toBeNull();
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps blocking a second payment while the first is only unknown", async () => {
+    localStorage.setItem(pendingKey, unsigned);
+    mocks.poll.mockRejectedValue(new Error("Timed out waiting for finality"));
+    await mount();
+    expect(localStorage.getItem(pendingKey)).toBe(unsigned);
+    expect(payButton().disabled).toBe(true);
+    expect(screen.getByText(/signing outcome is still unknown/i)).toBeTruthy();
+  });
+
+  it("releases the payment when Freighter reports that the user cancelled it", async () => {
+    mocks.connect.mockResolvedValueOnce({
+      uri: `wc:cancelled-pairing@2?expiryTimestamp=${Math.floor(Date.now() / 1000) + 300}`,
+      approval: async () => {
+        sessions.push(session("cancelled-topic", "cancelled-pairing"));
+        return { topic: "cancelled-topic" };
+      },
+    });
+    mocks.request.mockRejectedValueOnce({ code: 5000, message: "User rejected" });
+    await mount();
+    await picker();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Freighter" })));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(pendingKey)).toBeNull();
+    expect(payButton().disabled).toBe(false);
+  });
 });

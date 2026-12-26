@@ -7,7 +7,7 @@ import {
   TransactionBuilder,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import type { Deployment, WalletControlIntent } from "@prisma/client";
+import type { Prisma, Deployment, WalletControlIntent } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { recordTransactionOutcome } from "@/lib/analytics/outcomes";
@@ -17,9 +17,20 @@ import { lockDeployment } from "@/lib/deployments/service-work";
 import { projectControlFinality, storedControlFinality } from "@/lib/deployments/control-finality";
 import { pipelineNodesOfKind } from "@/lib/pipeline-snapshot";
 import { signerFromTransaction } from "@/lib/stellar/signer";
-import { allowanceHasExpired } from "@/lib/stellar/allowance-status";
+import {
+  allowanceHasExpired,
+  lookUpExpiry,
+  type ClosedLedger,
+  type ExpiryLookup,
+} from "@/lib/stellar/allowance-status";
 import { sorobanRpc } from "@/lib/stellar/client";
 import { invalidateDashboardBalances } from "@/lib/stellar/dashboard-balance-cache";
+import {
+  PROTECTED_SWAP_METHOD,
+  networkPassphraseHash,
+  protectedSwapArgs,
+} from "@/lib/stellar/protected-swap-call";
+import { SwapIntentSchema } from "@/lib/swap-payments/schema";
 import {
   parsePaymentExecutionIntent,
   paymentExecutionArguments,
@@ -32,6 +43,7 @@ import {
 } from "@/lib/mutations/mutation-protocol";
 export const WalletControlActionSchema = z.enum([
   "payment.execute",
+  "swap.execute",
   "configuration.mutate",
   "subscription.cancel",
   "subscription.reactivate",
@@ -51,6 +63,7 @@ export const WalletControlSubmitSchema = z
 const actions = {
   "configuration.mutate": { method: "mutate_v1", kinds: ["DEPOSIT_TRIGGER"] },
   "payment.execute": { method: "execute_v1", kinds: ["DEPOSIT_TRIGGER"] },
+  "swap.execute": { method: PROTECTED_SWAP_METHOD, kinds: ["DEPOSIT_TRIGGER"] },
   "subscription.cancel": { method: "unsubscribe", kinds: ["SUBSCRIPTION"] },
   "subscription.reactivate": { method: "subscribe", kinds: ["SUBSCRIPTION"] },
   "schedule.pause": { method: "pause", kinds: ["STREAMER"] },
@@ -130,6 +143,27 @@ export function assertControlTransaction(tx: Transaction, binding: ControlBindin
           execution.payer !== binding.walletAddress ||
           execution.networkPassphraseHash !==
             createHash("sha256").update(stellarPassphrase()).digest("hex") ||
+          expected.some((arg, index) => !arg.toXDR().equals(args[index]!.toXDR()))
+        )
+          throw new Error();
+      }
+    } else if (action === "swap.execute") {
+      if (
+        args.length !== 7 ||
+        Address.fromScVal(args[0]!).toString() !== binding.walletAddress ||
+        args[2]!.switch().name !== "scvI128" ||
+        BigInt(String(scValToNative(args[2]!))) <= 0n
+      )
+        throw new Error();
+      if (binding.executionIntent !== null && binding.executionIntent !== undefined) {
+        const swap = SwapIntentSchema.parse(binding.executionIntent);
+        const expected = Object.values(protectedSwapArgs(swap));
+        if (
+          swap.deploymentId !== binding.deploymentId ||
+          swap.trigger.nodeId !== binding.nodeId ||
+          swap.trigger.contract !== binding.contractAddress ||
+          swap.payer !== binding.walletAddress ||
+          swap.networkPassphraseHash !== networkPassphraseHash(stellarPassphrase()) ||
           expected.some((arg, index) => !arg.toXDR().equals(args[index]!.toXDR()))
         )
           throw new Error();
@@ -264,11 +298,35 @@ export async function readControlIntent(
   if (!intent) throw new AppError("NOT_FOUND", "Wallet-control preparation not found");
   return intent;
 }
-/** Explicit reconciliation, never wall-clock cleanup. Limited history retains the reservation. */
+/** What the network says of an open intent. Throws when it cannot be settled. */
+async function observeControl(
+  intent: WalletControlIntent,
+  closed?: ClosedLedger,
+): Promise<ExpiryLookup> {
+  if (closed)
+    return lookUpExpiry(intent, closed).catch(() => {
+      throw new AppError("UPSTREAM_RPC", "Control finality unavailable; reservation retained");
+    });
+  let result;
+  try {
+    result = await sorobanRpc().getTransaction(intent.txHash);
+  } catch {
+    throw new AppError("UPSTREAM_RPC", "Control finality unavailable; reservation retained");
+  }
+  if (result.status === "SUCCESS" || result.status === "FAILED")
+    return { state: result.status, ledger: result.ledger };
+  return { state: (await allowanceHasExpired(intent)) ? "EXPIRED" : "OPEN" };
+}
+/**
+ * Explicit reconciliation, never wall-clock cleanup. Limited history retains the reservation.
+ * A batch passes `closed`, read once before it, and then needs one lookup an intent instead of
+ * five calls. The proof of expiry is the same.
+ */
 export async function reconcileControlIntent(
   id: string,
   deploymentId: string,
   action: WalletControlAction,
+  closed?: ClosedLedger,
 ) {
   const intent = await readControlIntent(id, deploymentId, action);
   if (!["PREPARED", "SUBMITTING"].includes(intent.state)) {
@@ -280,36 +338,27 @@ export async function reconcileControlIntent(
     await recordControlFinality(deploymentId, intent.txHash, durable.state, durable.ledger);
     return readControlIntent(id, deploymentId, action);
   }
-  let result;
-  try {
-    result = await sorobanRpc().getTransaction(intent.txHash);
-  } catch {
-    throw new AppError("UPSTREAM_RPC", "Control finality unavailable; reservation retained");
-  }
-  let state: "SUCCESS" | "FAILED" | "EXPIRED";
-  if (result.status === "SUCCESS" || result.status === "FAILED") state = result.status;
-  else if (await allowanceHasExpired(intent)) state = "EXPIRED";
-  else return intent;
-  if (state !== "EXPIRED" && result.status !== "NOT_FOUND") {
-    await recordControlFinality(deploymentId, intent.txHash, state, result.ledger);
+  const observed = await observeControl(intent, closed);
+  if (observed.state === "OPEN") return intent;
+  if (observed.state !== "EXPIRED") {
+    await recordControlFinality(deploymentId, intent.txHash, observed.state, observed.ledger);
     return readControlIntent(id, deploymentId, action);
   }
   // Deployment row lock also fences submission claiming against expiry reconciliation.
-  await db.$transaction(async (client) => {
-    await lockDeployment(client, deploymentId);
-    await client.walletControlIntent.updateMany({
+  const settled = await db.$transaction(async (client) => {
+    const deployment = await lockDeployment(client, deploymentId);
+    const { count } = await client.walletControlIntent.updateMany({
       where: { id: intent.id, state: { in: ["PREPARED", "SUBMITTING"] } },
-      data: {
-        state,
-        completedAt: new Date(),
-        ...(state !== "EXPIRED"
-          ? { ledger: result.status !== "NOT_FOUND" ? result.ledger : undefined }
-          : {}),
-      },
+      data: { state: "EXPIRED", completedAt: new Date() },
     });
+    if (!count || deployment.serviceState === "RETIRED") return false;
+    // Under the same lock: a caller that gives up waiting for a second one would leave this open.
+    await rejectExpiredWork(client, intent);
+    return true;
   });
   const reconciled = await readControlIntent(id, deploymentId, action);
-  await repairControlAdmission(reconciled);
+  if (settled) await recordControlOutcome(reconciled);
+  else await repairControlAdmission(reconciled);
   return readControlIntent(id, deploymentId, action);
 }
 /** Final status evidence closes the reservation, including when recovered after a crash. */
@@ -325,12 +374,7 @@ export async function recordControlFinality(
 }
 
 /** Repair a crash between durable finality and admission bookkeeping, without RPC history. */
-export async function repairControlAdmission(
-  intent: Pick<
-    WalletControlIntent,
-    "id" | "deploymentId" | "network" | "state" | "txHash" | "ledger"
-  >,
-) {
+export async function repairControlAdmission(intent: SettledControl) {
   if (intent.network !== env().STELLAR_NETWORK) return;
   if (intent.state === "SUCCESS" || intent.state === "FAILED") {
     const projected = await projectControlFinality(intent.deploymentId, intent.txHash, {
@@ -343,18 +387,30 @@ export async function repairControlAdmission(
     const admitted = await db.$transaction(async (client) => {
       const deployment = await lockDeployment(client, intent.deploymentId);
       if (deployment.serviceState === "RETIRED") return false;
-      await client.serviceTransaction.updateMany({
-        where: {
-          txHash: intent.txHash,
-          state: "PENDING",
-          work: { deploymentId: intent.deploymentId },
-        },
-        data: { state: "REJECTED" },
-      });
+      await rejectExpiredWork(client, intent);
       return true;
     });
     if (!admitted) return;
   }
+  await recordControlOutcome(intent);
+}
+
+type SettledControl = Pick<
+  WalletControlIntent,
+  "id" | "deploymentId" | "network" | "state" | "txHash" | "ledger"
+>;
+
+/** An expired control's transaction can never land. The caller holds the deployment lock. */
+const rejectExpiredWork = (
+  client: Prisma.TransactionClient,
+  { txHash, deploymentId }: Pick<SettledControl, "txHash" | "deploymentId">,
+) =>
+  client.serviceTransaction.updateMany({
+    where: { txHash, state: "PENDING", work: { deploymentId } },
+    data: { state: "REJECTED" },
+  });
+
+async function recordControlOutcome(intent: SettledControl) {
   if (intent.state === "SUCCESS" || intent.state === "FAILED" || intent.state === "EXPIRED") {
     await recordTransactionOutcome(
       intent.txHash,

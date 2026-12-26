@@ -1,0 +1,145 @@
+# Preparing a protected swap transaction, and every check against the stored intent
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 21 test files in README.md>
+# Commit 77c26c53 (public 37931c1a, the same tree), clean checkout. 23 December 2026, 09:34 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC is mocked: no network, no transaction.
+# Whole run: 21 test files passed, 1,108 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 135 tests passed.
+
+## tests/unit/swap-payments/preparation.test.ts: 54 passed
+✓ |node| tests/unit/swap-payments/preparation.test.ts > the prepared transaction > is one unsigned execute_swap_v1 call by the payer, encoding the intent 28ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > the prepared transaction > counts the expiry from the quote's ledger and maxTime from the quote's request 19ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > the prepared transaction > takes requestedAt before the quote is sent, not after it answers 22ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > the prepared transaction > uses a fresh nonce for every preparation 20ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > the prepared transaction > quotes the swap's own amount and tokens on its own router 6ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > asks RPC for 1,000,000 instructions of leeway, on the swap's simulation only 5ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > declares RPC's instructions, and its resource fee plus 5% 6ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > counts the 5% from minResourceFee, once, whatever fee the resource data carries 6ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > declares a fee of 1 as 2 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > declares a fee of 20 as 21 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > declares a fee of 21 as 23 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > declares a fee of 1000000 as 1050000 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > declares a fee of 9007199254740993 as 9457559217478043 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > headroom > fails with UPSTREAM_RPC on a fee no transaction can hold 6ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the deployment's slippage below 5% applies 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the deployment's slippage of exactly 5% applies 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the 5% cap applies above it 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the 5% cap applies to 100% slippage 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > no slippage means the whole quote 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > a fraction of a stroop rounds up 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the smallest possible fraction rounds up too 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the smallest quote keeps a floor of one stroop 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > the largest i128 quote stays exact 0ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > a 100 bps deployment signs exactly its floor 6ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > a 800 bps deployment signs exactly its floor 4ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > refuses a preparation asked for one stroop below the floor 4ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > accepts an asked minimum of 57307628 3ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > floor > accepts an asked minimum of 57307629 3ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > an asked expiry > is accepted when it is the quote's ledger + 12 and refused under expiry otherwise 6ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > takes a quote from the very ledger the contracts were read on 4ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC when the quote is older than the ledger read 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a quote ledger of undefined 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a quote ledger of 0 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a quote ledger of -1 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a quote ledger of 1.5 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a quote ledger of 4294967296 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a negative quote 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > fails with UPSTREAM_RPC on a oversized quote 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > says the amount is too small when the router would pay out nothing 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > reports a revert as a SimulationError that names the failing step 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of an amount above the payer's balance 3ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of an amount that takes the payer below its reserve 3ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of an XLM balance error that is not the payer's 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of the same code from another token 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of a pool that pays too little 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of the trigger's number raised by the Pay contract 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of an earlier error that was not what failed the call 1ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > names the reason of a contract that only publishes something like an error 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > hides an RPC failure's own text 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > returns no transaction for an answer with no result 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > returns no transaction for an answer with no resource fee 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > returns no transaction for an answer with no transaction data 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > refuses a simulation that needs archived entries restored first 2ms
+✓ |node| tests/unit/swap-payments/preparation.test.ts > RPC answers a preparation refuses > never returns a transaction whose authorization RPC did not record as expected 5ms
+
+## tests/unit/swap-payments/verifier.test.ts: 81 passed
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a valid prepared swap transaction > passes every check at preparation and at submission, without RPC 49ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a valid prepared swap transaction > still passes with a signature added; whose it is, is not checked here 19ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a valid prepared swap transaction > passes when its one operation names the payer as its source 12ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > amount: a different XLM amount 14ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > amount: the same number as another integer type 9ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > tokens: a different input token (asset) 12ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > tokens: a different output token (asset_out) 10ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > minimum: a min_out -1n stroop from the approved one 10ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > minimum: a min_out 1n stroop from the approved one 11ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > one altered field, refused under its own check > expiry: a different expires_at_ledger 11ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > expiry: the stored intent and the clock > refuses an expiry not counted from the quote's ledger 10ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > expiry: the stored intent and the clock > refuses an expiry not after the state ledger 8ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > expiry: the stored intent and the clock > refuses an expiry more than 720 ledgers after it 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > expiry: the stored intent and the clock > accepts an expiry 1 ledgers after the state ledger 8ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > expiry: the stored intent and the clock > accepts an expiry 720 ledgers after the state ledger 8ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > expiry: the stored intent and the clock > refuses a first send from maxTime on, before any other check 12ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses maxTime one second later 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses maxTime unlimited 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses minTime in the future 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses no time bounds 9ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses ledger bounds 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses a minimum sequence age 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > time_bounds: one altered transaction each > refuses a stored maxTime more than 50 seconds after the quote was requested 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a missing entry 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses an extra entry 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses address credentials 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a root on another contract 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a root for another function 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a root with another argument 9ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses no nested transfer 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a second nested transfer 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a nested transfer of another token 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a nested transfer to another address 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a nested transfer of another amount 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses another nested call 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > auth: one altered authorization each > refuses a call under the nested transfer 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > floor: the stored minimum against the stored floor > refuses a stored intent whose min_out is one stroop below its floor 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > floor: the stored minimum against the stored floor > accepts a stored min_out above the floor 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > floor: the stored minimum against the stored floor > refuses, at preparation only, a stored floor -1n stroop off the formula 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > floor: the stored minimum against the stored floor > refuses, at preparation only, a stored floor 1n stroop off the formula 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > envelope: changes no field check covers > refuses a raised fee, which passes every field check 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > envelope: changes no field check covers > refuses an added memo, which passes every field check 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > envelope: changes no field check covers > refuses another sequence number, which passes every field check 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > envelope: changes no field check covers > refuses a raised resource fee, which passes every field check 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > envelope: changes no field check covers > refuses a wider footprint, which passes every field check 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses a second operation 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another operation source 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another transaction source 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another operation type 8ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another host function 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another trigger 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another function 12ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses a missing argument 11ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses an extra argument 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another payer argument 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses another nonce 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a transaction that is not the prepared call keeps the generic message > refuses a transaction decoded for another network 4ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > accepts the live contracts, with and without the intent 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a contract whose code changed after preparation 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a step added after Pay since preparation 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > recipient: refuses a Pay recipient changed since preparation 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /deployment/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /trigger step/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /trigger contract/ 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /swapper step/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /swapper contract/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /Pay step/ 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /Pay contract/ 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /input token/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /output token/ 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /router/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /trigger code/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /swapper code/ 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > wiring: refuses a stored intent that differs from the live /Pay code/ 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > recipient: refuses a stored intent that differs from the live /recipient differs/ 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > recipient: refuses a stored intent that differs from the live /Pay amount/ 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > recipient: refuses a stored intent that differs from the live /Pay percentage/ 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > wiring and recipient: the live contracts and the stored intent > reports an RPC failure as an error, never as a refusal or a pass 7ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a refusal as an API error > names the check in the message and in fields.check 6ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > a refusal as an API error > has no check name when the transaction is not the prepared call 5ms
+✓ |node| tests/unit/swap-payments/verifier.test.ts > verifies the intent a stored row gives back 6ms

@@ -26,6 +26,24 @@ export function walletConnectIdentity(
   return { topic, address };
 }
 
+// WalletConnect's standard USER_REJECTED. Freighter mobile answers with it on Cancel.
+const WALLET_CONNECT_USER_REJECTED = 5000;
+
+/** Mark the wallet's own refusal, so a sign-only request it declined isn't held as unknown. */
+function signingRefusal(error: unknown): unknown {
+  if (
+    !error ||
+    typeof error !== "object" ||
+    !("code" in error) ||
+    error.code !== WALLET_CONNECT_USER_REJECTED
+  )
+    return error;
+  const message = "message" in error && typeof error.message === "string" ? error.message : "";
+  return Object.assign(new Error(message || "Signing was cancelled in your wallet."), {
+    code: "user_rejected",
+  });
+}
+
 /** Sign only through the exact user-approved topic/account, revalidated after every await. */
 export function walletConnectConnection(
   client: WalletConnectClient,
@@ -52,11 +70,16 @@ export function walletConnectConnection(
         await import("@/lib/stellar/wallet-signature");
       check();
       assertWalletNetwork(network, options.networkPassphrase);
-      const result: unknown = await client.request({
-        topic: approved.topic,
-        chainId: stellarChainId(network),
-        request: { method: "stellar_signXDR", params: { xdr } },
-      });
+      let result: unknown;
+      try {
+        result = await client.request({
+          topic: approved.topic,
+          chainId: stellarChainId(network),
+          request: { method: "stellar_signXDR", params: { xdr } },
+        });
+      } catch (error) {
+        throw signingRefusal(error);
+      }
       check();
       if (
         !result ||

@@ -126,7 +126,8 @@ describe("readSoroswapQuote", () => {
     ["a wrong input echo", [1n, ROUTER_OUTPUT]],
     ["a multi-hop vec", [BigInt(TEN_XLM), 1n, ROUTER_OUTPUT]],
     ["an overflowing output", [BigInt(TEN_XLM), 1n << 127n]],
-    ["a trailing zero", [BigInt(TEN_XLM), 0n]],
+    ["a negative output", [BigInt(TEN_XLM), -1n]],
+    ["a zero for another input", [1n, 0n]],
     ["a non-bigint element", [BigInt(TEN_XLM), "10562889"]],
   ];
 
@@ -135,6 +136,15 @@ describe("readSoroswapQuote", () => {
     await expect(readSoroswapQuote(NATIVE_TO_USDC)).rejects.toMatchObject({
       code: "UPSTREAM_RPC",
       message: expect.stringContaining("unusable quote"),
+    });
+  });
+
+  it("says so when the router would pay out nothing", async () => {
+    stub.amountsOut = [BigInt(TEN_XLM), 0n];
+    await expect(readSoroswapQuote(NATIVE_TO_USDC)).rejects.toMatchObject({
+      code: "VALIDATION",
+      message: expect.stringMatching(/too small to swap/),
+      fields: { amountStroops: [expect.stringMatching(/too small to swap/)] },
     });
   });
 

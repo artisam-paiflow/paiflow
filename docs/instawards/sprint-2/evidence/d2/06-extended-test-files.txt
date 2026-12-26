@@ -1,0 +1,419 @@
+# Existing test files that D2 extended. Most tests here are older; README.md says which lines are D2's
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 21 test files in README.md>
+# Commit 77c26c53 (public 37931c1a, the same tree), clean checkout. 23 December 2026, 09:34 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC is mocked: no network, no transaction.
+# Whole run: 21 test files passed, 1,108 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 397 tests passed.
+
+## tests/unit/subscription/expiry.test.ts: 72 passed
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > permits another approval only after ledger-time expiry and a final NOT_FOUND read 2ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"latestLedger":89,"latestLedgerCloseTime":"990"} 1ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"latestLedger":99} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"latestLedgerCloseTime":"1000"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedger":91} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedger":101,"oldestLedgerCloseTime":"1002"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedgerCloseTime":"1500000"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedgerCloseTime":"1001"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"latestLedger":100.5} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedger":0} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"latestLedgerCloseTime":1001} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedgerCloseTime":"bad"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedgerCloseTime":""} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"oldestLedgerCloseTime":800} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty when the final lookup lacks coverage: {"latestLedgerCloseTime":"18446744073709551616"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains uncertainty for legacy intents without a preparation ledger 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > accepts coverage starting at the preparation ledger 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > does not call a SUCCESS transaction expired 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > does not call a FAILED transaction expired 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection at close time 999 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection at close time 1000 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > handles confirmation arriving during the ledger read 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on malformed ledgers {"ledgers":[]} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on malformed ledgers {"ledgers":[{"sequence":99,"ledgerCloseTime":"1001"}]} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on malformed ledgers {"ledgers":[{"sequence":100,"ledgerCloseTime":1001}]} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on malformed ledgers {"ledgers":[{"sequence":100,"ledgerCloseTime":"bad"}]} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on malformed ledgers {"ledgers":[{"sequence":100,"ledgerCloseTime":"18446744073709551616"}]} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on invalid latest ledger 0 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on invalid latest ledger -1 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on invalid latest ledger 1.1 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on invalid latest ledger NaN 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection on invalid latest ledger 4294967296 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection if getTransaction is unavailable 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection if getLatestLedger is unavailable 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > uncertain allowance expiration > retains protection if getLedgers is unavailable 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves expiry with a single call 1ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"latestLedger":89,"latestLedgerCloseTime":"990"} 1ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"latestLedger":99} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"latestLedgerCloseTime":"1000"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedger":91} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedger":101,"oldestLedgerCloseTime":"1002"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedgerCloseTime":"1500000"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedgerCloseTime":"1001"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"latestLedger":100.5} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedger":0} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"latestLedgerCloseTime":1001} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedgerCloseTime":"bad"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedgerCloseTime":""} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"oldestLedgerCloseTime":800} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup lacks coverage: {"latestLedgerCloseTime":"18446744073709551616"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing when the lookup's clock is behind the ledger read 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing from a history that starts after it ends 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing without a preparation ledger 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > proves nothing from an unknown status or a failed lookup 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > asks nothing while the ledger closed at 999n 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > asks nothing while the ledger closed at 1000n 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > reports a SUCCESS transaction with its ledger 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > expiry from one lookup, against a ledger read before it > reports a FAILED transaction with its ledger 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > takes the sequence and close time from one answer 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":0,"closeTime":"1001"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":100.5,"closeTime":"1001"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":4294967296,"closeTime":"1001"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":100} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":100,"closeTime":1001} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":100,"closeTime":"bad"} 0ms
+✓ |node| tests/unit/subscription/expiry.test.ts > the ledger read of a batch > refuses an unclear answer: {"sequence":100,"closeTime":"18446744073709551616"} 0ms
+
+## tests/unit/stellar/reconcile-control-intents.test.ts: 49 passed
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > recovers service-only SUCCESS after interruption immediately following the real RPC wrapper 282ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > recovers service-only FAILED after interruption immediately following the real RPC wrapper 136ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > repairs a protected swap payment from its API_EXECUTE receipt 138ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > repairs a protected swap payment from its TRIGGER receipt 118ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > recovers service-worker-first finality on the next automatic repair pass without RPC 189ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > explicit recovery consumes retained service-only SUCCESS before RPC 160ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > explicit recovery consumes retained service-only FAILED before RPC 134ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not infer finality from an insufficient service receipt {"state":"REJECTED","ledger":123} 65ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not infer finality from an insufficient service receipt {"state":"PENDING","ledger":123} 77ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not infer finality from an insufficient service receipt {"state":"SUCCESS","ledger":null} 71ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not infer finality from an insufficient service receipt {"state":"FAILED","ledger":0} 80ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not infer finality from an insufficient service receipt {"state":"SUCCESS","ledger":123,"transport":"horizon"} 41ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > service-only proof still requires original signed attribution {"signerAddress":"GCT5CEPY33D6QB5ZIG3NYQR6BD566B54N6URXHP3E4CLBWSZ6CVPURDJ"} 48ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > service-only proof still requires original signed attribution {"network":"mainnet"} 60ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > service-only proof still requires original signed attribution {"signedBySource":false} 76ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > service-only proof still requires original signed attribution {"kind":"DEPLOY"} 71ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > ignores service-only proof belonging to a different deployment 73ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > retains reservations when service-only receipts contradict each other 94ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > repairs service-only finality without rewriting obsolete signed analytics 113ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > ordinary signed reconciliation then one repair tick finalizes without a browser or status call 115ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > settles retained signed proof without clearing original OPEN work 82ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > settles retained signed proof without clearing original BLOCKED work 91ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > projects authoritative on-chain failure for an admin mutation without treating queue rejection as failure 113ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > never releases an unknown or insufficient proof {"outcome":"FAILED","failureCode":"RPC_REJECTED"} 49ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > never releases an unknown or insufficient proof {"outcome":"REJECTED","failureCode":"RPC_REJECTED"} 47ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > never releases an unknown or insufficient proof {"outcome":"UNRESOLVED","failureCode":"FINALITY_UNKNOWN"} 53ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > never releases an unknown or insufficient proof {"outcome":"CONFIRMED","ledger":null} 48ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > never releases an unknown or insufficient proof {"outcome":"CONFIRMED","ledger":0} 50ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > refuses mismatched signed attribution {"network":"mainnet"} 69ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > refuses mismatched signed attribution {"signerAddress":"GBAONXRCKRO2CQ3W66XISXYRVP5E3UHFNB535CYRNDUWIURGOUSFXSMG"} 63ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > refuses mismatched signed attribution {"signedBySource":false} 72ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > refuses mismatched signed attribution {"isFeeBump":true} 48ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > refuses mismatched signed attribution {"kind":"DEPLOY"} 59ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > filters unknown, wrong-network, RETIRING and RETIRED rows before LIMIT 214ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > repairs terminal intents with incomplete service projection and leaves unrelated shared-hash participants untouched 138ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > rolls back intent finality if service projection fails, then retries without losing durable signed evidence 240ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > concurrent explicit recovery and worker projection converge without RPC or changing completion identity 250ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > retiring settlement may consume durable proof while retired data remains untouched 120ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > rejects contradictory signed or service finality without releasing the reservation 87ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > retains authoritative expiry and REJECTED service evidence rather than overwriting it 132ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not re-emit terminal signed analytics during automatic repair 114ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > rotates a contradictory poison row behind the next due payment with batch one 148ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > wrong-deployment proof does not release the original reservation through the sweep or status fallback 98ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > status fallback cannot release a reservation from invalid retained proof {"outcome":"FAILED","failureCode":"RPC_REJECTED"} 57ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > status fallback cannot release a reservation from invalid retained proof {"outcome":"CONFIRMED","ledger":null} 58ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > repairs the reverse crash window from terminal SUCCESS intent proof 167ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > repairs the reverse crash window from terminal FAILED intent proof 103ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > retains reverse projection retry after outcome/outbox failure instead of treating a false recorder result as success 220ms
+✓ |node| tests/unit/stellar/reconcile-control-intents.test.ts > automatic wallet-intent convergence with real PostgreSQL > does not rewrite contradictory terminal intent/signed proof or obsolete nonterminal analytics policies 94ms
+
+## tests/unit/stellar/soroban-errors.test.ts: 15 passed
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > names the Streamer invalid-accounting error without changing other contracts' #13 2ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > does not mistake an inner token's #13 for the Streamer accounting guard 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > translates a contract error via the contract hint 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > resolves the failing contract via the address map (pipeline deploys) 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > prefers the address map over the contract hint 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > returns a numbered fallback when the contract is unknown 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > maps host-level failures 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > falls back to a generic message for unrecognized dumps 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > translateSorobanError > translates invoke-time contract errors (subscription NotYetDue) 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > Stellar Asset Contract errors on the payout leg (#574) > names the asset and its issuer instead of 'error #13' 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > Stellar Asset Contract errors on the payout leg (#574) > says 'this asset' when the asset contract has no label 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > Stellar Asset Contract errors on the payout leg (#574) > does not read the re-raised #13 in the payer's or swapper's table 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > contract key mappings > maps template kinds 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > contract key mappings > maps params kinds 0ms
+✓ |node| tests/unit/stellar/soroban-errors.test.ts > the deposit trigger's error codes > are exactly the ones its contract defines, each with a message 3ms
+
+## tests/unit/stellar/soroswap.test.ts: 32 passed
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > orients reserves by token_0 and returns both numbers as strings 5ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > orients the other way when token_0 is the input asset 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a quote whose contract spot multiplication would overflow i128 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > resolves the factory through the cached reader 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to an empty vec 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to a scalar 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to a wrong input echo 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to a multi-hop vec 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to an overflowing output 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to a negative output 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to a zero for another input 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a router quote that decodes to a non-bigint element 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > says so when the router would pay out nothing 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects reserves that decode to a non-array 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects reserves that decode to a short vec 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects reserves that decode to a non-bigint element 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects reserves that decode to a zero reserve 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a get_pair that decodes to a non-string 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a get_pair that decodes to an account id, not a contract 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a get_pair that decodes to an empty string 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > rejects a token_0 that is neither side of the pair rather than inverting silently 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > reports a failing get_pair as a missing pool, keeping the reason in details 1ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (0) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (1) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (2) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (3) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (4) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (5) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (6) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > preserves transport, unrelated, unattributed, and non-simulation failures (7) 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > does not disguise an unfunded relayer as a missing pool 0ms
+✓ |node| tests/unit/stellar/soroswap.test.ts > readSoroswapQuote > asks for the router address before touching the network 0ms
+
+## tests/unit/cron/reconcile-transactions.test.ts: 4 passed
+✓ |node| tests/unit/cron/reconcile-transactions.test.ts > transaction reconciliation cron boundary > refuses missing or wrong credentials before any work 298ms
+✓ |node| tests/unit/cron/reconcile-transactions.test.ts > transaction reconciliation cron boundary > fails closed when production has no configured cron secret 31ms
+✓ |node| tests/unit/cron/reconcile-transactions.test.ts > transaction reconciliation cron boundary > does no reconciliation or delivery while the lease is held 27ms
+✓ |node| tests/unit/cron/reconcile-transactions.test.ts > transaction reconciliation cron boundary > delivers only after reconciliation, within the configured lease 52ms
+
+## tests/unit/deployments/retirement.test.ts: 28 passed
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > closes new admissions while previously admitted work is still running 237ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > does not treat a legacy deployment timeout as verified failure 156ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > keeps a legacy BUILDING hash pending until verified finality, then permits failure retirement 127ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > blocks legacy BUILDING success until its deployed reference is recovered 185ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers a tracked BUILDING success reference and reconciles its nonzero cutoff 176ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers stale BUILDING metadata from durable FAILED finality without RPC history 134ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers stale BUILDING metadata from durable REJECTED finality without RPC history 157ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers a previously recorded SUCCESS with stale BUILDING deployment metadata 157ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers a previously recorded SUCCESS with stale FAILED deployment metadata 208ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > retries BUILDING reference recovery before recording terminal submission finality 201ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers legacy BUILDING from archived SUCCESS finality 188ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > recovers legacy BUILDING from archived FAILED finality 140ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > allows archival recovery of recorded BUILDING success after RPC history expires 188ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > rejects archived BUILDING success without a verified deployed reference 87ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > rechecks a coverage gap written after event reconciliation under the final retirement lock 78ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > holds independent admission for a poll that outlives its outer response 159ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > enforces owner isolation and lifecycle with the real route boundary 137ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > answers an id that is not a UUID like an unknown one, after the rate limit: owner 10ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > answers an id that is not a UUID like an unknown one, after the rate limit: public 9ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > excludes retired and retiring streamer jobs before the worker limit 129ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > never times out an unknown submission into settlement 222ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > allows independently verified archived finality without completing unrelated blocked work 176ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > blocks on crashed work and opaque external relayer outcomes 169ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > fixes a cutoff and blocks on incomplete or retention-gap coverage 206ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > ignores future schedules and balances, and cancels unstarted streaming claims 135ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > requires worker fencing before verifying a crashed streaming claim 193ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > keeps owner progress visible during retirement and refuses access afterwards 169ms
+✓ |node| tests/unit/deployments/retirement.test.ts > retirement with real PostgreSQL admission locks > permanently deletes only unused flows and preserves the FK during a deploy/delete race 129ms
+
+## tests/unit/middleware-sandbox.test.ts: 85 passed
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows / 1ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /dashboard 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /flows/33333333-3333-3333-3333-333333333333 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /flows/33333333-3333-3333-3333-333333333333/deploy 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /deployments/22222222-2222-2222-2222-222222222222 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /deployments/22222222-2222-2222-2222-222222222222/embed 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /trigger/22222222-2222-2222-2222-222222222222 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/auth/sandbox 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/auth/session 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/auth/csrf 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/auth/signout 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/auth/stale-session 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/auth/callback/credentials 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/health 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/flows 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/flows/new 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/address-book 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/flows/33333333-3333-3333-3333-333333333333 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/flows/33333333-3333-3333-3333-333333333333/validate 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/flows/33333333-3333-3333-3333-333333333333/preview 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/flows/33333333-3333-3333-3333-333333333333/resolve-addresses 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/soroswap/quote 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/prepare 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/submit 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/status 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/retirement 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/events 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/balances 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/trigger 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/submit-trigger 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/protected-swap/prepare 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/protected-swap/submit 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/tx-status 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/sep7 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > allows /api/deployments/22222222-2222-2222-2222-222222222222/qr 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /account 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /account/address-book 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /account/developer 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/developer-tokens 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/developer-tokens/deployments 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/developer-tokens/22222222-2222-2222-2222-222222222222 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /admin 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /admin/users 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /admin/offramp 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/account/password 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/account/passkeys 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/admin/users 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/admin/audit-log 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/auth/sessions/revoke-all 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/auth/register 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/auth/password-reset 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/auth/passkey/register/options 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/invoke 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/submit-invoke 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/streamer-state 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/protected-swap 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/protected-swap/reconcile 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/protected-swap/submit/more 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/not-a-uuid/protected-swap/prepare 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/flows/33333333-3333-3333-3333-333333333333/edit 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/transcribe 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/dev-config 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/dev-splitter 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/payroll-allowance 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/payroll-charge 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/offramp-enable 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/subscription-charge 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/dev-payroll 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/cron/poll-events 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/webhooks/offramp 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/api-tokens 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/api-tokens/33333333-3333-3333-3333-333333333333 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/v1 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/v1/deployments/22222222-2222-2222-2222-222222222222/execute 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/v1/deployments/22222222-2222-2222-2222-222222222222/events 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/22222222-2222-2222-2222-222222222222/release-early 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/v1/deployments/22222222-2222-2222-2222-222222222222/release-early 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/files 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/files/22222222-2222-2222-2222-222222222222 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /payroll/22222222-2222-2222-2222-222222222222/employees 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /api/deployments/prepare/../dev-payroll 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /flows/new 0ms
+✓ |node| tests/unit/middleware-sandbox.test.ts > isSandboxAllowed > blocks /allowance/22222222-2222-2222-2222-222222222222 0ms
+
+## tests/unit/api/write-route-rate-limits.test.ts: 112 passed
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > finds the route files 1ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > refuses re-exported handlers it cannot inspect 5ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/account/google/link/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > DELETE app/api/account/passkeys/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/account/password/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PUT app/api/address-book/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > DELETE app/api/address-book/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/address-book/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/admin/deployments/[id]/settlement/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/admin/google-signup-codes/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/admin/google-signup-codes/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/admin/users/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/admin/users/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/audit/wallet-connection/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/[...nextauth]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/google/signup/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/new-password/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/passkey/login/options/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/passkey/login/verify/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/passkey/register/options/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/passkey/register/verify/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/password-reset/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/register/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/sandbox/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/auth/sessions/revoke-all/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/auto-charge-subscriptions/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/auto-release/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/finalize-deployments/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/maintain-ttl/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/poll-events/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/process-streamer-jobs/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/cron/reconcile-transactions/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > DELETE app/api/deployments/[id]/api-tokens/[tokenId]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/api-tokens/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/configuration/prepare/route.ts 7ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/configuration/reconcile/route.ts 1ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/configuration/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/hosted-execution/ownership/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/hosted-execution/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/hosted-execution/receipt/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/deployments/[id]/hosted-execution/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/hosted-execution/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/invoke/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/protected-swap/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/protected-swap/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/release-early/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/retirement/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/deployments/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/submit-invoke/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/submit-trigger/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/subscription-allowance/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/subscription-allowance/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/subscription-charge/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/subscription-relayer/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/subscription-subscribe/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/subscription-unsubscribe/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/[id]/trigger/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/deployments/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/developer-tokens/[tokenId]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > DELETE app/api/developer-tokens/[tokenId]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/developer-tokens/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > DELETE app/api/files/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/files/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/instances/[instanceId]/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/instances/[instanceId]/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/retire/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/flow-templates/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/versions/[versionId]/bindings/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/versions/[versionId]/instances/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/versions/[versionId]/retire/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/[id]/versions/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flow-templates/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flows/[id]/edit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flows/[id]/resolve-addresses/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > PATCH app/api/flows/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > DELETE app/api/flows/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flows/[id]/validate/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flows/new/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/flows/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/transcribe/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/demo-token/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/configuration/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/configuration/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/configuration/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/execute/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/execute/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/execute/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/funding/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/funding/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/funding/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/release-early/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/pause/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/pause/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/pause/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/resume/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/resume/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/resume/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/retrieve/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/retrieve/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/schedule/retrieve/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/subscription/cancel/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/subscription/cancel/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/subscription/cancel/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/subscription/reactivate/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/subscription/reactivate/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/deployments/[id]/subscription/reactivate/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/flow-templates/[id]/instances/[instanceId]/reconcile/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/flow-templates/[id]/instances/[instanceId]/submit/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/v1/flow-templates/[id]/versions/[versionId]/instances/prepare/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > POST app/api/webhooks/[id]/route.ts 0ms
+✓ |node| tests/unit/api/write-route-rate-limits.test.ts > mutating API routes are rate limited (#371) > has no stale allowlist entries 0ms

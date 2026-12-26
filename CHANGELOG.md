@@ -5,6 +5,72 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix a `pnpm audit` advisory in the Stellar SDK dependencies by raising the
+  transitive `axios` override to 1.22.0+
+  ([GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)).
+
+- Fix signing on Android phones outside the payment page (#1356): deploys and the
+  other wallet screens now list Freighter, LOBSTR and xBull by name and open the
+  chosen app directly. Before, they sent a generic link that Freighter doesn't
+  answer. While the wallet holds a request, the page shows a button back to it.
+
+- Fix two `pnpm audit` advisories in the wallet and Stellar SDK dependencies by
+  raising transitive overrides: `axios` 1.21.0+
+  ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc))
+  and a new `es-toolkit` 1.53.1+ override
+  ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)).
+
+- A payment that expires before it is signed no longer blocks the payment page in
+  that browser for good (#1357). `tx-status` can now answer `EXPIRED`, only when the
+  network proves the transaction can never land, and the payer can then try again.
+  Pressing Cancel in a WalletConnect wallet also frees the page at once.
+
+- `cron/reconcile-transactions` closes abandoned swap payments faster (#1334,
+  Sprint 2 D2): about 60 a run instead of about 10, in the same 2-second
+  budget. It reads the network's latest ledger once a run and then makes one
+  RPC call for each intent. The proof that a payment can never land has not
+  changed. A deployment locked by another connection no longer holds the run
+  up. It also reports how many are overdue, and logs an error
+  (`SWAP_INTENT_BACKLOG`) when the oldest is more than a day overdue, because
+  after about 7 days one could block its deployment's retirement for good.
+
+- Contract errors are explained in more cases: when the network returns only an
+  error number, plain deposits and protected swaps now find the contract that
+  raised it. A swap quote for an amount too small to swap is a `422` that says
+  so, not a `502`, and a malformed deployment id in the app routes is a `404`,
+  not a `500`.
+
+- Fix a `pnpm audit` advisory in the test tooling: update jsdom's transitive
+  `parse5` to 8.1.1
+  ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)),
+  with the `entities` 9.0.0 it requires. Lockfile only; no runtime dependency
+  changes.
+
+- Add public app routes for protected swap payments (#1334, Sprint 2 D2):
+  `POST /api/deployments/:id/protected-swap/prepare` and `…/submit`. They use
+  the same preparation, checks, single send and refusal audit as the partner
+  API, need no login or token because the payer's signature authorizes the
+  payment, and are limited for each IP address: 120 requests a minute overall,
+  30 of them preparations, and 12 preparations and 20 submissions a minute for
+  one deployment. Sandbox sessions may use them. The trigger page still uses
+  the plain deposit until D3. No migration.
+
+- The partner API protects swap payments by default (#1333, Sprint 2 D2). For a
+  Receive XLM → Swap to USDC → Pay deployment whose contracts support it,
+  `POST /api/v1/deployments/:id/execute` returns an `execute_swap_v1`
+  transaction with a minimum output from a live quote, valid for about 50
+  seconds instead of 180, and stores its intent. `…/execute/submit` sends only
+  that exact transaction, once, after checking it against the stored intent,
+  the live contracts and a new simulation; a refusal names the failed check and
+  is audited without the envelope. Before refusing the exact prepared
+  transaction, it looks its hash up once, so a payment the payer broadcast
+  themselves is reported as paid, not refused. Those deployments no longer accept a plain
+  `deposit` through the API, but one submitted before still returns its status.
+  Their status can also be `UNKNOWN` or `REJECTED`. Too little XLM, and an
+  amount too small to swap, are refused with a message that says so. Every
+  other deployment is unchanged. `cron/reconcile-transactions`
+  closes expired swap intents. No migration.
+
 - Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
   leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
   recording, a short survey), its designed PDF, 50 unique scenario cards whose

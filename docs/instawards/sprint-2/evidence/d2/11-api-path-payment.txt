@@ -1,0 +1,70 @@
+# D2, ADDITIONAL to SOW §6.1 (#1335): one protected payment on testnet through the developer API.
+# §6.1 asks for repository links or PRs and automated test results only. This record is extra: it does not count
+# towards the SOW §6.3 usage metrics, and it was not made through the app's trigger page or Freighter (both D3).
+# Made on staging, signed by a script with a new test wallet, on 22 December 2026.
+# Transaction e6ee15f00d8774c5e784f127372cc8704e61977bc69091a7bffb1e042805a2db, ledger 6384877, SUCCESS.
+# https://stellar.expert/explorer/testnet/tx/e6ee15f00d8774c5e784f127372cc8704e61977bc69091a7bffb1e042805a2db
+# Raw RPC record (signed envelope removed): 11-api-path-payment.getTransaction.json. Explorer copy: 13-api-path-payment-explorer.png.
+# Every figure below was read back on 23 December from testnet RPC and Horizon. Which routes were used, and what
+# they answered, comes from the script's run: the ledger does not record it.
+
+Routes   POST /api/v1/deployments/:id/execute and …/execute/submit, with a deployment API token (since revoked)
+Flow     Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, newly deployed through the existing factory in transaction
+         9f578b3edf753ea513b3b047df6d94ad6e38ec69888f29728cfaadd09eba0e3c, ledger 6384839 (2026-12-22 13:57:32 UTC)
+Trigger  CAATEXSXEA37IVKNYU3TLWIAMVFF3EDUKNAUIIUFXPSNPNOZEZGWQPFE (WASM 9404daa6…)
+Swapper  CCWRUWEZYMJSEAXPNKZAILUPRNN3DGFTMZJVT5GXSNHUVMIBCGM3BVVR (WASM 0d39bd89…), slippage 100 bps
+Payer    CDF67WQ3JQHIQ6Y7BUXPXXLJLLI3T5VXPZX6HORDEQNBNMOEMOOQKNS3 (WASM dcfc03ef…), pays the whole swap output
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+Paid by  GBR4SRT42BB5CTJLK22QZPBJ4SGUJ2PMUGIQO5TLFBWJ4FNGUJJLHBIF
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  function          execute_swap_v1 on the trigger, the transaction's only operation
+  amount            100000000   (10 XLM)
+  asset             CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC (XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           57291796
+  expires_at_ledger 6384887     (landed 10 ledgers before it)
+  nonce             21e440963202750d0ab6c74a57d5689adc40baa9937f5418a4189c7b1a9f0106
+  time bounds       minTime 0, maxTime 2026-12-22 14:01:27 UTC
+  authorization     one source-account entry: this call, with one nested call, the payer's transfer of 10 XLM to
+                    the trigger. This is exactly the authorization D2's `auth` check accepts.
+
+Result
+  status            SUCCESS, 2026-12-22 14:00:42 UTC
+  swap output       57870501 USDC stroops (>= min_out 57291796)
+  recipient USDC    207949749 -> 265820250, +57870501 (the whole output)
+  payer XLM change  -957169769 = -(100000000 amount + 857169769 fee)
+  fee charged       857169769 stroops (85.7169769 XLM) of a 1035033606 maximum: 100 inclusion + 24843
+                    non-refundable + 857144826 refundable (of which 857138458 rent)
+
+Why the fee is so high (about 85.7 test XLM)
+  Almost all of it, 857138458 stroops, is rent: the price of storing new entries on the ledger. This was the
+  first payment through a new flow, so it created four long-lived balance entries, which later payments reuse:
+  XLM for the trigger, XLM and USDC for the swapper, and USDC for the payer contract. Payment 10 went through
+  a flow that already had them and paid 0.0426711 XLM.
+  New storage was also expensive on testnet at that moment. The network raises its price steeply once the
+  stored state is above a target size. In this ledger the state was 7118511091 bytes (7.1 GB) and the target
+  7000000000 (7.0 GB); in payment 10's ledger it was 6990809851, just below the target. The network raised the
+  target to 9.0 GB later that day, in ledger 6388230. (Read from the ledgers' own metadata.)
+  D2 does not cap the network fee that RPC proposes. That is a known limit, recorded in the design record,
+  decision 15. (Paiflow declares 5% more than the simulated resource fee; the network returns what is unused.)
+
+Submitted twice, paid once
+  The script then submitted the same signed transaction again and got SUCCESS with the same hash. That answer was
+  observed by the script; the ledger cannot show it. What the ledger does show: this is the only transaction
+  the payer's account has ever sent (Horizon, 23 December; the balance is 9904.2830231 XLM), so nothing was paid
+  twice.
+
+Contract events, in order, from the RPC record (addresses shortened):
+  XLM transfer payer GBR4SRT4…JJLHBIF -> trigger CAATEX…QPFE = 100000000
+  XLM transfer trigger CAATEX…QPFE -> swapper CCWRUW…BVVR = 100000000
+  XLM transfer swapper CCWRUW…BVVR -> pair CCBX3NZT…7RQS = 100000000
+  USDC transfer pair CCBX3NZT…7RQS -> swapper CCWRUW…BVVR = 57870501
+  pair CCBX3NZT…7RQS SoroswapPair sync = {new_reserve_0:9795240490569,new_reserve_1:16875458779373}
+  pair CCBX3NZT…7RQS SoroswapPair swap = {amount_0_in:0,amount_0_out:57870501,amount_1_in:100000000,amount_1_out:0,to:swapper CCWRUW…BVVR}
+  router CCJUD55A…7BRD SoroswapRouter swap = {amounts:[100000000,57870501],path:[XLM,USDC],to:swapper CCWRUW…BVVR}
+  USDC transfer swapper CCWRUW…BVVR -> payer contract CDF67W…KNS3 = 57870501
+  USDC transfer payer contract CDF67W…KNS3 -> recipient GC5Q654O…NIN3L6O6 = 57870501
+  payer contract CDF67W…KNS3 pay recipient GC5Q654O…NIN3L6O6 = [USDC,57870501]
+  swapper CCWRUW…BVVR swap XLM USDC = [100000000,57870501]
+  trigger CAATEX…QPFE deposit payer GBR4SRT4…JJLHBIF = 100000000

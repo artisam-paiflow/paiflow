@@ -30,13 +30,16 @@ vi.mock("@/lib/analytics/outcomes", () => ({
  * event into another deployment's live feed.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const { mockRpc, mockDb, mockEnforceRateLimit, mockRedis, mockCapture } = vi.hoisted(() => ({
-  mockRpc: { getTransaction: vi.fn() },
-  mockDb: { deployment: { findUnique: vi.fn() }, signedTransaction: { findUnique: vi.fn() } },
-  mockEnforceRateLimit: vi.fn(async (_opts: { key: string }) => undefined),
-  mockRedis: { set: vi.fn(), del: vi.fn(), expire: vi.fn() },
-  mockCapture: vi.fn(async () => undefined),
-}));
+const { mockExpired, mockRpc, mockDb, mockEnforceRateLimit, mockRedis, mockCapture } = vi.hoisted(
+  () => ({
+    mockExpired: vi.fn(async (_deploymentId: string, _txHash: string) => false),
+    mockRpc: { getTransaction: vi.fn() },
+    mockDb: { deployment: { findUnique: vi.fn() }, signedTransaction: { findUnique: vi.fn() } },
+    mockEnforceRateLimit: vi.fn(async (_opts: { key: string }) => undefined),
+    mockRedis: { set: vi.fn(), del: vi.fn(), expire: vi.fn() },
+    mockCapture: vi.fn(async () => undefined),
+  }),
+);
 vi.mock("@/lib/redis", () => ({ redis: () => mockRedis }));
 vi.mock("@/lib/analytics/server", () => ({ captureServer: mockCapture }));
 vi.mock("@/lib/db", () => ({ db: mockDb }));
@@ -50,6 +53,9 @@ vi.mock("@/lib/log", () => ({ log: { warn: vi.fn(), info: vi.fn(), error: vi.fn(
 vi.mock("@/lib/stellar/events", () => ({
   pollEventsFor: vi.fn(async () => 1),
   recordAllowanceEvent: vi.fn(async () => undefined),
+}));
+vi.mock("@/lib/stellar/wallet-submission-expiry", () => ({
+  walletSubmissionHasExpired: mockExpired,
 }));
 import { GET } from "@/app/api/deployments/[id]/tx-status/route";
 import { pollEventsFor, recordAllowanceEvent } from "@/lib/stellar/events";
@@ -118,6 +124,19 @@ describe("GET /api/deployments/[id]/tx-status", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("reports EXPIRED only for a missing transaction proven unable to land", async () => {
+    mockExpired.mockResolvedValueOnce(true);
+    mockRpc.getTransaction.mockResolvedValue({ status: "NOT_FOUND" });
+    expect(await (await call()).json()).toEqual({ data: { status: "EXPIRED", txHash: TX_HASH } });
+    expect(mockExpired).toHaveBeenCalledWith(DEPLOYMENT_ID, TX_HASH);
+    expect(pollEventsFor).not.toHaveBeenCalled();
+  });
+  it.each(["SUCCESS", "FAILED"])("never checks expiry once %s is known", async (status) => {
+    mockExpired.mockClear();
+    mockRpc.getTransaction.mockResolvedValue({ status, ledger: 4598539 });
+    expect((await (await call()).json()).data.status).toBe(status);
+    expect(mockExpired).not.toHaveBeenCalled();
   });
   it("does not poll while the transaction is still pending", async () => {
     mockRpc.getTransaction.mockResolvedValue({ status: "NOT_FOUND" });

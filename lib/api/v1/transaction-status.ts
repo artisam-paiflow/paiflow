@@ -52,9 +52,39 @@ function terminal(
   };
 }
 
+const findAudit = (deploymentId: string, txHash: string) =>
+  db.auditLog.findFirst({
+    where: {
+      action: { in: AUDIT_ACTIONS },
+      AND: [
+        { metadata: { path: ["deploymentId"], equals: deploymentId } },
+        { metadata: { path: ["txHash"], equals: txHash } },
+      ],
+    },
+    select: { action: true },
+  });
+
+/** Whether this exact transaction was already submitted for this deployment. Database only. A
+ * preparation alone does not count, and another deployment's record is never revealed. */
+export async function wasSubmittedHere(deployment: Deployment, txHash: string): Promise<boolean> {
+  const { id: deploymentId, network } = deployment;
+  const signed = await db.signedTransaction.findFirst({
+    where: { deploymentId, network, txHash, kind: { not: "DEPLOY" } },
+    select: { id: true },
+  });
+  if (signed) return true;
+  const event = await db.contractEvent.findFirst({
+    where: { deploymentId, txHash },
+    select: { id: true },
+  });
+  return Boolean(event ?? (await findAudit(deploymentId, txHash)));
+}
+
 export async function getTransactionStatus(
   deployment: Deployment,
   txHash: string,
+  /** What shares one allowance of RPC lookups: every caller of the deployment, by default. */
+  lookupAllowance: string = deployment.id,
 ): Promise<TransactionStatus> {
   const network = env().STELLAR_NETWORK;
   if (deployment.network !== network)
@@ -160,16 +190,7 @@ export async function getTransactionStatus(
       where: { deploymentId: deployment.id, txHash },
       select: { ledger: true },
     }),
-    db.auditLog.findFirst({
-      where: {
-        action: { in: AUDIT_ACTIONS },
-        AND: [
-          { metadata: { path: ["deploymentId"], equals: deployment.id } },
-          { metadata: { path: ["txHash"], equals: txHash } },
-        ],
-      },
-      select: { action: true },
-    }),
+    findAudit(deployment.id, txHash),
   ]);
   // Ingested successful contract events survive RPC history expiry.
   if (event) {
@@ -177,9 +198,9 @@ export async function getTransactionStatus(
     return withEvents({ ...base, status: "SUCCESS", ledger: event.ledger });
   }
   const associated = Boolean(row || audit || attempt || control);
-  const budget = await rateLimit(`v1:transaction-rpc:${deployment.id}`, 60, 60);
+  const budget = await rateLimit(`v1:transaction-rpc:${lookupAllowance}`, 60, 60);
   if (!budget.ok) throw rateLimitedError(budget);
-  // RPC work has a deployment-wide bound across tokens and replicas. Fail closed in production.
+  // RPC work has a bound across tokens and replicas. Fail closed in production.
   if (!budget.shared && env().NODE_ENV === "production")
     throw new AppError(
       "UPSTREAM_RPC",
@@ -248,7 +269,9 @@ export async function getTransactionStatus(
     current?.acceptedAt ||
     current?.outcome === "ACCEPTED" ||
     currentAttempt?.acceptedAt ||
-    audit?.action === "DEPLOY_TRIGGER",
+    // A public swap writes this row when it claims the send, so it does not show that the
+    // network took the transaction. `acceptedAt` above does.
+    (audit?.action === "DEPLOY_TRIGGER" && control?.action !== "swap.execute"),
   );
   if (!accepted && (current?.outcome === "REJECTED" || currentAttempt?.status === "REJECTED"))
     return {

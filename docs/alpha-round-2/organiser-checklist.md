@@ -1,8 +1,10 @@
 # Alpha round 2 — organiser checklist
 
 Round window: **18 December 2026 – 16 January 2027** (30 days). Target: **50 testers**, about 12 a
-week; the 24 December – 1 January holidays fall inside the window. Incentive: **₱100** each
-(about ₱5,000 in total). Everything runs on **staging** (`beta.app.paiflow.xyz`), **testnet** only.
+week; the 24 December – 1 January holidays fall inside the window. Reward: **₱150** each, plus
+**₱30** to the referrer for each person they referred who finishes. Budget: at most about ₱9,000
+(50 × ₱150, plus ₱30 each if all 50 were referred). Everything runs on **staging**
+(`beta.app.paiflow.xyz`), **testnet** only.
 
 Files:
 
@@ -80,7 +82,12 @@ testers need it.
 
 ## After each submission
 
-- [ ] The recording link opens and has screen plus voice → release ₱100.
+- [ ] The recording link opens and has screen plus voice → release ₱150.
+- [ ] **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
+      real person other than the tester, send that person ₱30 now, once per tester referred, and
+      note it in your private list. Same rule as the tester's own reward: a submitted survey and a
+      working recording, however far they got. A sign-up alone earns nothing. The referrer
+      doesn't have to be a tester.
 - [ ] Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
 - [ ] Find their account from the Google email in the survey, and add its internal ID under their
       pseudonym to the cohort list, so the metrics count it. Keep names and emails out of the repo:

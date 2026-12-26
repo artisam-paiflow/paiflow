@@ -18,14 +18,29 @@ type WorkScope = {
 // same process-owned context with newly loaded route modules.
 const processContext = globalThis as typeof globalThis & {
   deploymentWorkContext?: AsyncLocalStorage<WorkScope>;
+  deploymentLockWait?: AsyncLocalStorage<number>;
 };
 const context = (processContext.deploymentWorkContext ??= new AsyncLocalStorage<WorkScope>());
+const lockWait = (processContext.deploymentLockWait ??= new AsyncLocalStorage<number>());
+
+/** Inside `fn`, fail instead of waiting more than `ms` for a lock another connection holds. For
+ * a batch with a time budget: every other caller waits until it gets the lock. */
+export const withDeploymentLockLimit = <T>(ms: number, fn: () => Promise<T>): Promise<T> =>
+  lockWait.run(ms, fn);
+
+/** Apply that limit, if there is one, to the rest of this transaction only. */
+export async function limitLockWait(tx: Prisma.TransactionClient) {
+  const ms = lockWait.getStore();
+  if (ms !== undefined)
+    await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(ms)}, true)`;
+}
 
 /** The same row lock serializes admission, retirement and settlement completion
  * across replicas. Never hold this database transaction over network I/O. */
 export async function lockDeployment(tx: Prisma.TransactionClient, id: string) {
   if (!z.string().guid({ error: "Invalid uuid" }).safeParse(id).success)
     throw new AppError("NOT_FOUND", "Deployment not found");
+  await limitLockWait(tx);
   const rows = await tx.$queryRaw<
     Array<{ id: string; serviceState: "ACTIVE" | "RETIRING" | "RETIRED" }>
   >`

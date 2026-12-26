@@ -21,6 +21,11 @@ import {
 import { getTransactionStatus } from "./transaction-status";
 import type { TransactionStatus } from "./schema";
 
+/** Payments a payer signs for one transaction. A token relays them as an API execution; the
+ * public app routes, which have no token, as a trigger payment. */
+const isPayment = (action: WalletControlAction) =>
+  action === "payment.execute" || action === "swap.execute";
+
 /** Domain routes authenticate with v1Route and supply an eligibility check for the selected action. */
 export async function submitControlIntent(input: {
   deployment: Deployment;
@@ -40,14 +45,20 @@ export async function submitControlIntent(input: {
 }): Promise<TransactionStatus> {
   if (
     !input.tokenId &&
-    input.action !== "payment.execute" &&
+    !isPayment(input.action) &&
     !(input.action === "configuration.mutate" && input.ownerSessionId === input.deployment.ownerId)
   )
     throw new AppError("FORBIDDEN", "This wallet control requires an authenticated API credential");
   const intent = await readControlIntent(input.intent, input.deployment.id, input.action);
   const { tx, signer } = verifyControlTransaction(intent, input.signedXdr);
   linkApiTransaction(intent.txHash);
-  if (intent.state !== "PREPARED") return getTransactionStatus(input.deployment, intent.txHash);
+  // Anyone can resubmit their own sent swap with no token. Those lookups count for that one
+  // transaction, so they cannot use up the deployment's allowance, which API tokens share.
+  const status = () =>
+    input.action === "swap.execute" && !input.tokenId
+      ? getTransactionStatus(input.deployment, intent.txHash, `public-swap:${intent.txHash}`)
+      : getTransactionStatus(input.deployment, intent.txHash);
+  if (intent.state !== "PREPARED") return status();
   // Never reject a finality retry on wall-clock expiry; only the first send is bounded here.
   if (BigInt(intent.maxTime) <= BigInt(Math.floor(Date.now() / 1000)))
     throw new AppError(
@@ -68,12 +79,7 @@ export async function submitControlIntent(input: {
       if (!count) return false;
       const row = signedTransactionRow({
         signer,
-        kind:
-          input.action === "payment.execute"
-            ? input.tokenId
-              ? "API_EXECUTE"
-              : "TRIGGER"
-            : "INVOKE",
+        kind: isPayment(input.action) ? (input.tokenId ? "API_EXECUTE" : "TRIGGER") : "INVOKE",
         network: env().STELLAR_NETWORK,
         deploymentId: input.deployment.id,
         ...(input.tokenId
@@ -85,12 +91,11 @@ export async function submitControlIntent(input: {
       await insertSignedTransaction(row, client);
       await client.auditLog.create({
         data: {
-          action:
-            input.action === "payment.execute"
-              ? input.tokenId
-                ? "API_EXECUTE_SUBMITTED"
-                : "DEPLOY_TRIGGER"
-              : "DEPLOY_INVOKE",
+          action: isPayment(input.action)
+            ? input.tokenId
+              ? "API_EXECUTE_SUBMITTED"
+              : "DEPLOY_TRIGGER"
+            : "DEPLOY_INVOKE",
           userId: input.action === "configuration.mutate" ? input.deployment.ownerId : null,
           ip: input.ip,
           metadata: {
@@ -112,7 +117,7 @@ export async function submitControlIntent(input: {
       return true;
     });
     // Across replicas only the claimant sends. A crashed claimant never enables another send.
-    if (!claimed) return getTransactionStatus(input.deployment, intent.txHash);
+    if (!claimed) return status();
     await beforeServiceSubmission(intent.txHash, "rpc");
     const submissionAttempt = await beginTransactionSubmission(intent.txHash);
     let send;

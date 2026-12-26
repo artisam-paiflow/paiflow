@@ -303,6 +303,14 @@ export function TriggerButton({
   ) {
     try {
       const outcome = await pollTxStatus(deploymentId, hash);
+      if (outcome.status === "EXPIRED") {
+        clearPendingContractCall(pendingKey, hash);
+        if (current()) {
+          setStatusMessage(null);
+          toast.info("That request expired and never went through. You can safely try again.");
+        }
+        return;
+      }
       if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
         throw new Error("Transaction finality is unknown.");
       clearPendingContractCall(pendingKey, hash);
