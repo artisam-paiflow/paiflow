@@ -51,6 +51,13 @@ the ledger history from five minutes before the preparation. The browser supplie
 only the hash. If any part can't be shown, the answer stays `PENDING` and the block
 stays. That includes a hash whose window is older than the RPC's retained history.
 
+The deploy page uses the same answer (#1362). A deploy has no separate preparation
+record, so the server takes the hash, time limit and preparation time from the
+deployment row and its stored unsigned envelope. While a wallet request is open, the
+page asks every 15 seconds and when the browser comes back to the front; those timers
+only decide when to ask. Once expiry is proven it stops waiting for the wallet, and a
+signature that arrives later is not submitted.
+
 A WalletConnect wallet's own refusal (JSON-RPC code `5000`, which Freighter mobile
 sends on Cancel) counts as an explicit rejection of a sign-only request. Every other
 WalletConnect error leaves the outcome unknown.

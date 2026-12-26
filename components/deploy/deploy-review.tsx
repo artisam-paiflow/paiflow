@@ -43,7 +43,7 @@ import {
   withDeployLock,
   type PendingDeploy,
 } from "@/lib/deploy-pending";
-import { signWithRecovery } from "@/lib/wallet-signing-recovery";
+import { isSigningAttempt, signWithRecovery } from "@/lib/wallet-signing-recovery";
 import SwapQuotePreview from "@/components/builder/swap-quote-preview";
 import TrustlineWarnings from "@/components/deploy/trustline-warnings";
 import { connectSelectedWallet, assertWalletAttemptActive } from "./selected-wallet-connection";
@@ -53,6 +53,8 @@ import ConditionalDeploymentReviewPanel from "./conditional-deployment-review";
 type StellarNetwork = "testnet" | "mainnet";
 
 const CHECK_WAIT_CAP_MS = 15_000;
+/** How often to ask whether an outstanding wallet request can still land. */
+const SIGNING_CHECK_MS = 15_000;
 
 export default function DeployReview({
   flowId,
@@ -101,6 +103,8 @@ export default function DeployReview({
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const pollTxStatus = usePollTxStatus();
+  // The wallet request this view is waiting on, and how to end it once it provably can't land.
+  const signingRef = useRef<{ attemptId: string; expire: () => void } | null>(null);
   const preparationKey = deployPreparationKey(pendingKey);
   const legacyKey = legacyDeployRecoveryKey(flowId, network);
   const [preparation, setPreparation] = useState<DeployPreparation | null>(null);
@@ -195,9 +199,30 @@ export default function DeployReview({
       setStorageReady(true);
     }
   }
+  /** Call under the deploy lock, and only once the server has proven expiry on chain. */
+  function releaseExpired(saved: PendingDeploy, showing: boolean) {
+    // The marker goes last: if this stops halfway, the next check can prove expiry again.
+    clearDeployPreparation(preparationKey, saved);
+    if (sessionStorage.getItem(legacyKey) === saved.deploymentId)
+      sessionStorage.removeItem(legacyKey);
+    clearPendingDeploy(pendingKey, saved);
+    if (!showing) return;
+    loadPending();
+    setRetry(null);
+    setPipeline([]);
+    setConditionalTerms(null);
+    setAcknowledgedHash(null);
+    setStatusMessage(
+      "That request expired and nothing was deployed. You can safely deploy this flow again.",
+    );
+  }
   async function reconcile(saved: PendingDeploy, current: () => boolean, navigate = false) {
     try {
       const outcome = await pollTxStatus(saved.deploymentId, saved.txHash);
+      if (outcome.status === "EXPIRED") {
+        releaseExpired(saved, current());
+        return;
+      }
       if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
         throw new Error("Deployment finality is unknown.");
       const response = await fetch(`/api/deployments/${saved.deploymentId}/status`);
@@ -282,6 +307,48 @@ export default function DeployReview({
     // Recovery reads the captured deployment/hash and never repeats prepare or submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingKey]);
+
+  // A wallet may never answer an expired request, and a phone browser is paused while its wallet
+  // is open. So while a signature is outstanding, ask the server whether it can still land.
+  useEffect(() => {
+    if (pending?.phase !== "signing") return;
+    const waiting = pending;
+    let live = true;
+    let checking = false;
+    const ours = () => {
+      const signing = signingRef.current;
+      return signing?.attemptId === waiting.attemptId ? signing : null;
+    };
+    const checkOutstanding = async () => {
+      if (checking || document.visibilityState === "hidden" || !ours()) return;
+      checking = true;
+      try {
+        const response = await fetch(
+          `/api/deployments/${waiting.deploymentId}/tx-status?txHash=${waiting.txHash}`,
+        );
+        const body = response.ok ? await response.json() : null;
+        if (live && body?.data?.status === "EXPIRED") ours()?.expire();
+      } catch {
+        /* Unknown stays unknown; the next check asks again. */
+      } finally {
+        checking = false;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "hidden") return;
+      if (ours()) void checkOutstanding();
+      else void checkPendingStatus(waiting);
+    };
+    const timer = setInterval(() => void checkOutstanding(), SIGNING_CHECK_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // One watcher per signing attempt; it reads the captured deployment/hash only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey, pending?.phase, pending?.attemptId]);
 
   async function sendSignedDeployment(
     saved: PendingDeploy,
@@ -516,6 +583,7 @@ export default function DeployReview({
     const check = () => assertWalletAttemptActive(signal);
     const current = () => attemptRef.current === controller && !signal.aborted;
     setBusy(true);
+    setStatusMessage(null);
     track("deploy_started", { flow_id: flowId });
     let stage: "wallet" | "prepare" | "sign" | "submit" = "wallet";
     let deploymentId: string | undefined;
@@ -523,6 +591,7 @@ export default function DeployReview({
     try {
       await withDeployLock(pendingKey, async () => {
         let dispatched = false;
+        let expired: PendingDeploy | null = null;
         let onAbort!: () => void;
         const cancelled = new Promise<never>((_resolve, reject) => {
           onAbort = () => {
@@ -750,6 +819,7 @@ export default function DeployReview({
           deploymentId = prepared.deploymentId;
           const preparedDeploymentId = deploymentId;
           stage = "sign";
+          let signing: typeof signingRef.current = null;
           const signed = await signWithRecovery({
             network,
             xdr: prepared.xdr,
@@ -760,6 +830,21 @@ export default function DeployReview({
               try {
                 consumeDeployPreparation(preparationKey, attempt);
                 savePendingDeploy(pendingKey, { ...attempt, deploymentId: preparedDeploymentId });
+                signing = {
+                  attemptId: attempt.attemptId,
+                  expire: () => {
+                    if (
+                      !current() ||
+                      dispatched ||
+                      !isSigningAttempt(readPendingDeploy(pendingKey), attempt)
+                    )
+                      return;
+                    expired = { ...attempt, deploymentId: preparedDeploymentId };
+                    // Ends the wait; a signature that arrives later is refused, never submitted.
+                    controller.abort();
+                  },
+                };
+                signingRef.current = signing;
               } catch (error) {
                 setStorageBlocked(true);
                 setStatusMessage(
@@ -778,6 +863,9 @@ export default function DeployReview({
                 address,
                 networkPassphrase: prepared.networkPassphrase,
               }),
+          }).finally(() => {
+            // An aborted attempt can settle late; leave a newer attempt's entry alone.
+            if (signingRef.current === signing) signingRef.current = null;
           });
           check();
           const saved = { ...signed.attempt, deploymentId, phase: "submitted" as const };
@@ -791,6 +879,11 @@ export default function DeployReview({
         };
         try {
           await Promise.race([execute(), cancelled]);
+        } catch (error) {
+          if (!expired) throw error;
+          const showing = attemptRef.current === controller;
+          releaseExpired(expired, showing);
+          if (showing) setBusy(false);
         } finally {
           signal.removeEventListener("abort", onAbort);
         }
