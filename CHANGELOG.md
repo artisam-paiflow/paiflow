@@ -5,6 +5,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix a `pnpm audit` advisory in the Stellar SDK dependencies by raising the
+  transitive `axios` override to 1.22.0+
+  ([GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)).
+
 - Fix signing on Android phones outside the payment page (#1356): deploys and the
   other wallet screens now list Freighter, LOBSTR and xBull by name and open the
   chosen app directly. Before, they sent a generic link that Freighter doesn't
