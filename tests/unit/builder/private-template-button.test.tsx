@@ -5,8 +5,15 @@ import { ALL_FEATURES_ON } from "@/lib/feature-flags";
 vi.mock("@/components/builder/config-panel", () => ({ default: () => null }));
 import BuilderClient from "@/components/builder/builder-client";
 
-// jsdom lacks the layout APIs React Flow and the chat log call on mount.
+// jsdom lacks the layout APIs React Flow, the chat log and the sidebar call on mount.
 beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    // framer-motion still uses the deprecated listener.
+    addListener: () => {},
+  }));
   vi.stubGlobal(
     "ResizeObserver",
     class {
