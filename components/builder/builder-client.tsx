@@ -852,7 +852,6 @@ function Builder({
         Skip to canvas
       </button>
       <div
-        suppressHydrationWarning
         className={
           hasAnimated
             ? "builder-grid grid gap-0 transition-[grid-template-columns] duration-300 ease-in-out"
