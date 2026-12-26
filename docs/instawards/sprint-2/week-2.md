@@ -4,8 +4,7 @@
 
 **Deliverable:** [D2 — Verified Payments](deliverables/d2.md) · **Evidence:** [evidence index](evidence/README.md)
 
-_As of 23 December 2026. D2 is complete and evidenced. The week closes on 26 December; the changelog is
-regenerated then._
+_As of 26 December 2026. D2 is complete and evidenced._
 
 ## Summary
 
@@ -35,11 +34,18 @@ server routes and through the developer API.
 
 ## Changelog
 
-Generated on 23 December (`pnpm instawards:changelog`) from the history prepared for the public repository,
-which is published together with this page. It is regenerated at the week's close on 26 December. The #1348 title is shortened.
+Generated at the week's close on 26 December (`pnpm instawards:changelog`) from the history prepared for the
+public repository, which is published together with this page. The #1348 title is shortened. Some merges outside
+the SOW are not listed.
 
 | Date       | Change                                                                            | Issues | Commit                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | docs(instawards): state two D2 limits on the D2 page                              | #1355  | [`618d423`](https://github.com/artisam-paiflow/paiflow/commit/618d4238c69b2c4bab9eafab736209c3c5086f25) |
+| 2026-12-23 | docs(instawards): clarify D2 scope and test steps                                 | #1354  | [`5452fed`](https://github.com/artisam-paiflow/paiflow/commit/5452fedf8fbf397c8bc6b2d9b1f647b0320e2760) |
+| 2026-12-23 | docs(alpha-round-2): make the reward a flat ₱150 for every tester                 | #1353  | [`7fc893d`](https://github.com/artisam-paiflow/paiflow/commit/7fc893df7e1f7b7f1caa38b07519ddda5466175f) |
+| 2026-12-23 | docs(alpha-round-2): raise the reward to ₱150 and add a ₱30 referral              | #1352  | [`c6097e7`](https://github.com/artisam-paiflow/paiflow/commit/c6097e779d59c5bf6bb2d02786fe35b2d4d2cdcd) |
+| 2026-12-23 | chore(deps): fix es-toolkit and axios audit advisories                            | #1351  | [`e1a8e93`](https://github.com/artisam-paiflow/paiflow/commit/e1a8e93a77f4d3f918d225fca2df5a9d26cffbad) |
+| 2026-12-23 | docs(instawards): D2 evidence and week 2 report                                   | #1350  | [`b03255c`](https://github.com/artisam-paiflow/paiflow/commit/b03255c42fa100247ab06c5d658e25ba9b5ff255) |
 | 2026-12-22 | fix(d2): small fixes to protected swaps                                           | #1348  | [`37931c1`](https://github.com/artisam-paiflow/paiflow/commit/37931c1addfe7a01329ea8f57511c0e1209bd65c) |
 | 2026-12-22 | fix(d2): limit swap preparations per address and report an overdue backlog        | #1345  | [`ee5b16b`](https://github.com/artisam-paiflow/paiflow/commit/ee5b16b9186a60308798a0258dd3130882a066e8) |
 | 2026-12-22 | feat(d2): add public app routes for protected swap payments (#1334)               | #1334  | [`6c4021c`](https://github.com/artisam-paiflow/paiflow/commit/6c4021c528e75858b7cdd95c11e1f29a637d836c) |
