@@ -13,6 +13,9 @@ primary-coloured ring (`app/globals.css`).
 
 ## Settings layout
 
+On desktop the Blocks panel (`palette.tsx`) is pinned open unless `localStorage.sidebarPinned` holds
+a saved choice; only the pin button writes that key, never the default (`use-sidebar-pinned.ts`).
+
 On desktop, node settings overlay the right side from below the app header to the bottom of the
 viewport, covering the English preview like AI chat. The panel has a fixed header and one scrollable
 body, independent of canvas zoom. Settings and AI chat open one at a time. Clicking blank canvas
@@ -20,9 +23,10 @@ closes settings without moving focus back to the node.
 
 ## Below 768px
 
-The panel is a bottom sheet rather than the desktop right panel, the header is one row, the English
-preview collapses behind a toggle (its error count stays visible), Ask AI is a bottom-right button,
-and the MiniMap is hidden.
+The Blocks panel starts collapsed to its labelled "BLOCKS" strip unless a pinned choice was saved.
+The settings panel is a bottom sheet rather than the desktop right panel, the header is one row, the
+English preview collapses behind a toggle (its error count stays visible), Ask AI is a bottom-right
+button, and the MiniMap is hidden.
 
 ## Shared inputs
 

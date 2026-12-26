@@ -42,6 +42,8 @@ import type { NodeFieldPolicy } from "@/lib/flows/field-policies";
 import type { StellarNetwork } from "@/lib/stellar/explorer";
 import { TriggerNode, ActionNode, LogicNode } from "@/components/nodes";
 import AnimatedStraightEdge from "@/components/nodes/animated-edge";
+import { PageLoader } from "@/components/app/page-loader";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { NotificationSettingsDialog } from "./notification-settings";
 import { sendWithRateLimitRetry } from "./autosave-retry.utils";
 import {
@@ -63,6 +65,7 @@ import { createSaveCoordinator, type SaveOutcome } from "./save-outcome.utils";
 import CanvasConfigPanel from "./canvas-config-panel";
 import Palette from "./palette";
 import PaletteSidebar from "./palette-sidebar";
+import { useSidebarPinned } from "./use-sidebar-pinned";
 import DeployButton from "./deploy-button";
 import EnglishPreview from "./english-preview";
 import RaftLog, { type ChatMessage } from "./raft-log";
@@ -214,11 +217,22 @@ function toFlowEdge(e: Edge): FlowEdge {
   };
 }
 export default function BuilderClient(props: BuilderProps) {
+  const hydrated = useHydrated();
   if (isConditionalCanvas(props.initialGraph) && !props.allowConditional)
     return (
       <p role="alert">
         Conditional authoring is unavailable in this context. The original draft is retained.
       </p>
+    );
+  // The server knows neither the viewport nor the saved sidebar choice, so its
+  // markup would show the wrong sidebar and React Flow would fit the graph to
+  // the wrong width. Keep the route's loader up until both are known.
+  // Pulled up under the 4rem app header, where the route's loader was centred.
+  if (!hydrated)
+    return (
+      <div className="-mt-16">
+        <PageLoader message="Loading flow…" />
+      </div>
     );
   return (
     <ReactFlowProvider key={props.flowId}>
@@ -267,14 +281,13 @@ function Builder({
   const [openedBy, setOpenedBy] = useState<"keyboard" | "pointer">("pointer");
   const [chatCollapsed, setChatCollapsed] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const { pinned: sidebarPinned, setPinned: setSidebarPinned } = useSidebarPinned();
   const sidebarCollapsed = !sidebarOpen && !sidebarPinned;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
   const [pendingAddresses, setPendingAddresses] = useState<string[]>([]);
   const [hasAnimated, setHasAnimated] = useState(false);
   const [errorsModalOpen, setErrorsModalOpen] = useState(false);
-  const [ready, setReady] = useState(false);
   const [addressBook, setAddressBook] = useState<AddressEntry[]>([]);
   const [addressBookLoading, setAddressBookLoading] = useState(false);
   const [addressBookError, setAddressBookError] = useState<string | null>(null);
@@ -321,10 +334,6 @@ function Builder({
   useEffect(() => {
     void refreshAddressBook();
   }, [refreshAddressBook]);
-  useEffect(() => {
-    setSidebarPinned(localStorage.getItem("sidebarPinned") === "true");
-    setReady(true);
-  }, []);
   const graph: OrdinaryFlowGraph = useMemo(
     () =>
       builderGraph(flowNodes, rfEdges.map(toFlowEdge), {
@@ -843,9 +852,8 @@ function Builder({
         Skip to canvas
       </button>
       <div
-        suppressHydrationWarning
         className={
-          ready && hasAnimated
+          hasAnimated
             ? "builder-grid grid gap-0 transition-[grid-template-columns] duration-300 ease-in-out"
             : "grid gap-0"
         }
@@ -874,9 +882,7 @@ function Builder({
               setHasAnimated(true);
             }}
             onTogglePin={() => {
-              const next = !sidebarPinned;
-              setSidebarPinned(next);
-              localStorage.setItem("sidebarPinned", String(next));
+              setSidebarPinned(!sidebarPinned);
               setSidebarOpen(true);
               setHasAnimated(true);
             }}

@@ -5,6 +5,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The flow builder's Blocks panel is now pinned open by default on desktop, so new
+  users can find it. A saved pin or unpin choice is kept. On phones it still starts
+  collapsed, and the collapsed strip now has a clickable "BLOCKS" label.
+
 - Fix a `pnpm audit` advisory in the Stellar SDK dependencies by raising the
   transitive `axios` override to 1.22.0+
   ([GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)).

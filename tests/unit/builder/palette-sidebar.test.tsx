@@ -27,7 +27,7 @@ function SidebarHarness() {
 function openSidebar() {
   render(<SidebarHarness />);
   const sidebar = screen
-    .getByRole("button", { name: "Expand sidebar" })
+    .getByRole("button", { name: "Expand blocks sidebar" })
     .closest("aside")!.parentElement!;
   fireEvent.mouseEnter(sidebar);
   return sidebar;
@@ -48,14 +48,14 @@ describe("palette sidebar focus", () => {
     await user.click(screen.getByRole("button", { name: "Canvas" }));
 
     expect(screen.queryByRole("button", { name: /On Receive/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand blocks sidebar" })).toBeTruthy();
   });
 
   it("closes on pointer exit when focus is outside the sidebar", () => {
     const sidebar = openSidebar();
     fireEvent.mouseLeave(sidebar);
     expect(screen.queryByRole("button", { name: /On Receive/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand blocks sidebar" })).toBeTruthy();
   });
 
   it("stays open when keyboard focus moves between templates after pointer exit", async () => {
@@ -66,7 +66,7 @@ describe("palette sidebar focus", () => {
     await user.tab();
 
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /On Schedule/ }));
-    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand blocks sidebar" })).toBeNull();
   });
 
   it("stays open when focus leaves but the pointer still hovers over the sidebar", async () => {
@@ -81,6 +81,6 @@ describe("palette sidebar focus", () => {
     matches.mockRestore();
 
     fireEvent.mouseLeave(sidebar);
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand blocks sidebar" })).toBeTruthy();
   });
 });
