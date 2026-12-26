@@ -246,13 +246,14 @@ export default function Palette({
         <button
           type="button"
           onClick={onExpand}
-          className="text-on-surface-variant hover:bg-surface-container-high/50 hover:text-on-surface flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
-          title="Expand sidebar"
-          aria-label="Expand sidebar"
+          className="text-on-surface-variant hover:bg-surface-container-high/50 hover:text-on-surface focus-visible:outline-primary flex w-8 flex-col items-center gap-2 rounded-lg py-1.5 transition-colors focus-visible:outline-2"
+          title="Expand blocks sidebar"
+          aria-label="Expand blocks sidebar"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
             chevron_right
           </span>
+          <span className="text-label-sm font-mono [writing-mode:vertical-rl]">BLOCKS</span>
         </button>
       </aside>
     );
