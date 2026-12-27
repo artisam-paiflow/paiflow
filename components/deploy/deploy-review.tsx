@@ -922,7 +922,7 @@ export default function DeployReview({
     : "border-secondary/30 bg-secondary/10 text-secondary";
 
   return (
-    <section className="glass-panel mt-md space-y-md p-md rounded-xl">
+    <section className="glass-panel mt-md space-y-md p-md rounded-xl break-words">
       <div className="grid gap-2">
         <span className="text-label-sm text-on-surface-variant font-mono uppercase">Network</span>
         <div className="flex items-center gap-2">
@@ -960,7 +960,7 @@ export default function DeployReview({
         </Suspense>
       )}
       {pipeline.length > 0 && (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <span className="text-label-sm text-on-surface-variant font-mono uppercase">
             Pipeline
           </span>
@@ -974,7 +974,7 @@ export default function DeployReview({
                   <span className="text-label-md text-on-surface font-mono">
                     {implementationLabel(node.implementation) ?? TEMPLATE_LABELS[node.templateKind]}
                   </span>
-                  <div className="text-label-sm text-on-surface-variant truncate font-mono">
+                  <div className="text-label-sm text-on-surface-variant font-mono">
                     {node.contractAddress}
                   </div>
                 </div>

@@ -5,6 +5,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The deploy page no longer gets wider than a phone screen (#1374). Contract addresses,
+  transaction hashes and other long text now wrap and stay readable in full, so the
+  "Approve in Freighter" dialog is centred instead of partly off the right edge.
+
 - Admin users on a phone (#1375): each user is now a card, so the username and every
   column and action are visible without sideways scrolling. On every screen size,
   changing a role or deactivating a user first asks for confirmation and names the user.

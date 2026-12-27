@@ -315,7 +315,7 @@ export default async function DeployReviewPage({
               {validation.errors.map((e, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <span className="text-error mt-1">·</span>
-                  <span>{e.friendlyMessage}</span>
+                  <span className="min-w-0 break-words">{e.friendlyMessage}</span>
                 </li>
               ))}
             </ul>
