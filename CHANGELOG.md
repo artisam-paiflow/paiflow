@@ -10,6 +10,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   page's own text. It now covers the whole screen on a solid card, keeps the page behind
   it still, and closes with Escape. The new-flow and validation-issues dialogs had the
   same missing background.
+- Fix the password reset form, which did nothing when submitted (#1371). The page
+  was built ahead of time, so its scripts had no nonce and the Content Security
+  Policy blocked them all. Every page, including the 404 page, now renders per
+  request, and a test fails if a page could be prerendered again.
 
 - The payment and subscription allowance pages no longer rewrite the amount someone
   types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
