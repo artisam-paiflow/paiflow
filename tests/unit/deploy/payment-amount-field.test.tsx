@@ -103,6 +103,14 @@ describe.each([
     await expectBlocked(user);
   });
 
+  it("is named by its visible label and asks for no numeric keypad", () => {
+    render(page());
+    expect(screen.getByRole("textbox", { name: /^Amount .*\(XLM\)$/ })).toBe(field());
+    expect(field().type).toBe("text");
+    expect(field().getAttribute("inputmode")).toBeNull();
+    expect(field().getAttribute("pattern")).toBeNull();
+  });
+
   it("doesn't flag an empty field, but doesn't let it be paid", async () => {
     const user = userEvent.setup();
     render(page());
@@ -145,6 +153,41 @@ describe("trigger link amounts", () => {
     expect(field().disabled).toBe(true);
     await user.click(pay());
     expect(started()).toEqual([expect.objectContaining({ amount_stroops: "25000000" })]);
+  });
+
+  const minimum = trigger({ kind: "minimum", stroops: "30000000", asset: { kind: "native" } });
+
+  it("shows a link amount under the minimum with its note, unconfirmed", async () => {
+    window.history.replaceState(null, "", "/?amount=2");
+    const user = userEvent.setup();
+    render(minimum);
+    expect(field().value).toBe("2");
+    expect(field().disabled).toBe(false);
+    expect(describedBy()).toMatch(/send at least that much/);
+    await expectBlocked(user);
+  });
+
+  it("confirms a link amount at the minimum", async () => {
+    window.history.replaceState(null, "", "/?amount=3");
+    const user = userEvent.setup();
+    render(minimum);
+    expect(field().disabled).toBe(true);
+    await user.click(pay());
+    expect(started()).toEqual([expect.objectContaining({ amount_stroops: "30000000" })]);
+  });
+
+  it.each([
+    [".5", "5000000"],
+    ["5.", "50000000"],
+    [" 5 ", "50000000"],
+  ])("confirms ?amount=%j at the amount shown", async (text, stroops) => {
+    window.history.replaceState(null, "", `/?amount=${encodeURIComponent(text)}`);
+    const user = userEvent.setup();
+    render(trigger());
+    expect(field().value).toBe(text);
+    expect(field().disabled).toBe(true);
+    await user.click(pay());
+    expect(started()).toEqual([expect.objectContaining({ amount_stroops: stroops })]);
   });
 
   it("lets the flow's exact amount win over the link", async () => {

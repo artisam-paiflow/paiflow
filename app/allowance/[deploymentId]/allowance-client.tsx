@@ -69,13 +69,17 @@ export default function AllowanceClient({
           </div>
 
           <div>
-            <div className="text-label-sm text-on-surface-variant font-mono uppercase">
+            <div
+              id="amount-label"
+              className="text-label-sm text-on-surface-variant font-mono uppercase"
+            >
               Amount to approve ({assetLabel})
             </div>
             <input
               className="input mt-1 w-full"
+              // No inputMode: "decimal" gives comma regions an iPhone keypad with no dot.
               type="text"
-              inputMode="decimal"
+              aria-labelledby="amount-label"
               placeholder="e.g. 5"
               value={amount}
               onChange={(e) => {
