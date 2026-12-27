@@ -5,6 +5,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- **Recent deployments** on the dashboard no longer overlaps on a phone (#1392). On phones and
+  tablets each deployment is now a card with labelled fields and the full flow name, and its
+  actions are easier to tap. Screen readers now also read the status, network, contract and
+  date of each deployment, at every size.
+
 - The payment and subscription allowance pages no longer look stuck on a phone while the
   wallet has the request (#1387). The button that opens the wallet is now in the same dialog
   as on the deploy page, and stays above the payment button if you hide the dialog. The page

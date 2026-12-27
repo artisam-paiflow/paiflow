@@ -329,7 +329,7 @@ pre.template {
 
   <h3>What you need</h3>
   <ul class="plain">
-    <li>A <strong>laptop or desktop</strong> with a browser that supports the Freighter wallet extension: <strong>Chrome</strong>, <strong>Brave</strong>, <strong>Edge</strong>, etc. (Freighter doesn’t work in Safari or on phones.)</li>
+    <li>A <strong>laptop or desktop</strong> with a browser that supports the Freighter wallet extension: <strong>Chrome</strong>, <strong>Brave</strong>, <strong>Edge</strong>, etc. (This extension doesn’t work in Safari or on phones.)</li>
     <li>A <strong>Google account</strong> to sign in with.</li>
     <li>Your <strong>scenario card</strong> (sent to you privately).</li>
     <li>A <strong>screen recorder that captures your whole screen and your microphone</strong>. Any tool is fine: on <strong>Windows 11</strong>, Snipping Tool → <strong>Record</strong> (or <span class="ui">Win + Shift + R</span>) with the microphone on; on <strong>macOS</strong>, <span class="ui">Cmd + Shift + 5</span> → <strong>Record Entire Screen</strong>, with your microphone chosen under <strong>Options</strong>; on any system, <a href="https://obsproject.com/">OBS Studio</a> (free). Record the <strong>whole screen</strong>, not one window: Freighter’s pop-ups open in their own small window, and we need to see them.</li>
@@ -402,8 +402,8 @@ pre.template {
   <p>Some cards convert XLM into <strong>USDC</strong> (a testnet dollar token). A wallet has to add a token — a <strong>trustline</strong> — before it can receive it.</p>
   <ol class="steps">
     <li>Switch to <strong>Recipient A</strong> and click <strong>Add token</strong>.</li>
-    <li>Many tokens are called USDC, so search by the issuer instead: paste<br><code class="copy">GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code><br>and pick the row named exactly <strong>USDC</strong> (not USD or usdc).</li>
-    <li>Click <strong>Add</strong>. Open <strong>Transaction details</strong> and check <strong>Token Issuer</strong> starts <code>GBBD</code> and ends <code>FLA5</code>, then click <strong>Confirm</strong>.</li>
+    <li>Type <code>USDC</code> in the search and pick the <strong>top result</strong>.</li>
+    <li>Click <strong>Add</strong>. Many tokens are called USDC, so check you have the right one: open <strong>Transaction details</strong> and make sure <strong>Token Issuer</strong> starts <code>GBBD</code> and ends <code>FLA5</code>. Then click <strong>Confirm</strong>.<br>If it’s a different issuer, go back and search for this address instead:<br><code class="copy">GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code></li>
     <li>Repeat for <strong>Recipient B</strong>, then switch back to <strong>Main</strong>.</li>
   </ol>
   <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Recipient A and Recipient B both show <strong>USDC 0</strong>.</li></ul></div>
@@ -412,7 +412,7 @@ pre.template {
   <ul class="checks">
     <li>Each wallet’s <code>G…</code> address is in a note (<strong>⋯</strong> → <strong>Account details</strong> → <strong>Copy wallet address</strong>).</li>
     <li>Private tabs, email and chat windows are closed.</li>
-    <li>Your Google email will show in the recording. To keep it out of the builder’s English Preview, set <strong>Email notifications</strong> to <strong>Off</strong> (envelope button).</li>
+    <li>Your Google email will show in the recording. To keep it out of the builder’s English Preview, click the envelope button and set <strong>Notify me</strong> to <strong>Off</strong>.</li>
     <li>Your recorder is set to the <strong>whole screen</strong> with the <strong>microphone on</strong>.</li>
   </ul>
 </section>
@@ -453,8 +453,8 @@ pre.template {
       <div class="callout note">
         <span class="label">Hints, only if you’re stuck</span>
         <ul class="plain">
-          <li>Click a block to open its settings. Drag blocks in from the left, connect them by dragging from one block’s edge to another, and remove one with <span class="ui">Delete</span>.</li>
-          <li>Every block has an <strong>asset</strong> — check that each one matches your card.</li>
+          <li>Click a block to open its settings. Click a block in the <strong>Blocks</strong> panel on the left to add it, connect blocks by dragging from one block’s edge to another, and remove one with <span class="ui">Delete</span>.</li>
+          <li>Every block has its own <strong>asset</strong>, and changing one doesn’t change the others. Check that each one matches your card.</li>
           <li>If DEPLOY stays grey, the red <strong>Errors</strong> button in the English Preview bar lists what’s missing.</li>
         </ul>
       </div>
@@ -479,7 +479,7 @@ pre.template {
       <ol class="steps">
         <li>On the deployment page, click <span class="ui">OPEN TRIGGER PAGE</span>.</li>
         <li>Enter the amount from your card, click <span class="ui">CONFIRM AMOUNT</span>, then the <span class="ui">CONNECT WALLET &amp; …</span> button, and approve with <strong>Main</strong> in Freighter.</li>
-        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute). <strong>Pay only once.</strong> The trigger page clears itself after a payment, so an empty form doesn’t mean it failed. Check <strong>Live events</strong> before you try again.</li>
+        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute). <strong>Pay only once.</strong> The result message on the trigger page disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed. Check <strong>Live events</strong> before you try again.</li>
         <li><strong>Say out loud:</strong> did the money go where your card says? How can you tell? You can also switch Freighter between accounts to look at the balances.</li>
       </ol>
       <p style="font-family:'Space Grotesk';font-weight:700;font-size:13pt;margin-top:6pt">Stop recording.</p>
@@ -504,7 +504,7 @@ pre.template {
     <div class="item"><div class="see"><span class="k">You see</span><span class="ui">Complete your signup</span> after clicking Continue with Google</div><div class="try"><span class="k">Try</span>Normal for a new account. Choose a username, tick the terms box and click <span class="ui">Create account</span>. You pick your Google account only once.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Google sign-in fails or brings you back to the start</div><div class="try"><span class="k">Try</span>Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails or the balance stays empty</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.</div></div>
-    <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search by the issuer address in 1.5.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search <code>USDC</code> again, or paste the issuer address in 1.5.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Live events stay empty</div><div class="try"><span class="k">Try</span>Wait a minute and reload; the feed can lag behind the network.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The wallet picker offers other wallets</div><div class="try"><span class="k">Try</span>Use <strong>Freighter</strong> for this round.</div></div>

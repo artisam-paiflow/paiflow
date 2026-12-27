@@ -278,7 +278,7 @@ export default function RetirementPanel({
         className={
           displayMode === "button"
             ? "border-error/40 bg-error/10 text-error hover:bg-error/20 focus-visible:ring-error text-label-sm inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 font-mono font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-            : "text-on-surface-variant hover:text-error hover:bg-error/10 focus-visible:ring-error inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+            : "text-on-surface-variant hover:text-error hover:bg-error/10 focus-visible:ring-error inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 max-lg:h-11 max-lg:w-11"
         }
         onClick={() => {
           setError(null);

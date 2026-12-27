@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { requirePageSession } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -240,8 +241,10 @@ export default async function Dashboard({
                 NO ACTIVE OR RETIRING DEPLOYMENTS.
               </div>
             ) : (
-              <table className="w-full table-fixed">
-                <thead>
+              // Below `lg` the columns are narrower than their contents, so each row is a
+              // card with its own labels. From `lg` up it is an ordinary table.
+              <table className="w-full table-fixed max-lg:block">
+                <thead className="max-lg:hidden">
                   <tr className="bg-surface-container/60 text-label-sm text-on-surface-variant font-mono">
                     <th className="px-md w-[28%] py-2.5 text-left">FLOW</th>
                     <th className="px-md w-[16%] py-2.5 text-left">STATUS</th>
@@ -251,7 +254,7 @@ export default async function Dashboard({
                     <th className="px-md w-[12%] py-2.5 text-left">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-outline-variant/10 divide-y">
+                <tbody className="divide-outline-variant/10 divide-y max-lg:block">
                   {deployments.map((d) => {
                     const badge = statusBadge[
                       d.serviceState === "RETIRING" ? "RETIRING" : d.status
@@ -263,69 +266,52 @@ export default async function Dashboard({
                       d.contractAddress && isStellarNetwork(d.network)
                         ? stellarExpertContractUrl(d.contractAddress, d.network)
                         : null;
+                    const href = `/deployments/${d.id}`;
                     return (
                       <tr
                         key={d.id}
-                        className="group hover:bg-surface-container-high/40 transition-colors"
+                        className="group hover:bg-surface-container-high/40 max-lg:px-md transition-colors max-lg:grid max-lg:grid-cols-[3fr_2fr] max-lg:gap-x-3 max-lg:py-3 sm:max-lg:grid-cols-[4fr_3fr_3fr_3fr]"
                       >
-                        <td className="px-md py-0">
+                        <td className="px-md py-0 max-lg:col-span-full max-lg:p-0">
                           <Link
-                            href={`/deployments/${d.id}`}
-                            className="text-body-md text-on-surface group-hover:text-primary block truncate py-3"
+                            href={href}
+                            className="text-body-md text-on-surface group-hover:text-primary block py-3 max-lg:font-semibold! max-lg:[overflow-wrap:anywhere] lg:truncate"
                           >
                             {d.flow.name}
                           </Link>
                         </td>
-                        <td className="px-md py-0">
-                          <Link
-                            href={`/deployments/${d.id}`}
-                            className="block py-3"
-                            aria-hidden="true"
-                            tabIndex={-1}
+                        <DeploymentField href={href} label="STATUS" text={badge.label}>
+                          <span
+                            className={`text-label-sm inline-flex w-fit items-center gap-1.5 rounded border px-2 py-1 font-mono ${badge.cls}`}
                           >
-                            <span
-                              className={`text-label-sm inline-flex w-fit items-center gap-1.5 rounded border px-2 py-1 font-mono ${badge.cls}`}
-                            >
-                              {badge.dot ? <span className={`${badge.dot} h-1.5 w-1.5`} /> : null}
-                              {badge.label}
-                            </span>
-                          </Link>
-                        </td>
-                        <td className="px-md py-0">
-                          <Link
-                            href={`/deployments/${d.id}`}
-                            className="text-label-sm text-on-surface-variant block py-3 font-mono"
-                            aria-hidden="true"
-                            tabIndex={-1}
-                          >
-                            {d.network?.toUpperCase()}
-                          </Link>
-                        </td>
-                        <td className="px-md py-0">
-                          <Link
-                            href={`/deployments/${d.id}`}
-                            className="text-label-sm text-on-surface block truncate py-3 font-mono"
-                            aria-hidden="true"
-                            tabIndex={-1}
-                          >
-                            {truncateAddr(d.contractAddress)}
-                          </Link>
-                        </td>
-                        <td className="px-md py-0 text-right">
-                          <Link
-                            href={`/deployments/${d.id}`}
-                            className="text-label-sm text-on-surface-variant block py-3 font-mono"
-                            aria-hidden="true"
-                            tabIndex={-1}
-                          >
-                            {new Date(d.createdAt).toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                          </Link>
-                        </td>
-                        <td className="px-md py-0">
-                          <div className="flex items-center gap-2">
+                            {badge.dot ? <span className={`${badge.dot} h-1.5 w-1.5`} /> : null}
+                            {badge.label}
+                          </span>
+                        </DeploymentField>
+                        <DeploymentField
+                          href={href}
+                          label="NETWORK"
+                          text={d.network?.toUpperCase()}
+                          className="text-label-sm text-on-surface-variant font-mono"
+                        />
+                        <DeploymentField
+                          href={href}
+                          label="CONTRACT"
+                          text={truncateAddr(d.contractAddress)}
+                          className="text-label-sm text-on-surface truncate font-mono"
+                        />
+                        <DeploymentField
+                          href={href}
+                          label="CREATED"
+                          text={new Date(d.createdAt).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                          cellClassName="text-right max-lg:text-left"
+                          className="text-label-sm text-on-surface-variant font-mono"
+                        />
+                        <td className="px-md py-0 max-lg:col-span-full max-lg:p-0">
+                          <div className="flex items-center gap-2 max-lg:-ml-3">
                             {explorerUrl ? (
                               <a
                                 href={explorerUrl}
@@ -333,14 +319,14 @@ export default async function Dashboard({
                                 rel="noopener noreferrer"
                                 aria-label="Open on stellar.expert"
                                 title="Open on stellar.expert"
-                                className="text-on-surface-variant hover:text-primary inline-flex h-8 w-8 items-center justify-center transition-colors"
+                                className="text-on-surface-variant hover:text-primary inline-flex h-8 w-8 items-center justify-center transition-colors max-lg:h-11 max-lg:w-11"
                               >
                                 <span className="material-symbols-outlined text-[16px]">
                                   open_in_new
                                 </span>
                               </a>
                             ) : (
-                              <span className="inline-block h-8 w-8" aria-hidden />
+                              <span className="inline-block h-8 w-8 max-lg:hidden" aria-hidden />
                             )}
                             <RetirementPanel
                               displayMode="icon"
@@ -368,6 +354,46 @@ export default async function Dashboard({
         <span className="material-symbols-outlined">add</span>
       </NewFlowButton>
     </div>
+  );
+}
+
+/**
+ * One value of a deployment. The link repeats the flow name's, so it is hidden from
+ * screen readers and the keyboard, and the value is given to them as plain text.
+ */
+function DeploymentField({
+  href,
+  label,
+  text,
+  cellClassName = "",
+  className = "",
+  children,
+}: {
+  href: string;
+  label: string;
+  text: string;
+  cellClassName?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <td className={`px-md py-0 max-lg:min-w-0 max-lg:p-0 ${cellClassName}`}>
+      <Link
+        href={href}
+        className={`block py-3 max-lg:min-h-11 max-lg:py-1.5 ${className}`}
+        aria-hidden="true"
+        tabIndex={-1}
+      >
+        <span className="text-label-sm text-on-surface-variant mb-1 block font-mono lg:hidden">
+          {label}
+        </span>
+        {children ?? text}
+      </Link>
+      <span className="sr-only">
+        <span className="lg:hidden">{label}: </span>
+        {text}
+      </span>
+    </td>
   );
 }
 
