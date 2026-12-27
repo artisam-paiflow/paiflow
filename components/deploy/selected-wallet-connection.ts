@@ -24,10 +24,16 @@ import {
   walletConnectConnection,
   type ApprovedWalletConnection,
 } from "./wallet-connect-connection";
-import { pairWalletConnect } from "./wallet-connect-pairing";
+import {
+  pairWalletConnect,
+  pairingFailure,
+  PairingRetryError,
+  type PairingSurface,
+} from "./wallet-connect-pairing";
 import {
   confirmChangedAccount,
   createMobileWalletPicker,
+  retryWalletPairing,
   showSigningPrompt,
 } from "./mobile-wallet-picker";
 
@@ -80,15 +86,24 @@ function promptedWalletConnect(
  * (#1356). Offer the supported wallets by name and open each through its own link.
  */
 async function connectMobileWallet(shared: WalletKit, network: Network, signal: AbortSignal) {
-  if (!shared.client || !shared.modal) throw new Error("WalletConnect is not configured.");
-  const picker = createMobileWalletPicker(shared.modal);
-  const approved = await pairWalletConnect(shared.client, picker, network, signal);
+  const { client, modal } = shared;
+  if (!client || !modal) throw new Error("WalletConnect is not configured.");
+  const picker = createMobileWalletPicker(modal);
+  const pair = (surface: PairingSurface, attempt: AbortSignal) =>
+    pairWalletConnect(client, surface, network, attempt).catch((error: unknown) => {
+      throw pairingFailure(error, network);
+    });
+  const approved = await pair(picker, signal).catch((error: unknown) => {
+    const chosen = picker.selectedWalletId();
+    if (!(error instanceof PairingRetryError) || !chosen) throw error;
+    return retryWalletPairing(chosen, error.reason, pair, signal);
+  });
   assertWalletAttemptActive(signal);
   if (!approved) return null;
   const walletId = picker.selectedWalletId();
   const connection = walletId
     ? promptedWalletConnect(shared, network, approved, walletId, signal)
-    : walletConnectConnection(shared.client, network, approved, signal);
+    : walletConnectConnection(client, network, approved, signal);
   return rememberConnection(connection, network, {
     ...approved,
     walletId: walletId ?? UNNAMED_WALLET_CONNECT,

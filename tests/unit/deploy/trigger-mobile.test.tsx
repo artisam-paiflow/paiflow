@@ -519,6 +519,7 @@ describe("mobile trigger using the shared wallet kit", () => {
       await vi.advanceTimersByTimeAsync(60000);
     });
     expect(mocks.fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await picker();
     expect(mocks.connect).toHaveBeenCalledTimes(2);
     expect((screen.getByRole("button", { name: "LOBSTR" }) as HTMLButtonElement).disabled).toBe(
@@ -575,3 +576,230 @@ describe("mobile trigger using the shared wallet kit", () => {
     expect(payButton().disabled).toBe(false);
   });
 });
+
+describe.each(["trigger", "allowance"] as const)(
+  "a wallet that refuses the connection on the %s page (#1356)",
+  (mode) => {
+    const title = "Freighter didn’t accept the connection";
+    type Made = {
+      uri: string;
+      ready: () => Promise<void>;
+      fail: () => Promise<void>;
+      refuse: () => Promise<void>;
+      approve: (topic: string) => Promise<void>;
+    };
+    let made: Made[];
+    beforeEach(() => {
+      made = [];
+      mocks.connect.mockImplementation(() => {
+        const at = made.length;
+        const uri = `wc:pairing${at}@2?expiryTimestamp=${Math.floor(Date.now() / 1000) + 300}`;
+        let connected!: (value: object) => void, broken!: (error: Error) => void;
+        let approved!: (value: object) => void, refused!: (error: object) => void;
+        const approval = new Promise((resolve, reject) => {
+          approved = resolve;
+          refused = reject;
+        });
+        made.push({
+          uri,
+          ready: () => act(async () => connected({ uri, approval: () => approval })),
+          fail: () => act(async () => broken(new Error("Failed to publish payload"))),
+          refuse: () => act(async () => refused({ code: 5000, message: "User rejected." })),
+          approve: (topic) =>
+            act(async () => {
+              sessions.push(session(topic, `pairing${at}`));
+              approved({ topic });
+            }),
+        });
+        return new Promise((resolve, reject) => {
+          connected = resolve;
+          broken = reject;
+        });
+      });
+    });
+    const tap = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+    const start = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /connect wallet & /i }));
+      });
+    async function opened() {
+      const { TriggerButton } = await import("@/components/deploy/trigger-button");
+      const at = (amount: string) => (
+        <TriggerButton deploymentId="deployment-id" network="testnet" amount={amount} mode={mode} />
+      );
+      let view!: ReturnType<typeof render>;
+      await act(async () => {
+        view = render(at("1000000"));
+      });
+      await made[0]!.ready();
+      await start();
+      await tap("Freighter");
+      open.mockClear();
+      return { changeAmount: () => act(async () => view.rerender(at("2000000"))) };
+    }
+    async function refusedOnce() {
+      const page = await opened();
+      await made[0]!.refuse();
+      return page;
+    }
+    const unanswered = "No answer from Freighter yet";
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    const show = (state: "hidden" | "visible") =>
+      act(async () => {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    const tryAgain = () => screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement;
+
+    it("keeps a dialog instead of a toast and opens the wallet again in the tap", async () => {
+      await refusedOnce();
+      const { toast } = await import("sonner");
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: title }).textContent).toContain(
+        "Nothing was signed",
+      );
+      expect(tryAgain().disabled).toBe(true);
+      expect(sessionStorage.getItem("paiflow_pending_wc")).toBeNull();
+      await made[1]!.ready();
+      expect(open).not.toHaveBeenCalled();
+      // Long after the first tap: returning from the wallet must still be recognized.
+      await act(async () => vi.advanceTimersByTimeAsync(130_000));
+      fireEvent.click(tryAgain());
+      expect(open).toHaveBeenCalledExactlyOnceWith(
+        `freighterwallet://wc-redirect/wc?uri=${encodeURIComponent(made[1]!.uri)}`,
+        "_self",
+        "noreferrer noopener",
+      );
+      const marker = JSON.parse(sessionStorage.getItem("paiflow_pending_wc")!);
+      expect(marker).toMatchObject({ walletId: "freighter", pairingTopic: "pairing1" });
+      expect(marker.timestamp).toBe(Date.now());
+      await act(async () => {});
+      await made[1]!.approve("second-topic");
+      expect(mocks.fetch).toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      if (mode === "trigger") expect(mocks.request.mock.calls[0]![0].topic).toBe("second-topic");
+    });
+
+    it("offers it again after a second refusal", async () => {
+      await refusedOnce();
+      await made[1]!.ready();
+      await tap("Try again");
+      await made[1]!.refuse();
+      expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+      await made[2]!.ready();
+      await tap("Try again");
+      expect(open.mock.calls[1]![0]).toContain(encodeURIComponent(made[2]!.uri));
+    });
+
+    it("cancels cleanly and starts again with the wallet list", async () => {
+      await refusedOnce();
+      await made[1]!.ready();
+      await tap("Cancel");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(mocks.fetch).not.toHaveBeenCalled();
+      await start();
+      expect(screen.getByRole("dialog", { name: "Select Wallet" })).toBeTruthy();
+    });
+
+    it("says so when a new pairing can't be made, and prepares another on request", async () => {
+      await refusedOnce();
+      await made[1]!.fail();
+      expect(screen.getByText(/could not reach the wallet network/i)).toBeTruthy();
+      await tap("Prepare again");
+      expect(open).not.toHaveBeenCalled();
+      await made[2]!.ready();
+      await tap("Try again");
+      expect(open.mock.calls[0]![0]).toContain(encodeURIComponent(made[2]!.uri));
+    });
+
+    it("replaces a pairing that went stale instead of opening the wallet with it", async () => {
+      await refusedOnce();
+      await made[1]!.ready();
+      // A phone can pause this page, so the refresh timer may not have run.
+      vi.setSystemTime(Date.now() + 280_000);
+      await tap("Try again");
+      expect(open).not.toHaveBeenCalled();
+      expect(screen.getByText(/connection request expired/i)).toBeTruthy();
+      await made[2]!.ready();
+      await tap("Try again");
+      expect(open.mock.calls[0]![0]).toContain(encodeURIComponent(made[2]!.uri));
+    });
+
+    it("keeps a dialog when the wallet never answers, and never uses its late approval", async () => {
+      await opened();
+      await wait(60_000);
+      const { toast } = await import("sonner");
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: unanswered }).textContent).toContain(
+        "Nothing was signed",
+      );
+      expect(sessionStorage.getItem("paiflow_pending_wc")).toBeNull();
+      await made[0]!.approve("late-topic");
+      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(localStorage.getItem("paiflow_mobile_wallet:testnet")).toBeNull();
+      await made[1]!.ready();
+      fireEvent.click(tryAgain());
+      expect(open.mock.calls[0]![0]).toContain(encodeURIComponent(made[1]!.uri));
+      await act(async () => {});
+      await made[1]!.approve("second-topic");
+      expect(JSON.parse(localStorage.getItem("paiflow_mobile_wallet:testnet")!).topic).toBe(
+        "second-topic",
+      );
+    });
+
+    it("shows a refusal that arrived while the page was hidden", async () => {
+      await opened();
+      await show("hidden");
+      await made[0]!.refuse();
+      await show("visible");
+      expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+    });
+
+    it.each(["approval", "refusal"])(
+      "lets an %s win that is still on its way after a long stay in the wallet",
+      async (answer) => {
+        await opened();
+        await show("hidden");
+        await wait(90_000);
+        await show("visible");
+        await wait(19_000);
+        expect(screen.queryByRole("dialog", { name: unanswered })).toBeNull();
+        if (answer === "refusal") {
+          await made[0]!.refuse();
+          expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+        } else {
+          await made[0]!.approve("slow-topic");
+          expect(mocks.fetch).toHaveBeenCalled();
+        }
+        await wait(60_000);
+        expect(screen.queryByRole("dialog", { name: unanswered })).toBeNull();
+      },
+    );
+
+    it("stops waiting a short while after the return, and drops a refusal after that", async () => {
+      await opened();
+      await show("hidden");
+      await wait(90_000);
+      await show("visible");
+      await wait(20_000);
+      expect(screen.getByRole("dialog", { name: unanswered })).toBeTruthy();
+      await made[0]!.refuse();
+      expect(screen.getByRole("dialog", { name: unanswered })).toBeTruthy();
+      expect(made).toHaveLength(2);
+    });
+
+    it("ignores a late approval once the action was abandoned", async () => {
+      const { changeAmount } = await refusedOnce();
+      await made[1]!.ready();
+      await tap("Try again");
+      await changeAmount();
+      await made[1]!.approve("late-topic");
+      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(mocks.request).not.toHaveBeenCalled();
+      expect(localStorage.getItem("paiflow_mobile_wallet:testnet")).toBeNull();
+    });
+  },
+);

@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { WalletConnectModal } from "@walletconnect/modal";
-import { pairWalletConnect } from "@/components/deploy/wallet-connect-pairing";
+import {
+  pairWalletConnect,
+  pairingFailure,
+  PairingRetryError,
+} from "@/components/deploy/wallet-connect-pairing";
 import type { WalletConnectClient } from "@/components/deploy/wallet-kit";
+import { classifyError } from "@/lib/analytics/classify-error";
+import { friendlyError } from "@/lib/friendly-error";
 
 const address = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 function deferred<T>() {
@@ -233,5 +239,42 @@ describe("owned WalletConnect QR cancellation", () => {
     await expect(f.start()).resolves.toBeNull();
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(f.modal.openModal).not.toHaveBeenCalled();
+  });
+});
+
+describe("why a phone's connection request failed", () => {
+  it.each([
+    { code: 5000, message: "User rejected." },
+    { code: 5000, message: "" },
+    { code: 5002, message: "User rejected methods." },
+    new Error("Request was rejected"),
+  ])("recognizes a refusal and never calls it a cancelled transaction: %o", (error) => {
+    const failure = pairingFailure(error, "testnet");
+    expect(failure).toMatchObject({ reason: "refused" });
+    expect(failure).toBeInstanceOf(PairingRetryError);
+    expect((failure as Error).message).toContain("didn’t accept the connection");
+    expect(friendlyError(failure).message).not.toMatch(/transaction/i);
+    expect(classifyError(failure).errorClass).toBe("user_rejected");
+  });
+
+  it.each([
+    [{ code: 5001, message: "User rejected chains." }, "Switch it to testnet", "wrong_network"],
+    [{ code: 5100, message: "Unsupported chains." }, "Switch it to testnet", "wrong_network"],
+    [{ code: 0, message: "Proposal expired" }, "connection request expired", "timeout"],
+    [
+      new Error("Failed to publish payload, please try again. id:1 tag:1100"),
+      "wallet network",
+      "unknown",
+    ],
+    [
+      new Error("Wallet connection does not authorize this account and network."),
+      "authorize",
+      "unknown",
+    ],
+  ])("does not call %o a refusal", (error, told, counted) => {
+    const failure = pairingFailure(error, "testnet");
+    expect(failure).not.toMatchObject({ reason: "refused" });
+    expect(friendlyError(failure).message).toContain(told);
+    expect(classifyError(failure).errorClass).toBe(counted);
   });
 });
