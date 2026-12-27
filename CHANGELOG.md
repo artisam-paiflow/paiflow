@@ -11,6 +11,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   and blocks the payment until it is corrected. An `?amount=` link follows the
   same rules. Valid amounts convert to the same stroops as before.
 
+- Admin users on a phone (#1375): each user is now a card, so the username and every
+  column and action are visible without sideways scrolling. On every screen size,
+  changing a role or deactivating a user first asks for confirmation and names the user.
+
 - A deploy that expires before it is signed no longer leaves the deploy page stuck on
   "Deploying…" in that browser (#1362). `tx-status` can now answer `EXPIRED` for a
   deploy, with the same on-chain proof as payments (#1357), and the page then says
