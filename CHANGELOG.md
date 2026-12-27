@@ -10,8 +10,8 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   still starting. The dialog now stays, says that nothing was signed, and offers **Try
   again**, which opens the same wallet with a new connection request. This covers every
   signing screen, including the payment and allowance pages. A wallet that doesn't answer in
-  time gets the same kind of dialog, and the wait no longer runs out while you are in the
-  wallet app.
+  time gets the same kind of dialog, and Paiflow's 60-second limit pauses while you are in
+  the wallet app.
 
 - Switching the account in your browser extension before signing no longer puts the
   transaction on hold (#1384). Paiflow now checks the extension's account before it records

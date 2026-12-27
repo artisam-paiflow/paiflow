@@ -36,7 +36,8 @@ const RETURN_GRACE_MS = 20_000;
 
 /**
  * Stop waiting for a wallet that doesn't answer. The user is in the wallet app while this page is
- * hidden, so no time runs out then, and an answer already on its way wins on return.
+ * hidden, so this limit pauses then, and an answer already on its way wins on return. WalletConnect's
+ * own request still expires after about five minutes.
  */
 export function withAnswerTimeout<T>(answer: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
