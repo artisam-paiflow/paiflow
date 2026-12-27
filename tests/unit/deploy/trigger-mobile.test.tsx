@@ -173,6 +173,54 @@ describe("mobile trigger using the shared wallet kit", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
+  it("draws the wallet list outside the blurred card, which confines fixed overlays in Safari", async () => {
+    const { TriggerButton } = await import("@/components/deploy/trigger-button");
+    await act(async () => {
+      render(
+        <div className="glass-panel">
+          <TriggerButton deploymentId="deployment-id" network="testnet" amount="1000000" />
+        </div>,
+      );
+    });
+    await picker();
+    const dialog = screen.getByRole("dialog", { name: "Select Wallet" });
+    expect(dialog.closest(".glass-panel")).toBeNull();
+    expect(dialog.parentElement!.parentElement).toBe(document.body);
+    // Still React's own tap handler, so the wallet opens before anything is awaited.
+    fireEvent.click(screen.getByRole("button", { name: "Freighter" }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("moves focus into the list, keeps it there, and returns it to the payment button", async () => {
+    await mount();
+    await picker();
+    const dialog = screen.getByRole("dialog", { name: "Select Wallet" });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const first = screen.getByRole("button", { name: "Freighter" });
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.keyDown(cancel, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /connect wallet & trigger/i }),
+    );
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("stays open and keeps focus inside while a wallet holds the connection", async () => {
+    await mount();
+    await picker();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Freighter" })));
+    expect(screen.getByRole("status").textContent).toContain("Waiting for freighter…");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    const dialog = screen.getByRole("dialog");
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(document.activeElement).toBe(dialog);
+  });
+
   it("hands a remembered connection back to its wallet before awaiting transaction preparation", async () => {
     sessions.push(session());
     remember();

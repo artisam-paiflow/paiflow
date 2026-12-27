@@ -5,6 +5,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The wallet list on the payment and subscription allowance pages is readable on
+  iPhones again (#1373). It had no background, and in Safari it was drawn over the
+  page's own text. It now covers the whole screen on a solid card, keeps the page behind
+  it still, and closes with Escape. The new-flow and validation-issues dialogs had the
+  same missing background.
 - Fix the password reset form, which did nothing when submitted (#1371). The page
   was built ahead of time, so its scripts had no nonce and the Content Security
   Policy blocked them all. Every page, including the 404 page, now renders per

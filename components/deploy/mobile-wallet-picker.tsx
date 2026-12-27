@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { mobileWalletLink } from "./mobile-wallet-links";
 import { findMobileWallet, mobilePickerWallets } from "./mobile-wallet-registry";
 import { isPairingFresh, pairingExpiresAt } from "./wallet-connect-config";
 import type { PairingSurface } from "./wallet-connect-pairing";
+import { WalletDialog } from "./wallet-dialog";
 
 // WalletConnect replays this saved link on every signing request. A generic one left by its own
 // sheet makes Chrome offer an unrelated wallet, such as MetaMask.
@@ -33,67 +34,6 @@ function mount(node: ReactNode): () => void {
     // A button inside this tree may be the caller; let its event finish first.
     queueMicrotask(() => root.unmount());
   };
-}
-
-function WalletDialog({
-  title,
-  detail,
-  onDismiss,
-  dismissLabel,
-  children,
-}: {
-  title: string;
-  detail: string;
-  onDismiss: () => void;
-  dismissLabel: string;
-  children?: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    ref.current?.focus();
-    return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-    };
-  }, []);
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            onDismiss();
-            return;
-          }
-          if (event.key !== "Tab") return;
-          const buttons = [...(ref.current?.querySelectorAll("button") ?? [])];
-          const first = buttons[0];
-          const last = buttons.at(-1);
-          const at = document.activeElement;
-          if (event.shiftKey ? at === first || at === ref.current : at === last) {
-            event.preventDefault();
-            (event.shiftKey ? last : first)?.focus();
-          }
-        }}
-        className="bg-surface-container w-full max-w-xs rounded-2xl p-6 shadow-2xl outline-none"
-      >
-        <h3 className="text-label-lg text-on-background mb-1 text-center font-bold">{title}</h3>
-        <p className="text-body-sm text-on-background/60 mb-5 text-center">{detail}</p>
-        <div className="space-y-3">{children}</div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="hover:bg-surface-container-high text-label-sm text-on-background/80 mt-4 w-full rounded-xl py-3 font-medium transition-colors"
-        >
-          {dismissLabel}
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function OpenWalletButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
