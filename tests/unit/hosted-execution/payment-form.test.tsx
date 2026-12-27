@@ -4,6 +4,11 @@ import { Keypair, Networks, TransactionBuilder, type Transaction } from "@stella
 import axe from "axe-core";
 import { createHostedOwnershipChallenge } from "@/lib/stellar/hosted-ownership";
 import HostedPaymentForm from "@/components/deploy/hosted-payment-form";
+import {
+  forgetSavedWallets,
+  rememberConnection,
+  saveWallet,
+} from "@/components/deploy/saved-wallet";
 import { hostedRecoveryStorageKey, readHostedRecovery } from "@/lib/hosted-execution/form";
 import {
   alice,
@@ -134,6 +139,32 @@ async function enter(recipient = alice, waitForReview = true) {
   if (waitForReview) await screen.findByRole("region", { name: "Review payment" });
 }
 describe("wallet-only hosted execution fixture", () => {
+  // #1370
+  it("stops at the next step when its wallet was forgotten in another tab", async () => {
+    const saved = { walletId: "freighter", address: payer.publicKey() };
+    saveWallet("testnet", saved);
+    wallet.connect.mockImplementation(async () =>
+      rememberConnection(
+        { address: payer.publicKey(), walletId: "freighter", signTransaction: wallet.sign },
+        "testnet",
+        saved,
+      ),
+    );
+    render(form());
+    await enter();
+    expect(wallet.connect.mock.calls[0]![3]).toEqual({ shown: saved, required: undefined });
+    wallet.sign.mockClear();
+    // No storage event yet: the action itself has to look.
+    localStorage.removeItem("paiflow_mobile_wallet:testnet");
+    fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Connect your wallet again");
+    expect(wallet.sign).not.toHaveBeenCalled();
+    // Reconnecting for this prepared payment only accepts its original payer.
+    fireEvent.click(screen.getByRole("button", { name: /connect wallet/i }));
+    await waitFor(() => expect(wallet.connect).toHaveBeenCalledTimes(2));
+    expect(wallet.connect.mock.calls[1]![3]).toMatchObject({ required: payer.publicKey() });
+    forgetSavedWallets();
+  });
   it("rejects a confirmed immutable minimum shortfall before proof, persistence or preparation", async () => {
     const originalFetch = fetcher.getMockImplementation()!;
     fetcher.mockImplementation(async (url: string, options?: RequestInit) =>

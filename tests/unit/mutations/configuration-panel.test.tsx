@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import type { Deployment } from "@prisma/client";
 import ConfigurationPanel from "@/components/deploy/configuration-panel";
+import { forgetSavedWallets, rememberConnection } from "@/components/deploy/saved-wallet";
 import {
   readConfigurationRecovery,
   configurationRecoveryKey,
@@ -256,6 +257,32 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("owner configuration editor", () => {
+  // #1370
+  it("asks only for the original admin and drops a wallet that was forgotten", async () => {
+    saveConfigurationRecovery(key, marker());
+    wallet.connect.mockImplementation(async () =>
+      rememberConnection(
+        { address: admin.publicKey(), walletId: "freighter", signTransaction: wallet.sign },
+        "testnet",
+        { walletId: "freighter", address: admin.publicKey() },
+      ),
+    );
+    show();
+    await click("Load original signing review");
+    await click("Connect admin wallet");
+    await screen.findByText(`Connected wallet: ${admin.publicKey()}`);
+    expect(wallet.connect.mock.calls[0]![3]).toEqual({ shown: null, required: admin.publicKey() });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Sign exact update" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    act(() => forgetSavedWallets());
+    expect(screen.queryByText(/Connected wallet/)).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Sign exact update" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
   it("hides unverified current terms and refuses another wallet as admin", async () => {
     saveConfigurationRecovery(key, marker());
     wallet.connect.mockResolvedValue({

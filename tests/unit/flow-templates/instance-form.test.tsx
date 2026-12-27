@@ -6,6 +6,7 @@ import { FlowGraphSchema } from "@/lib/flows/schema";
 import { flowToPipeline } from "@/lib/flows/to-params";
 import { InstanceCompiledTermsSchema } from "@/lib/flow-instances/compiled-review-schema";
 import InstanceForm from "@/components/flow-templates/instance-form";
+import { rememberConnection } from "@/components/deploy/saved-wallet";
 import {
   instanceRecoveryKey,
   readInstanceRecovery,
@@ -164,6 +165,26 @@ async function reviewAndConnect() {
 }
 
 describe("private instance review, signing and recovery", () => {
+  // #1370
+  it("does not prepare with a wallet that was forgotten since it connected", async () => {
+    wallet.connect.mockImplementation(async () =>
+      rememberConnection(
+        { address: payer.publicKey(), walletId: "freighter", signTransaction: wallet.sign },
+        "testnet",
+        { walletId: "freighter", address: payer.publicKey() },
+      ),
+    );
+    show();
+    await reviewAndConnect();
+    expect(screen.getByRole("button", { name: "Use another wallet" })).toBeTruthy();
+    localStorage.removeItem("paiflow_mobile_wallet:testnet");
+    await click("Prepare exact instance");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "connect the developer wallet first",
+    );
+    expect(prepareBodies).toHaveLength(0);
+    await waitFor(() => expect(screen.queryByText(/Connected source/)).toBeNull());
+  });
   it.each(["schedule", "subscription"])(
     "shows actual compiled %s dates and full constant recipients before signing and after reload",
     async (kind) => {

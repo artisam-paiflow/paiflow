@@ -213,7 +213,9 @@ describe("DeployReview shared picker", () => {
       picker.onWalletSelected({ id: "other", name: "other" });
     });
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button").getAttribute("disabled")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /deploying/i }).getAttribute("disabled"),
+    ).not.toBeNull();
     await act(async () => {
       complete(response({}, false));
     });

@@ -5,6 +5,15 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Paiflow remembers the wallet you last used, on every signing screen (#1370). A second
+  deploy, payment or contract action no longer needs a new connection or the wallet list,
+  whether you use a phone, a QR code or a browser extension. The screen names the wallet and
+  account before you sign, with **Use another wallet** to change it. Every transaction still
+  needs its own signature. If the connection ended, Paiflow asks you to connect again; if
+  the extension is on another account, it asks before going on. On phones, the button that
+  opens your wallet now appears only after the request has been sent. Signing out forgets
+  the wallet.
+
 - The deploy page no longer gets wider than a phone screen (#1374). Contract addresses,
   transaction hashes and other long text now wrap and stay readable in full, so the
   "Approve in Freighter" dialog is centred instead of partly off the right edge. Error

@@ -15,6 +15,8 @@ import {
   managementRequest,
   ManagementError,
 } from "@/components/developer/api";
+import { useDropForgottenConnection, useSavedWallet, wasForgotten } from "./saved-wallet";
+import SavedWalletNotice from "./saved-wallet-notice";
 import { connectSelectedWallet } from "./selected-wallet-connection";
 import { InitialConfigurationValues } from "./configuration-values";
 import { EditorConfigurationValues as ConfigurationValues } from "./conditional-configuration-values";
@@ -77,6 +79,8 @@ export default function ConfigurationPanel({
   const connection = useRef<Connection | null>(null),
     inFlight = useRef(false),
     lifetime = useRef<AbortController | null>(null);
+  const savedWallet = useSavedWallet(network);
+  useDropForgottenConnection(connection, savedWallet, busy, () => setWallet(""));
   const asset = initialGraph.nodes.find((n) => n.type === "on_receive")?.config.asset;
   function read() {
     const r = readEditorRecovery(key);
@@ -245,6 +249,7 @@ export default function ConfigurationPanel({
       await getWalletKit(network),
       network,
       lifetime.current!.signal,
+      { shown: savedWallet, required: read()?.request.admin },
     );
     check();
     if (selected) {
@@ -452,6 +457,7 @@ export default function ConfigurationPanel({
       !r?.prepared ||
       r.phase !== "prepared" ||
       !selected ||
+      wasForgotten(selected) ||
       selected.address !== r.request.admin ||
       verifiedPrepared !== JSON.stringify(r.prepared)
     )
@@ -822,6 +828,7 @@ export default function ConfigurationPanel({
           )}
           {saved.phase === "prepared" && (
             <>
+              <SavedWalletNotice network={network} disabled={busy} />
               <button
                 type="button"
                 className={buttonClass}

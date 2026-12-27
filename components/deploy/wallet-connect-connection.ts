@@ -50,6 +50,8 @@ export function walletConnectConnection(
   network: "testnet" | "mainnet",
   approved: ApprovedWalletConnection,
   signal: AbortSignal,
+  /** The request has left this page, so switching to the wallet app can't strand it here. */
+  onRequestSent?: () => void,
 ) {
   const check = () => {
     signal.throwIfAborted();
@@ -70,15 +72,24 @@ export function walletConnectConnection(
         await import("@/lib/stellar/wallet-signature");
       check();
       assertWalletNetwork(network, options.networkPassphrase);
+      const reportsSending = typeof client.on === "function";
+      const sent = (event: { topic: string; request: { params: { xdr?: unknown } } }) => {
+        if (event.topic === approved.topic && event.request.params.xdr === xdr) onRequestSent?.();
+      };
+      if (reportsSending) client.on("session_request_sent", sent);
       let result: unknown;
       try {
-        result = await client.request({
+        const answer = client.request({
           topic: approved.topic,
           chainId: stellarChainId(network),
           request: { method: "stellar_signXDR", params: { xdr } },
         });
+        if (!reportsSending) onRequestSent?.();
+        result = await answer;
       } catch (error) {
         throw signingRefusal(error);
+      } finally {
+        if (reportsSending) client.off("session_request_sent", sent);
       }
       check();
       if (
