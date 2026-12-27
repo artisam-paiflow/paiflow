@@ -73,8 +73,10 @@ Phones aren't open to testers until every box here is ticked. iPhones aren't par
       a third block. It wasn't deployed.
 - [x] **Parts 1.4 and 1.5** of the phone guide followed in the app (27 December 2026): adding, funding, renaming and
       copying the address all work.
-- [ ] Parts 1.1 and 1.2 (installing the app and creating the first wallet), and Freighter's testnet warning and
-      **Continue** buttons in steps 3 and 4. The wording comes from the app's source, not from a run.
+- [x] **Freighter's testnet warning** (27 December 2026): the owner saw **Proceed with caution** and the **Continue**
+      button while approving, as steps 3 and 4 say.
+- [ ] Parts 1.1 and 1.2 (installing the app and creating the first wallet). The wording comes from the app's
+      source, not from a run.
 - [ ] One new tester finishes the phone guide without help.
 
 Phone testers can get any released card, **C01–C28**.
