@@ -202,3 +202,169 @@ describe("phone wallet connection on shared signing surfaces", () => {
     expect(await result).toBeNull();
   });
 });
+
+describe("a wallet that refuses the connection, as Freighter does while starting (#1356)", () => {
+  const REFUSED = { code: 5000, message: "User rejected." };
+  const title = "Freighter didn’t accept the connection";
+  const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  function pairings() {
+    const f = fixture();
+    const made: {
+      uri: string;
+      ready: () => Promise<void>;
+      fail: (error: unknown) => Promise<void>;
+      approve: (topic: string, chain?: string) => Promise<void>;
+      refuse: () => Promise<void>;
+    }[] = [];
+    f.client.connect.mockImplementation((() => {
+      const uri = `wc:pairing${made.length}@2?expiryTimestamp=${Math.floor(Date.now() / 1000) + 300}`;
+      const connected = deferred<unknown>();
+      const approval = deferred<unknown>();
+      made.push({
+        uri,
+        ready: () => act(async () => connected.resolve({ uri, approval: () => approval.promise })),
+        fail: (error) => act(async () => connected.reject(error)),
+        refuse: () => act(async () => approval.reject(REFUSED)),
+        approve: (topic, chain = "stellar:testnet") =>
+          act(async () => {
+            const session = {
+              topic,
+              expiry: Date.now() / 1000 + 3600,
+              namespaces: {
+                stellar: { accounts: [`${chain}:${address}`], methods: ["stellar_signXDR"] },
+              },
+            };
+            f.client.session.values.push(session);
+            approval.resolve(session);
+          }),
+      });
+      return connected.promise;
+    }) as never);
+    return { ...f, made };
+  }
+  async function refusedOnce() {
+    const f = pairings();
+    const { result } = await start(f);
+    await f.made[0]!.ready();
+    await tap("Freighter");
+    open.mockClear();
+    await f.made[0]!.refuse();
+    return { f, result };
+  }
+
+  it("keeps a dialog, then opens the same wallet with a new pairing in the tap itself", async () => {
+    const { f, result } = await refusedOnce();
+    expect(screen.getByRole("dialog", { name: title }).textContent).toContain("Nothing was signed");
+    expect(button("Try again").disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain("Preparing");
+    await f.made[1]!.ready();
+    // Never without a tap.
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(button("Try again"));
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      `freighterwallet://wc-redirect/wc?uri=${encodeURIComponent(f.made[1]!.uri)}`,
+      "_self",
+      "noreferrer noopener",
+    );
+    await act(async () => {});
+    expect(screen.getByRole("dialog", { name: "Waiting for Freighter…" })).toBeTruthy();
+    await f.made[1]!.approve("second");
+    expect(await result).toMatchObject({ address, walletId: "freighter" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(f.client.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("offers it again after a second refusal", async () => {
+    const { f, result } = await refusedOnce();
+    await f.made[1]!.ready();
+    await tap("Try again");
+    await f.made[1]!.refuse();
+    expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+    await f.made[2]!.ready();
+    await tap("Try again");
+    expect(open.mock.calls[1]![0]).toContain(encodeURIComponent(f.made[2]!.uri));
+    await f.made[2]!.approve("third");
+    expect(await result).toMatchObject({ address });
+  });
+
+  it.each(["while preparing", "when ready", "after trying again"])(
+    "cancels cleanly %s and discards a late approval",
+    async (when) => {
+      const { f, result } = await refusedOnce();
+      if (when !== "while preparing") await f.made[1]!.ready();
+      if (when === "after trying again") await tap("Try again");
+      await tap("Cancel");
+      expect(await result).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      if (when === "while preparing") await f.made[1]!.ready();
+      await f.made[1]!.approve("late");
+      expect(f.client.disconnect).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ topic: "late" }),
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // The pairing is released for the next action.
+      const next = await start(f);
+      await f.made[2]!.ready();
+      await tap("Cancel");
+      expect(await next.result).toBeNull();
+    },
+  );
+
+  it("closes when the action behind it is abandoned", async () => {
+    const { result } = await refusedOnce();
+    await act(async () => controller.abort());
+    await expect(result).rejects.toThrow();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says so when a new pairing can't be made, and prepares another on request", async () => {
+    const { f, result } = await refusedOnce();
+    await f.made[1]!.fail(new Error("Failed to publish payload, please try again. id:1 tag:1100"));
+    expect(screen.getByRole("status").textContent).toContain("Couldn't reach the wallet network");
+    await tap("Prepare again");
+    expect(open).not.toHaveBeenCalled();
+    await f.made[2]!.ready();
+    await tap("Try again");
+    expect(open.mock.calls[0]![0]).toContain(encodeURIComponent(f.made[2]!.uri));
+    await f.made[2]!.approve("third");
+    expect(await result).toMatchObject({ address });
+  });
+
+  it("replaces a pairing that went stale instead of opening the wallet with it", async () => {
+    const { f, result } = await refusedOnce();
+    await f.made[1]!.ready();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 280_000);
+    await tap("Try again");
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain("expired");
+    expect(button("Try again").disabled).toBe(true);
+    clock.mockRestore();
+    await f.made[1]!.approve("stale");
+    expect(f.client.disconnect).toHaveBeenCalledWith(expect.objectContaining({ topic: "stale" }));
+    await f.made[2]!.ready();
+    await tap("Try again");
+    await f.made[2]!.approve("third");
+    expect(await result).toMatchObject({ address });
+  });
+
+  it("ends with the real reason when the second try fails for another one", async () => {
+    const { f, result } = await refusedOnce();
+    await f.made[1]!.ready();
+    await tap("Try again");
+    await f.made[1]!.approve("wrong", "stellar:pubnet");
+    await expect(result).rejects.toThrow("does not authorize");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("doesn't offer a wallet it can't open after a refusal through WalletConnect's sheet", async () => {
+    const f = pairings();
+    const { result } = await start(f);
+    await f.made[0]!.ready();
+    await tap(/another wallet or qr code/i);
+    await f.made[0]!.refuse();
+    await expect(result).rejects.toThrow("Nothing was signed");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(f.client.connect).toHaveBeenCalledOnce();
+  });
+});

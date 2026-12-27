@@ -37,7 +37,11 @@ import {
 } from "@/lib/wallet-signing-recovery";
 import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
 import { mobileWalletLink } from "./mobile-wallet-links";
-import { FIRST_CONNECTION_STEP, SENDING_REQUEST } from "./mobile-wallet-picker";
+import {
+  FIRST_CONNECTION_STEP,
+  RefusedWalletDialog,
+  SENDING_REQUEST,
+} from "./mobile-wallet-picker";
 import { mobilePickerWallets } from "./mobile-wallet-registry";
 import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet-session";
 import {
@@ -58,6 +62,7 @@ import {
   WALLET_IN_ANOTHER_TAB,
 } from "./selected-wallet-connection";
 import { walletConnectConnection, walletConnectIdentity } from "./wallet-connect-connection";
+import { pairingFailure, PairingRefusedError } from "./wallet-connect-pairing";
 import { PENDING_WALLET_RETURN_KEY, pendingWalletReturn } from "./trigger-wallet-return";
 import { WalletDialog } from "./wallet-dialog";
 import { getCachedWalletKit, getWalletKit, type WalletConnectClient } from "./wallet-kit";
@@ -131,6 +136,7 @@ export function TriggerButton({
   const [pairingState, setPairingState] = useState<"idle" | "preparing" | "ready" | "failed">(
     "idle",
   );
+  const [refused, setRefused] = useState<{ walletId: string; expired?: boolean } | null>(null);
   const [pendingAllowance, setPendingAllowance] = useState<AllowancePending | null>(null);
   const pendingAllowanceHash = pendingAllowance?.txHash ?? null;
   const [allowanceMessage, setAllowanceMessage] = useState<string | null>(null);
@@ -830,11 +836,23 @@ export function TriggerButton({
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     attempt.handoffStarted = true;
     selectedWalletRef.current = walletId;
+    setRefused(null);
     setPendingWallet(walletId);
     setBusy(true);
     // Nothing awaited before native navigation: Android requires this tap.
     window.open(mobileWalletLink(walletId, pairing.uri)!, "_self", "noreferrer noopener");
     void completeMobileConnect(pairing, attempt, walletId, raw);
+  }
+  /** The tap on Try again: a new attempt, on the pairing prepared since the refusal. */
+  function retryRefusedWallet(walletId: string) {
+    if (busy) return;
+    if (!isPairingFresh(readyRef.current?.expiresAt)) {
+      setRefused({ walletId, expired: true });
+      void beginPairing({ silent: true });
+      return;
+    }
+    createAttempt();
+    openMobileWallet(walletId);
   }
   async function completeMobileConnect(
     pairing: Pairing,
@@ -843,13 +861,16 @@ export function TriggerButton({
     raw: string,
   ) {
     let timeout: ReturnType<typeof setTimeout> | undefined;
+    let retry = false;
     try {
       await withAttempt(attempt, async () => {
         const { client } = await getWalletKit(network);
         check(attempt);
         if (!client) throw new Error(WALLET_CONNECT_UNCONFIGURED);
         const session = await Promise.race([
-          pairing.approval(),
+          pairing.approval().catch((error: unknown) => {
+            throw pairingFailure(error, network);
+          }),
           new Promise<never>((_resolve, reject) => {
             timeout = setTimeout(() => reject(new Error("Wallet connection timed out")), 60000);
           }),
@@ -878,11 +899,25 @@ export function TriggerButton({
         await submitTrigger(approved.address, connection, attempt);
       });
     } catch (error) {
-      fail(error, attempt, "Connection failed");
+      retry = error instanceof PairingRefusedError && isCurrent(attempt);
+      if (retry)
+        track("trigger_failed", {
+          deployment_id: deploymentId,
+          stage: attempt.stage,
+          error_class: "user_rejected",
+          error_code: null,
+        });
+      else fail(error, attempt, "Connection failed");
       removeWalletReturn(raw);
     } finally {
       if (timeout) clearTimeout(timeout);
-      finish(attempt);
+      if (retry) {
+        // Keep the dialog: this toast is easy to miss after switching apps (#1356).
+        setRefused({ walletId });
+        setPendingWallet(null);
+        setBusy(false);
+        void beginPairing({ silent: true });
+      } else finish(attempt);
     }
   }
   async function continueMobileSession() {
@@ -1049,6 +1084,7 @@ export function TriggerButton({
         finish(attempt);
       }
     } else if (isMobile()) {
+      setRefused(null);
       setShowPicker(true);
       const client = getCachedWalletKit(network)?.client;
       if (client) {
@@ -1076,9 +1112,42 @@ export function TriggerButton({
       }
     }
   }
+  const dismissPicker = () => {
+    if (busy) return;
+    setShowPicker(false);
+    // The pairing is deliberately kept: it was created on load, is
+    // good for five minutes, and a cancel here is usually a change
+    // of mind rather than a failure. An in-flight connect() cannot
+    // be cancelled either way.
+    activeAttemptRef.current?.controller.abort();
+    activeAttemptRef.current = null;
+  };
   return (
     <>
       {showPicker &&
+        refused &&
+        createPortal(
+          <RefusedWalletDialog
+            walletId={refused.walletId}
+            pairing={
+              pairingState === "failed"
+                ? {
+                    state: "failed",
+                    message: "Could not reach the wallet network. Check your internet connection.",
+                  }
+                : pairingState === "ready"
+                  ? { state: "ready" }
+                  : { state: "preparing", expired: refused.expired }
+            }
+            onTry={() => retryRefusedWallet(refused.walletId)}
+            onPrepare={() => void beginPairing({ silent: true })}
+            onCancel={dismissPicker}
+            returnFocusRef={triggerRef}
+          />,
+          document.body,
+        )}
+      {showPicker &&
+        !refused &&
         createPortal(
           <WalletDialog
             title={
@@ -1093,16 +1162,7 @@ export function TriggerButton({
                 ? `Review and sign in ${walletName(connectedWallet.walletId)}`
                 : FIRST_CONNECTION_STEP
             }
-            onDismiss={() => {
-              if (busy) return;
-              setShowPicker(false);
-              // The pairing is deliberately kept: it was created on load, is
-              // good for five minutes, and a cancel here is usually a change
-              // of mind rather than a failure. An in-flight connect() cannot
-              // be cancelled either way.
-              activeAttemptRef.current?.controller.abort();
-              activeAttemptRef.current = null;
-            }}
+            onDismiss={dismissPicker}
             dismissLabel="Cancel"
             dismissDisabled={busy}
             returnFocusRef={triggerRef}

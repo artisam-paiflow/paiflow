@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- On a phone, a wallet app that refuses to connect no longer closes the page's dialog with
+  "Transaction cancelled" (#1356). Freighter can refuse by itself when it was closed and is
+  still starting. The dialog now stays, says that nothing was signed, and offers **Try
+  again**, which opens the same wallet with a new connection request. This covers every
+  signing screen, including the payment and allowance pages.
+
 - Switching the account in your browser extension before signing no longer puts the
   transaction on hold (#1384). Paiflow now checks the extension's account before it records
   a signing request. If the account changed, or the extension is locked, it says so and you

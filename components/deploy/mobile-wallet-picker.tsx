@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { mobileWalletLink } from "./mobile-wallet-links";
 import { findMobileWallet, mobilePickerWallets } from "./mobile-wallet-registry";
 import { isPairingFresh, pairingExpiresAt } from "./wallet-connect-config";
-import type { PairingSurface } from "./wallet-connect-pairing";
+import { friendlyError } from "@/lib/friendly-error";
+import type { ApprovedWalletConnection } from "./wallet-connect-connection";
+import { PairingRefusedError, type PairingSurface } from "./wallet-connect-pairing";
 import { shortAddress, walletName } from "./saved-wallet";
 import { WalletDialog } from "./wallet-dialog";
 
@@ -64,6 +66,82 @@ function OpenWalletButton({ onClick, children }: { onClick: () => void; children
   );
 }
 
+function WaitingDialog({
+  name,
+  onOpen,
+  onCancel,
+}: {
+  name: string;
+  onOpen: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <WalletDialog
+      title={`Waiting for ${name}…`}
+      detail={FIRST_CONNECTION_STEP}
+      onDismiss={onCancel}
+      dismissLabel="Cancel"
+    >
+      <OpenWalletButton onClick={onOpen}>OPEN {name.toUpperCase()}</OpenWalletButton>
+    </WalletDialog>
+  );
+}
+
+/** A new pairing for the wallet that refused the last one. */
+export type RetryPairing =
+  | { state: "preparing"; expired?: boolean }
+  | { state: "ready" }
+  | { state: "failed"; message: string };
+
+/**
+ * The wallet refused to connect. Freighter does this by itself while it is still starting
+ * (#1356), so the wording has to fit that and a user who meant it.
+ */
+export function RefusedWalletDialog({
+  walletId,
+  pairing,
+  onTry,
+  onPrepare,
+  onCancel,
+  returnFocusRef,
+}: {
+  walletId: string;
+  pairing: RetryPairing;
+  /** Opens the wallet, so it must do that before anything is awaited. */
+  onTry: () => void;
+  onPrepare: () => void;
+  onCancel: () => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
+}) {
+  const name = findMobileWallet(walletId)?.name ?? "Your wallet";
+  const { state } = pairing;
+  return (
+    <WalletDialog
+      title={`${name} didn’t accept the connection`}
+      detail={`This can happen when ${name} was closed and still starting. It should be open now, so try again. Nothing was signed.`}
+      onDismiss={onCancel}
+      dismissLabel="Cancel"
+      returnFocusRef={returnFocusRef}
+    >
+      <p role="status" className="text-body-sm text-on-background/80 text-center empty:hidden">
+        {state === "failed" && pairing.message}
+        {state === "preparing" &&
+          (pairing.expired
+            ? "The connection request expired. Preparing a new one…"
+            : "Preparing a new connection…")}
+      </p>
+      <button
+        type="button"
+        onClick={state === "failed" ? onPrepare : onTry}
+        disabled={state === "preparing"}
+        className="bg-primary text-on-primary min-h-11 w-full rounded-xl p-3 font-medium disabled:opacity-50"
+      >
+        {state === "failed" ? "Prepare again" : "Try again"}
+      </button>
+    </WalletDialog>
+  );
+}
+
 function Picker({
   uri,
   onSelect,
@@ -101,18 +179,7 @@ function Picker({
       />
     );
   if (selected && name)
-    return (
-      <WalletDialog
-        title={`Waiting for ${name}…`}
-        detail={FIRST_CONNECTION_STEP}
-        onDismiss={onCancel}
-        dismissLabel="Cancel"
-      >
-        <OpenWalletButton onClick={() => open(selected)}>
-          OPEN {name.toUpperCase()}
-        </OpenWalletButton>
-      </WalletDialog>
-    );
+    return <WaitingDialog name={name} onOpen={() => open(selected)} onCancel={onCancel} />;
   return (
     <WalletDialog
       title="Select Wallet"
@@ -207,6 +274,89 @@ export function createMobileWalletPicker(
       }
     },
   };
+}
+
+/**
+ * Keep a refused connection on screen and offer the same wallet again. A refused pairing can't be
+ * reused, and Android opens an app only from the tap itself, so the next one is prepared before
+ * the button works. Resolves to null when the user cancels.
+ */
+export function retryRefusedWallet(
+  walletId: string,
+  pair: (surface: PairingSurface, attempt: AbortSignal) => Promise<ApprovedWalletConnection | null>,
+  signal: AbortSignal,
+): Promise<ApprovedWalletConnection | null> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return resolve(null);
+    let attempt = new AbortController();
+    const refused = (pairing: RetryPairing, onTry = () => {}) => (
+      <RefusedWalletDialog
+        walletId={walletId}
+        pairing={pairing}
+        onTry={onTry}
+        onPrepare={() => prepare()}
+        onCancel={cancel}
+      />
+    );
+    const dialog = mount(refused({ state: "preparing" }));
+    const close = () => {
+      // Aborting gives up this pairing, so a late approval of it is discarded.
+      attempt.abort();
+      signal.removeEventListener("abort", cancel);
+      dialog.unmount();
+    };
+    function cancel() {
+      close();
+      resolve(null);
+    }
+    function prepare(expired = false) {
+      attempt.abort();
+      const own = new AbortController();
+      attempt = own;
+      let opened = false;
+      dialog.render(refused({ state: "preparing", expired }));
+      const surface: PairingSurface = {
+        subscribeModal: () => () => {},
+        closeModal: () => {},
+        openModal: async (options) => {
+          const uri = options?.uri;
+          const link = uri && mobileWalletLink(walletId, uri);
+          if (!link) throw new Error("WalletConnect returned no pairing URI.");
+          const expiresAt = pairingExpiresAt(uri);
+          // Nothing may be awaited before this navigation: Android requires the tap.
+          const open = () => {
+            if (own.signal.aborted) return;
+            if (!isPairingFresh(expiresAt)) return prepare(true);
+            opened = true;
+            clearDeeplinkChoice();
+            window.open(link, "_self", "noreferrer noopener");
+            const name = findMobileWallet(walletId)?.name ?? "your wallet";
+            dialog.render(<WaitingDialog name={name} onOpen={open} onCancel={cancel} />);
+          };
+          dialog.render(refused({ state: "ready" }, open));
+        },
+      };
+      pair(surface, own.signal).then(
+        (approved) => {
+          if (own.signal.aborted) return;
+          close();
+          resolve(approved);
+        },
+        (error: unknown) => {
+          if (own.signal.aborted) return;
+          if (error instanceof PairingRefusedError) return prepare();
+          if (!opened) {
+            const { message } = friendlyError(error, "Couldn’t prepare a new connection.");
+            return dialog.render(refused({ state: "failed", message }));
+          }
+          close();
+          reject(error);
+        },
+      );
+    }
+    signal.addEventListener("abort", cancel, { once: true });
+    prepare();
+  });
 }
 
 /**

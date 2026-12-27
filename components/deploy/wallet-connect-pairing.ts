@@ -1,4 +1,5 @@
 import type { WalletConnectModal } from "@walletconnect/modal";
+import { WALLET_REJECTION } from "@/lib/friendly-error";
 import { stellarChainId } from "./wallet-connect-config";
 import { walletConnectIdentity, type ApprovedWalletConnection } from "./wallet-connect-connection";
 import type { WalletConnectClient } from "./wallet-kit";
@@ -11,6 +12,40 @@ export type PairingSurface = Pick<
 >;
 let active: object | undefined;
 const acceptedTopics = new WeakMap<WalletConnectClient, Set<string>>();
+
+/** The wallet answered the connection request with a refusal, so that pairing is finished. */
+export class PairingRefusedError extends Error {}
+
+// WalletConnect's standard codes: USER_REJECTED, …_METHODS and …_EVENTS.
+const REFUSED = [5000, 5002, 5003];
+// USER_REJECTED_CHAINS and UNSUPPORTED_CHAINS.
+const REFUSED_NETWORK = [5001, 5100];
+
+/**
+ * Say what went wrong with a connection request, for phones. The general error text would call a
+ * refusal a cancelled transaction, but nothing has been sent to sign yet. Only pass errors from
+ * the pairing itself: a refused signature can look the same.
+ */
+export function pairingFailure(error: unknown, network: "testnet" | "mainnet"): unknown {
+  if (!error || typeof error !== "object") return error;
+  const code = "code" in error ? error.code : undefined;
+  const message = "message" in error && typeof error.message === "string" ? error.message : "";
+  if (REFUSED_NETWORK.some((known) => known === code))
+    return new Error(
+      `The wallet didn’t accept a connection on ${network}. Switch it to ${network}, then connect again.`,
+      { cause: error },
+    );
+  if (REFUSED.some((known) => known === code) || WALLET_REJECTION.test(message))
+    return new PairingRefusedError(
+      "The wallet didn’t accept the connection. Nothing was signed. Connect again to retry.",
+      { cause: error },
+    );
+  if (/^proposal expired/i.test(message))
+    return new Error("The connection request expired. Try again to get a new one.", {
+      cause: error,
+    });
+  return error;
+}
 
 /** Own the QR lifecycle rather than SWK 1.x's uncancellable approval() handler. */
 export function pairWalletConnect(
