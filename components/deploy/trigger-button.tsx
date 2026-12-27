@@ -96,6 +96,8 @@ type Pairing = {
 type Signer = {
   /** Lantern's in-frame wallet has none; it checks its identity when signing. */
   assertUsable?: () => void;
+  /** Browser extensions only. */
+  confirmAccount?: () => Promise<void>;
   signTransaction: (
     xdr: string,
     options: { address: string; networkPassphrase: string; signal?: AbortSignal },
@@ -530,6 +532,7 @@ export function TriggerButton({
       address,
       networkPassphrase: passphrase,
       check: () => check(attempt),
+      confirmAccount: signer.confirmAccount,
       save: (signing) => {
         signer.assertUsable?.();
         assertNoPendingDeploymentRequest(deploymentId, network);

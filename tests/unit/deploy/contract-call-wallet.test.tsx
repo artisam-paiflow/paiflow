@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ContractCallButton from "@/components/deploy/contract-call-button";
 import { contractCallPendingKey } from "@/lib/contract-call-pending";
+import { extensionFixture } from "./extension-fixture";
 
 const mocks = vi.hoisted(() => ({
   getWalletKit: vi.fn(),
@@ -700,4 +701,35 @@ describe("allowance protocol cross-surface admission", () => {
       (screen.getByRole("button", { name: /charge now/i }) as HTMLButtonElement).disabled,
     ).toBe(false);
   });
+});
+
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and can retry",
+    async (id) => {
+      const other = "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ";
+      const f = extensionFixture(id, ADDRESS, mocks.sign);
+      mocks.getWalletKit.mockResolvedValue(f.shared);
+      prepare.mockImplementationOnce(async () => {
+        f.extension.address = other;
+        return { xdr: "unsigned", networkPassphrase: TESTNET };
+      });
+      render(<ContractCallButton {...props} />);
+      const run = () => screen.getByRole("button", { name: /charge now/i }) as HTMLButtonElement;
+      fireEvent.click(run());
+      await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
+      expect(mocks.toastError.mock.calls[0]![0].message).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+      await waitFor(() => expect(run().disabled).toBe(false));
+      // Each try prepares again, so the other account may go on from here.
+      localStorage.clear();
+      fireEvent.click(run());
+      await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+      expect(f.signTransaction).toHaveBeenCalledExactlyOnceWith(
+        "unsigned",
+        expect.objectContaining({ address: other }),
+      );
+    },
+  );
 });

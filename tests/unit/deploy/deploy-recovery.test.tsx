@@ -4,6 +4,7 @@ import DeployReview from "@/components/deploy/deploy-review";
 import { Account, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { saveDeployPreparation, readDeployPreparation } from "@/lib/deploy-preparation";
 import { deployPendingKey } from "@/lib/deploy-pending";
+import { extensionFixture } from "./extension-fixture";
 
 const mocks = vi.hoisted(() => ({
   kit: vi.fn(),
@@ -422,6 +423,34 @@ function ownedPreparation(
     }),
   };
 }
+
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and resumes after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, ADDRESS, mocks.sign);
+      mocks.connect.mockImplementation(f.connect);
+      mocks.fetch.mockImplementation(async (url: string) => {
+        if (url.endsWith("/submit")) throw new Error("lost");
+        if (!url.endsWith("/prepare")) return ownedPreparation();
+        f.extension.address = "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ";
+        return prepared();
+      });
+      render(<DeployReview {...props} />);
+      await click();
+      await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+      expect(mocks.error.mock.calls[0]![0].message).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBeNull();
+      expect(readDeployPreparation(`${KEY}:preparation`)?.state).toBe("ready");
+      f.extension.address = ADDRESS;
+      const resume = await screen.findByRole("button", { name: "RESUME DEPLOYMENT" });
+      await act(async () => fireEvent.click(resume));
+      await waitFor(() => expect(f.signTransaction).toHaveBeenCalledOnce());
+      expect(mocks.fetch.mock.calls.filter(([url]) => url.endsWith("/prepare"))).toHaveLength(1);
+    },
+  );
+});
 
 describe("combined prepared deployment recovery", () => {
   it("resumes only a proven safe original preparation without preparing again", async () => {

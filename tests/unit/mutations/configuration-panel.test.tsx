@@ -301,6 +301,29 @@ describe("a connection that ended while the panel held it (#1370)", () => {
     expect(readConfigurationRecovery(key)?.phase).toBe("prepared");
   });
 });
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and signs after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, admin.publicKey(), (xdr) => wallet.sign(xdr));
+      wallet.connect.mockImplementation(f.connect);
+      saveConfigurationRecovery(key, marker());
+      show();
+      await click("Load original signing review");
+      await click("Connect admin wallet");
+      await screen.findByText(/^Connected wallet/);
+      f.extension.address = recipient;
+      await click("Sign exact update");
+      await screen.findByText(/Wallet account changed/);
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(readConfigurationRecovery(key)?.phase).toBe("prepared");
+      f.extension.address = admin.publicKey();
+      await click("Sign exact update");
+      await waitFor(() => expect(controlState).toBe("SUBMITTING"));
+      expect(f.signTransaction).toHaveBeenCalledOnce();
+    },
+  );
+});
 describe("owner configuration editor", () => {
   // #1370
   it("asks only for the original admin and drops a wallet that was forgotten", async () => {

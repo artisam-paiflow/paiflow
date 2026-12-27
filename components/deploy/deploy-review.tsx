@@ -837,6 +837,7 @@ export default function DeployReview({
             address,
             networkPassphrase: prepared.networkPassphrase,
             check,
+            confirmAccount: connection.confirmAccount,
             save: (attempt) => {
               connection.assertUsable();
               try {

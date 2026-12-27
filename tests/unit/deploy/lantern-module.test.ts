@@ -494,6 +494,7 @@ describe("synchronous lifecycle invalidation and recovery (mock only)", () => {
         address,
         networkPassphrase: Networks.TESTNET,
         check: () => {},
+        confirmAccount: undefined,
         save: (value) => {
           record = value;
         },
@@ -527,6 +528,7 @@ describe("synchronous lifecycle invalidation and recovery (mock only)", () => {
       address,
       networkPassphrase: Networks.TESTNET,
       check: () => {},
+      confirmAccount: undefined,
       save: (value) => {
         record = value;
       },

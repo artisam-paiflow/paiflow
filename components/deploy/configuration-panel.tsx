@@ -496,6 +496,7 @@ export default function ConfigurationPanel({
       xdr: prepared.xdr,
       networkPassphrase: prepared.networkPassphrase,
       check: signingCheck,
+      confirmAccount: selected.confirmAccount,
       save: (attempt) => {
         selected.assertUsable();
         if (attempt.txHash !== prepared.txHash)

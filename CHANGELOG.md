@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Switching the account in your browser extension before signing no longer puts the
+  transaction on hold (#1384). Paiflow now checks the extension's account before it records
+  a signing request. If the account changed, or the extension is locked, it says so and you
+  can try again at once. Once the wallet has been asked to sign, an unclear outcome still
+  keeps the transaction on hold, so it can't be paid twice.
+
 - Paiflow remembers the wallet you last used, on every signing screen (#1370). A second
   deploy, payment or contract action no longer needs a new connection or the wallet list,
   whether you use a phone, a QR code or a browser extension. The screen names the wallet and

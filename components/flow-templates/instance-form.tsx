@@ -330,6 +330,7 @@ export default function InstanceForm({
       xdr: prepared.xdr,
       networkPassphrase: prepared.networkPassphrase,
       check,
+      confirmAccount: selected.confirmAccount,
       save: (attempt) => {
         selected.assertUsable();
         if (attempt.txHash !== prepared.txHash) throw new Error("Prepared hash changed");

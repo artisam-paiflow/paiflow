@@ -217,6 +217,29 @@ describe("a connection that ended while the form held it (#1370)", () => {
     expect(readInstanceRecovery(key)?.phase).toBe("prepared");
   });
 });
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and signs after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, payer.publicKey(), (xdr) => wallet.sign(xdr));
+      wallet.connect.mockImplementation(f.connect);
+      writeInstanceRecovery(key, marker());
+      show();
+      await click("Load authoritative initial review");
+      await click("Connect developer wallet");
+      await screen.findByText(/Connected source/);
+      f.extension.address = recipient;
+      await click("Sign and submit reviewed instance");
+      await screen.findByText(/Wallet account changed/);
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(readInstanceRecovery(key)?.phase).toBe("prepared");
+      f.extension.address = payer.publicKey();
+      await click("Sign and submit reviewed instance");
+      await waitFor(() => expect(readInstanceRecovery(key)?.phase).toBe("submitted"));
+      expect(f.signTransaction).toHaveBeenCalledOnce();
+    },
+  );
+});
 describe("private instance review, signing and recovery", () => {
   // #1370
   it("does not prepare with a wallet that was forgotten since it connected", async () => {
