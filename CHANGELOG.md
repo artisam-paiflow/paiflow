@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The wallet list on the payment and subscription allowance pages is readable on
+  iPhones again (#1373). It had no background, and in Safari it was drawn over the
+  page's own text. It now covers the whole screen on a solid card, keeps the page behind
+  it still, and closes with Escape. The new-flow and validation-issues dialogs had the
+  same missing background.
+
 - The payment and subscription allowance pages no longer rewrite the amount someone
   types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
   decimals were dropped. The field now keeps the text, says why it can't be read,
