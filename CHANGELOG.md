@@ -9,6 +9,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   names the user, says they will be signed out everywhere, hides the password unless
   shown, and says so when it is under 12 or over 256 characters instead of doing nothing.
 
+- The deploy page no longer gets wider than a phone screen (#1374). Contract addresses,
+  transaction hashes and other long text now wrap and stay readable in full, so the
+  "Approve in Freighter" dialog is centred instead of partly off the right edge. Error
+  messages with long values also wrap, on every page, instead of being cut off.
+
 - The wallet list on the payment and subscription allowance pages is readable on
   iPhones again (#1373). It had no background, and in Safari it was drawn over the
   page's own text. It now covers the whole screen on a solid card, keeps the page behind

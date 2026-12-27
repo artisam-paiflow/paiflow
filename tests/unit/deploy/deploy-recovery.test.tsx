@@ -101,6 +101,25 @@ afterEach(() => {
 });
 
 describe("deployment submission recovery", () => {
+  // #1374: jsdom has no layout, so this covers only that nothing cuts the address short.
+  it("lists each prepared contract address in full, without truncating it", async () => {
+    const contractAddress = `C${"M".repeat(55)}`;
+    const response = prepared();
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: {
+          ...(await response.json()).data,
+          pipeline: [{ nodeId: "p", templateKind: "PAYER", contractAddress }],
+        },
+      }),
+    });
+    render(<DeployReview {...props} />);
+    await click();
+    const address = await screen.findByText(contractAddress);
+    expect(address.closest(".truncate, .overflow-hidden")).toBeNull();
+  });
+
   it("validates every wallet before saving public coordinates and dispatching once", async () => {
     const savedAtDispatch: (string | null)[] = [];
     mocks.fetch.mockImplementation(async (url: string) => {
