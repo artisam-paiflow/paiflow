@@ -14,6 +14,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   opens your wallet now appears only after the request has been sent. Signing out forgets
   the wallet.
 
+- Admin users: **Reset PW** now opens a dialog instead of a browser prompt (#1381). It
+  names the user, says they will be signed out everywhere, hides the password unless
+  shown, and says so when it is under 12 or over 256 characters instead of doing nothing.
+
 - The deploy page no longer gets wider than a phone screen (#1374). Contract addresses,
   transaction hashes and other long text now wrap and stay readable in full, so the
   "Approve in Freighter" dialog is centred instead of partly off the right edge. Error
