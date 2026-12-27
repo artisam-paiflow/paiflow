@@ -701,7 +701,9 @@ describe.each([
       await reportSent();
       const tap = within(dialog()!).getByRole("button", { name: "OPEN FREIGHTER TO SIGN" });
       fireEvent.click(tap);
-      expect(open.mock.calls.map((call) => call[0])).toEqual(["freighterwallet://wc-redirect"]);
+      expect(open.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+        "freighterwallet://wc-redirect",
+      ]);
     });
 
     it("cancels nothing when hidden, and still leads back to the wallet", async () => {

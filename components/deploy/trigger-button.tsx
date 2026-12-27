@@ -1320,7 +1320,7 @@ export function TriggerButton({
         </p>
       )}
       {statusMessage && !waiting && (
-        <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
+        <p role="status" className="text-label-sm text-on-background/80 mt-3 break-words">
           {statusMessage}
         </p>
       )}
