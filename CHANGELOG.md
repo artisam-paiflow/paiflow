@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment and subscription allowance pages no longer rewrite the amount someone
+  types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
+  decimals were dropped. The field now keeps the text, says why it can't be read,
+  and blocks the payment until it is corrected. An `?amount=` link follows the
+  same rules. Valid amounts convert to the same stroops as before.
+
 - A deploy that expires before it is signed no longer leaves the deploy page stuck on
   "Deploying…" in that browser (#1362). `tx-status` can now answer `EXPIRED` for a
   deploy, with the same on-chain proof as payments (#1357), and the page then says

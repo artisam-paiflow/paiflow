@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { readPaymentAmount } from "@/components/deploy/payment-amount.utils";
 import { TriggerButton } from "@/components/deploy/trigger-button";
-import { tokenAmountToStroops } from "@/lib/flows/schema";
 
 export default function AllowanceClient({
   deploymentId,
@@ -26,6 +26,7 @@ export default function AllowanceClient({
 }) {
   const [amount, setAmount] = useState("");
   const [amountSet, setAmountSet] = useState(false);
+  const reading = readPaymentAmount(amount);
 
   async function copy(text: string) {
     try {
@@ -78,15 +79,22 @@ export default function AllowanceClient({
               placeholder="e.g. 5"
               value={amount}
               onChange={(e) => {
-                setAmount(e.target.value.replace(/[^0-9.]/g, ""));
-                setAmountSet(false);
-              }}
-              onBlur={(e) => {
-                setAmount(e.target.value.replace(/[^0-9.]/g, ""));
+                setAmount(e.target.value);
                 setAmountSet(false);
               }}
               disabled={amountSet}
+              aria-invalid={reading.error ? true : undefined}
+              aria-describedby={reading.error ? "amount-error" : undefined}
+              data-testid="allowance-amount"
             />
+            <p
+              id="amount-error"
+              aria-live="polite"
+              className={reading.error ? "text-label-sm text-error mt-1 font-mono" : "sr-only"}
+              data-testid="amount-error"
+            >
+              {reading.error ?? ""}
+            </p>
             {amountSet && (
               <button
                 onClick={() => {
@@ -100,7 +108,7 @@ export default function AllowanceClient({
             )}
           </div>
 
-          {!amountSet && amount && /^\d+(\.\d+)?$/.test(amount) && amount !== "0" && (
+          {!amountSet && reading.payable && (
             <button
               onClick={() => setAmountSet(true)}
               className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 w-full rounded border px-3 py-1.5 font-mono text-xs transition-colors"
@@ -121,7 +129,7 @@ export default function AllowanceClient({
           <TriggerButton
             deploymentId={deploymentId}
             network={network}
-            amount={amountSet ? tokenAmountToStroops(amount) : ""}
+            amount={amountSet ? (reading.stroops ?? "") : ""}
             mode="allowance"
             templateKind={templateKind}
             disabled={templateKind === "SUBSCRIPTION" && (!subscriber || Boolean(isCancelled))}
