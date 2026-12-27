@@ -74,7 +74,8 @@ Do this **before** you start recording.
 1. Tap your account at the top, then the **gear icon** (Settings) → **Network**.
 2. Open **Current network** and choose **Test Net**. (It starts on Main Net, the real network.) Go back to the
    home screen.
-3. Tap **Fund with Friendbot**. Friendbot is a free testnet faucet.
+3. Tap **Fund with Friendbot**. Friendbot is a free testnet faucet. It can take several seconds to show, so tap
+   it only once.
 4. Tap your account at the top → **Rename wallet**, type `Main`, and tap **Save name**.
 
 - [ ] Your wallet is on **Test Net** and shows **10,000 XLM**. **Main** deploys and pays your flow.
@@ -85,7 +86,7 @@ The people on your card — a partner, a supplier, a driver — are played by wa
 
 1. Tap your account at the top → **Add wallet** → **Create a new wallet**, enter your password, and tap
    **Create New Wallet**.
-2. Tap **Fund with Friendbot**, then rename it **Recipient A**.
+2. Tap **Fund with Friendbot** and wait for the 10,000 XLM, then rename it **Recipient A**.
 3. Do the same again for **Recipient B**.
 
 ### 1.5 Save the addresses
@@ -150,8 +151,9 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
 - Tap a block to open its settings. They open at the bottom of the screen and scroll.
 - **Every block has its own asset.** Changing one doesn't change the others, so set each one to match your
   card.
-- To add a block, tap **BLOCKS** on the left edge, then tap the block. To remove one, open its settings and
-  tap **Delete**.
+- To add a block, tap **BLOCKS** on the left edge, then tap the block. Tap the canvas to close the list.
+- To connect two blocks, drag from the circle at the bottom of one to the circle at the top of the next.
+- To remove a block, open its settings and tap **Delete**.
 - If DEPLOY stays grey, the red **Error** button in the English Preview bar says what's missing.
 
 ### Step 3 — Deploy it (3 minutes)
@@ -180,11 +182,17 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
 1. On the deployment page, scroll down and tap **OPEN TRIGGER PAGE**.
 2. Enter the amount from your card and tap **CONFIRM AMOUNT**. If you skip this, the page says "Enter a valid
    amount".
+
+   ![The payment page, with the amount filled in and the Confirm amount button below it](mobile-pay.png)
+
 3. Tap the **CONNECT WALLET &** button, then **Send with** your Main wallet. You don't need to connect again.
-4. Wait a moment, scroll down and tap **OPEN FREIGHTER TO SIGN**. Check the amount in Freighter, tap **Confirm**,
-   and **switch straight back to Chrome**.
-5. **Pay only once.** The result message disappears after a few seconds and your amount stays filled in. That
-   doesn't mean it failed.
+4. Tap **OPEN FREIGHTER TO SIGN**. Check the amount in Freighter, tap **Confirm**, and **switch straight back to
+   Chrome**. A "Distribution triggered!" message appears.
+
+   ![The payment page after paying: a Distribution triggered message, with the amount still filled in](mobile-paid.png)
+
+5. **Pay only once.** That message disappears after a few seconds and your amount stays filled in. That doesn't
+   mean it failed.
 6. Go back to the deployment page and look at **Live events** (it can take up to a minute). **Say out loud:** did
    the money go where your card says? How can you tell?
 
@@ -221,17 +229,16 @@ referred you?** That's how we know to pay you.
 
 ## If something goes wrong
 
-| What you see                                                  | Try this                                                                                                     |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Freighter says you're logged out, or shows no request         | Unlock Freighter and leave it open. Go back to Chrome, cancel, and try again.                                |
-| "Transaction cancelled in your wallet", but you didn't cancel | Same as above: Freighter was still starting.                                                                 |
-| Freighter says **Wrong Network**                              | Switch it to **Test Net** (1.3) and try again.                                                               |
-| Freighter says it can't scan the site or transaction          | Expected on testnet. Check the site is `beta.app.paiflow.xyz`, then continue.                                |
-| "Signing outcome is unknown" while you're approving           | Normal while it waits. Approve in Freighter, then go back to Chrome.                                         |
-| Nothing happens after you approve                             | Stay on the Chrome page for half a minute. If it's been over 3 minutes, reload the page.                     |
-| **Fund with Friendbot** fails                                 | Close and reopen Freighter. Tap it again only if the balance is still empty after a minute.                  |
-| The payment page says the payment failed                      | Check **Live events** first — the payment sometimes goes through anyway.                                     |
-| Google sign-in brings you back to the start                   | Try once more with the right Google account. If it keeps failing, say so on the recording and in the survey. |
+| What you see                                          | Try this                                                                                                                           |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Freighter says you're logged out, or shows no request | Freighter was still starting. Unlock it and leave it open, go back to Chrome and tap **Try again**.                                |
+| Freighter says **Wrong Network**                      | Switch it to **Test Net** (1.3) and try again.                                                                                     |
+| Freighter says it can't scan the site or transaction  | Expected on testnet. Check the site is `beta.app.paiflow.xyz`, then continue.                                                      |
+| "Signing outcome is unknown" while you're approving   | Normal while it waits. Approve in Freighter, then go back to Chrome.                                                               |
+| Nothing happens after you approve                     | Stay on the Chrome page for half a minute. A request that runs out of time clears by itself after about 3 minutes; then try again. |
+| **Fund with Friendbot** fails                         | Close and reopen Freighter. Tap it again only if the balance is still empty after a minute.                                        |
+| The payment page says the payment failed              | Check **Live events** first — the payment sometimes goes through anyway.                                                           |
+| Google sign-in brings you back to the start           | Try once more with the right Google account. If it keeps failing, say so on the recording and in the survey.                       |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 

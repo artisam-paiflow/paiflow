@@ -67,14 +67,16 @@ Phones aren't open to testers until every box here is ticked. iPhones aren't par
       Freighter 1.33.30): built, deployed and paid on the phone. Deployment
       `794865fb-1ccc-46c6-bb4f-e3c1ca4598aa`; 20 XLM paid out exactly 14 and 6. It was driven by someone who
       knows the steps, with existing recipient accounts.
-- [ ] The fixes for connecting while Freighter is starting (#1356) and for the payment page on phones (#1387)
-      are on staging. Then recheck step 4 of the phone guide and add its screenshots.
-- [ ] Follow Part 1 of the phone guide on a phone. Its Freighter steps come from the app's source, not from a
-      run, because Freighter's screens can't be captured.
+- [x] **Phone fixes on staging** (27 December 2026, `330fe9a`): connecting while Freighter is starting (#1356) and
+      the payment page (#1387). Step 4 was rechecked there with a 1 XLM payment, split exactly 0.7 and 0.3.
+- [x] **Card C01 built by touch** (27 December 2026): deleting, adding and connecting blocks works, and so does
+      a third block. It wasn't deployed.
+- [x] **Parts 1.4 and 1.5** of the phone guide followed in the app (27 December 2026): the wording matches.
+- [ ] Parts 1.1 and 1.2 (installing the app and creating the first wallet). The wording comes from the app's
+      source, not from a run.
 - [ ] One new tester finishes the phone guide without help.
 
-Send phone testers only **split cards, C08–C21**. They reuse the example flow's blocks. Adding and connecting
-blocks by touch, which the other cards need, hasn't been tried on a phone.
+Phone testers can get any released card, **C01–C28**.
 
 ## How a tester joins
 
