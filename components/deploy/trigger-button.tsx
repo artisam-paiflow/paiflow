@@ -39,7 +39,14 @@ import {
 } from "@/lib/wallet-signing-recovery";
 import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
 import { mobileWalletLink } from "./mobile-wallet-links";
-import { FIRST_CONNECTION_STEP, SENDING_REQUEST, showSigningPrompt } from "./mobile-wallet-picker";
+import {
+  FIRST_CONNECTION_STEP,
+  OpenWalletButton,
+  RetryWalletDialog,
+  SENDING_REQUEST,
+  showSigningPrompt,
+  WALLET_NETWORK_UNREACHABLE,
+} from "./mobile-wallet-picker";
 import { mobilePickerWallets } from "./mobile-wallet-registry";
 import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet-session";
 import {
@@ -60,6 +67,12 @@ import {
   WALLET_IN_ANOTHER_TAB,
 } from "./selected-wallet-connection";
 import { walletConnectConnection, walletConnectIdentity } from "./wallet-connect-connection";
+import {
+  pairingFailure,
+  PairingRetryError,
+  withAnswerTimeout,
+  type PairingRetryReason,
+} from "./wallet-connect-pairing";
 import { PENDING_WALLET_RETURN_KEY, pendingWalletReturn } from "./trigger-wallet-return";
 import { WalletDialog } from "./wallet-dialog";
 import { getCachedWalletKit, getWalletKit, type WalletConnectClient } from "./wallet-kit";
@@ -138,6 +151,11 @@ export function TriggerButton({
   const [pairingState, setPairingState] = useState<"idle" | "preparing" | "ready" | "failed">(
     "idle",
   );
+  const [retrying, setRetrying] = useState<{
+    walletId: string;
+    reason: PairingRetryReason;
+    expired?: boolean;
+  } | null>(null);
   const [pendingAllowance, setPendingAllowance] = useState<AllowancePending | null>(null);
   const pendingAllowanceHash = pendingAllowance?.txHash ?? null;
   const [allowanceMessage, setAllowanceMessage] = useState<string | null>(null);
@@ -471,7 +489,7 @@ export function TriggerButton({
   useSigningExpiry({
     attemptId: unsigned?.attemptId,
     signingRef,
-    isExpired: async () => {
+    isExpired: async (signal) => {
       if (!unsigned) return false;
       // An approval's intent carries its own bounds, so only its own route can prove expiry.
       const allowance = "intent" in unsigned;
@@ -479,6 +497,7 @@ export function TriggerButton({
         allowance
           ? allowanceStatusPath(unsigned as AllowancePending)
           : `/api/deployments/${deploymentId}/tx-status?txHash=${unsigned.txHash}`,
+        { signal },
       );
       const data = response.ok ? (await response.json())?.data : null;
       return (
@@ -526,12 +545,13 @@ export function TriggerButton({
     check(attempt);
     const throughApp = isMobile() && !lanternRef.current;
     setSending(throughApp);
-    if (throughApp)
+    if (throughApp) {
       attempt.prompt = showSigningPrompt(
         selectedWalletRef.current ?? "wallet_connect",
         address,
         attempt.controller.signal,
       );
+    }
     attempt.stage = "prepare";
     toast.info("Preparing transaction...");
     const preparePath =
@@ -638,6 +658,7 @@ export function TriggerButton({
       if (signingRef.current !== outstanding) return;
       signingRef.current = null;
       setWaitingFor(null);
+      setSending(false);
       setShowOpenWallet(false);
     });
     check(attempt);
@@ -906,11 +927,23 @@ export function TriggerButton({
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     attempt.handoffStarted = true;
     selectedWalletRef.current = walletId;
+    setRetrying(null);
     setPendingWallet(walletId);
     setBusy(true);
     // Nothing awaited before native navigation: Android requires this tap.
     window.open(mobileWalletLink(walletId, pairing.uri)!, "_self", "noreferrer noopener");
     void completeMobileConnect(pairing, attempt, walletId, raw);
+  }
+  /** The tap on Try again: a new attempt, on the pairing prepared since the last one failed. */
+  function retryWallet() {
+    if (busy || !retrying) return;
+    if (!isPairingFresh(readyRef.current?.expiresAt)) {
+      setRetrying({ ...retrying, expired: true });
+      void beginPairing({ silent: true });
+      return;
+    }
+    createAttempt();
+    openMobileWallet(retrying.walletId);
   }
   async function completeMobileConnect(
     pairing: Pairing,
@@ -918,18 +951,18 @@ export function TriggerButton({
     walletId: string,
     raw: string,
   ) {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let retry: PairingRetryReason | null = null;
     try {
       await withAttempt(attempt, async () => {
         const { client } = await getWalletKit(network);
         check(attempt);
         if (!client) throw new Error(WALLET_CONNECT_UNCONFIGURED);
-        const session = await Promise.race([
-          pairing.approval(),
-          new Promise<never>((_resolve, reject) => {
-            timeout = setTimeout(() => reject(new Error("Wallet connection timed out")), 60000);
+        const session = await withAnswerTimeout(
+          pairing.approval().catch((error: unknown) => {
+            throw pairingFailure(error, network);
           }),
-        ]);
+          attempt.controller.signal,
+        );
         check(attempt);
         const approved = walletConnectIdentity(client, network, session.topic);
         const connection = walletConnectConnection(
@@ -954,11 +987,25 @@ export function TriggerButton({
         await submitTrigger(approved.address, connection, attempt);
       });
     } catch (error) {
-      fail(error, attempt, "Connection failed");
+      if (error instanceof PairingRetryError && isCurrent(attempt)) {
+        retry = error.reason;
+        const { errorClass, errorCode } = classifyError(error);
+        track("trigger_failed", {
+          deployment_id: deploymentId,
+          stage: attempt.stage,
+          error_class: errorClass,
+          error_code: errorCode,
+        });
+      } else fail(error, attempt, "Connection failed");
       removeWalletReturn(raw);
     } finally {
-      if (timeout) clearTimeout(timeout);
-      finish(attempt);
+      if (retry) {
+        // Keep a dialog: a toast is easy to miss after switching apps (#1356).
+        setRetrying({ walletId, reason: retry });
+        setPendingWallet(null);
+        setBusy(false);
+        void beginPairing({ silent: true });
+      } else finish(attempt);
     }
   }
   async function continueMobileSession() {
@@ -1126,6 +1173,7 @@ export function TriggerButton({
         finish(attempt);
       }
     } else if (isMobile()) {
+      setRetrying(null);
       setShowPicker(true);
       const client = getCachedWalletKit(network)?.client;
       if (client) {
@@ -1156,9 +1204,40 @@ export function TriggerButton({
   // While this page awaits the wallet's answer the outcome isn't unknown, only not given yet.
   const waiting = waitingFor !== null && !storageBlocked;
   const openWalletLink = selectedWalletRef.current && mobileWalletLink(selectedWalletRef.current);
+  const dismissPicker = () => {
+    if (busy) return;
+    setShowPicker(false);
+    // The pairing is deliberately kept: it was created on load, is
+    // good for five minutes, and a cancel here is usually a change
+    // of mind rather than a failure. An in-flight connect() cannot
+    // be cancelled either way.
+    activeAttemptRef.current?.controller.abort();
+    activeAttemptRef.current = null;
+  };
   return (
     <>
       {showPicker &&
+        retrying &&
+        createPortal(
+          <RetryWalletDialog
+            walletId={retrying.walletId}
+            reason={retrying.reason}
+            pairing={
+              pairingState === "failed"
+                ? { state: "failed", message: WALLET_NETWORK_UNREACHABLE }
+                : pairingState === "ready"
+                  ? { state: "ready" }
+                  : { state: "preparing", expired: retrying.expired }
+            }
+            onTry={retryWallet}
+            onPrepare={() => void beginPairing({ silent: true })}
+            onCancel={dismissPicker}
+            returnFocusRef={triggerRef}
+          />,
+          document.body,
+        )}
+      {showPicker &&
+        !retrying &&
         createPortal(
           <WalletDialog
             title={
@@ -1173,16 +1252,7 @@ export function TriggerButton({
                 ? `Review and sign in ${walletName(connectedWallet.walletId)}`
                 : FIRST_CONNECTION_STEP
             }
-            onDismiss={() => {
-              if (busy) return;
-              setShowPicker(false);
-              // The pairing is deliberately kept: it was created on load, is
-              // good for five minutes, and a cancel here is usually a change
-              // of mind rather than a failure. An in-flight connect() cannot
-              // be cancelled either way.
-              activeAttemptRef.current?.controller.abort();
-              activeAttemptRef.current = null;
-            }}
+            onDismiss={dismissPicker}
             dismissLabel="Cancel"
             dismissDisabled={busy}
             returnFocusRef={triggerRef}
@@ -1264,16 +1334,11 @@ export function TriggerButton({
       </div>
       {/* Above the disabled button, so it is in view when the dialog has been hidden. */}
       {waiting && showOpenWallet && openWalletLink && (
-        <button
-          type="button"
-          onClick={() => window.open(openWalletLink, "_self")}
-          className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 mb-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 font-mono text-xs font-bold transition-colors"
-        >
-          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-            open_in_new
-          </span>
-          OPEN {waitingFor?.toUpperCase()} TO SIGN
-        </button>
+        <div className="mb-3">
+          <OpenWalletButton onClick={() => window.open(openWalletLink, "_self")}>
+            OPEN {waitingFor?.toUpperCase()} TO SIGN
+          </OpenWalletButton>
+        </div>
       )}
       <button
         ref={triggerRef}

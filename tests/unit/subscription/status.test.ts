@@ -102,6 +102,15 @@ describe("scoped approval reconciliation", () => {
     });
     expect(mocks.status).not.toHaveBeenCalled();
   });
+  it("doesn't call an approval that failed on the network expired", async () => {
+    mocks.expired.mockResolvedValue(false);
+    mocks.status.mockResolvedValue(
+      NextResponse.json({ data: { status: "FAILED", txHash: prepared.txHash } }),
+    );
+    const { data } = await (await GET(request(), ctx)).json();
+    expect(data.status).toBe("FAILED");
+    expect(data).not.toHaveProperty("expired");
+  });
   it("keeps uncertainty when the ledger proof fails", async () => {
     mocks.expired.mockRejectedValue(new AppError("UPSTREAM_RPC", "Cannot establish finality"));
     expect((await GET(request(), ctx)).status).toBe(502);

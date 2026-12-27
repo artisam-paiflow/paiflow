@@ -49,7 +49,10 @@ before exposing the envelope and authenticated in the intent. Stale lookups,
 evicted history, malformed retention metadata and older intents lacking this
 bound retain unknown finality; they do not permit another approval.
 Wall-clock time, unavailable RPC or malformed/undecodable ledgers cannot establish
-expiration. Local storage must be available to recover after closing/reloading;
+expiration. A proven expiry is reported as `status: "FAILED"` with `expired: true`; an
+approval that failed on the network is `FAILED` without `expired`. While the page is still
+waiting for the wallet, only `expired: true` for the same hash ends the wait (#1387).
+Local storage must be available to recover after closing/reloading;
 within the same mounted page the pending hash also remains in memory.
 
 Public limits per IP/minute: 40 page/state reads, 20 preparations, 20 submissions

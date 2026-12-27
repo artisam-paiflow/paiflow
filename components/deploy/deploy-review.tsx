@@ -316,10 +316,11 @@ export default function DeployReview({
   useSigningExpiry({
     attemptId: pending?.phase === "signing" ? pending.attemptId : undefined,
     signingRef,
-    isExpired: async () => {
+    isExpired: async (signal) => {
       if (!pending) return false;
       const response = await fetch(
         `/api/deployments/${pending.deploymentId}/tx-status?txHash=${pending.txHash}`,
+        { signal },
       );
       return response.ok && (await response.json())?.data?.status === "EXPIRED";
     },

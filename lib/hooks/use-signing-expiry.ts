@@ -2,6 +2,8 @@ import { useEffect, type RefObject } from "react";
 
 /** How often to ask whether an outstanding wallet request can still land. */
 const SIGNING_CHECK_MS = 15_000;
+/** Longer than the server's own 25-second limit. A lost request must not stop later checks. */
+const ANSWER_TIMEOUT_MS = 30_000;
 
 /** The wallet request a view is waiting on, and how to end it once it provably can't land. */
 export type OutstandingSigning = { attemptId: string; expire: () => void };
@@ -23,7 +25,7 @@ export function useSigningExpiry({
   /** The recorded attempt still in its `signing` phase, if any. */
   attemptId: string | undefined;
   signingRef: RefObject<OutstandingSigning | null>;
-  isExpired: () => Promise<boolean>;
+  isExpired: (signal: AbortSignal) => Promise<boolean>;
   recheck: () => void;
 }): void {
   useEffect(() => {
@@ -38,7 +40,7 @@ export function useSigningExpiry({
       if (checking || document.visibilityState === "hidden" || !ours()) return;
       checking = true;
       try {
-        if ((await isExpired()) && live) ours()?.expire();
+        if ((await isExpired(AbortSignal.timeout(ANSWER_TIMEOUT_MS))) && live) ours()?.expire();
       } catch {
         /* Unknown stays unknown; the next check asks again. */
       } finally {
