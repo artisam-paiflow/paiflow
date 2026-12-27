@@ -681,6 +681,11 @@ export function assetLabel(asset: Asset): string {
 export function stroopsToDisplay(stroops: string, asset: Asset): string {
   return `${formatStroops(stroops)} ${assetLabel(asset)}`;
 }
+/**
+ * Drops any other character and every digit past 7 decimals without an error.
+ * Only pass text already checked as a plain decimal of at most 7 places, never
+ * raw input: a payment field reads its text with `readPaymentAmount()` instead.
+ */
 export function tokenAmountToStroops(amount: string): string {
   const cleaned = amount.replace(/[^0-9.]/g, "");
   const parts = cleaned.split(".");
