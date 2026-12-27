@@ -13,6 +13,7 @@ import {
   writeInstanceRecovery,
   type InstanceRecovery,
 } from "@/components/flow-templates/instance-recovery.utils";
+import { extensionFixture } from "../deploy/extension-fixture";
 import {
   ownerId,
   templateId,
@@ -32,7 +33,7 @@ vi.mock("@/components/deploy/wallet-kit", () => ({ getWalletKit: async () => ({}
 vi.mock("@/components/deploy/selected-wallet-connection", () => ({
   connectSelectedWallet: wallet.connect,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn() } }));
 const key = instanceRecoveryKey(ownerId, "testnet", templateId);
 let current: ReturnType<typeof receipt>;
 let prepareBodies: unknown[];
@@ -84,6 +85,7 @@ beforeEach(() => {
   wallet.connect.mockResolvedValue({
     address: payer.publicKey(),
     walletId: "fixture",
+    assertUsable: () => {},
     signTransaction: wallet.sign,
   });
   wallet.sign.mockImplementation(async (xdr: string) => {
@@ -164,12 +166,68 @@ async function reviewAndConnect() {
   await screen.findByText(new RegExp(`Connected source / admin / fee payer: ${payer.publicKey()}`));
 }
 
+describe("a connection that ended while the form held it (#1370)", () => {
+  const sign = () =>
+    screen.getByRole("button", { name: "Sign and submit reviewed instance" }) as HTMLButtonElement;
+  async function connected(walletId: "freighter" | "lantern") {
+    const f = extensionFixture(walletId, payer.publicKey(), (xdr) => wallet.sign(xdr));
+    wallet.connect.mockImplementation(f.connect);
+    writeInstanceRecovery(key, marker());
+    show();
+    await click("Load authoritative initial review");
+    await click("Connect developer wallet");
+    await screen.findByText(/Connected source/);
+    await waitFor(() => expect(sign().disabled).toBe(false));
+    return f;
+  }
+  it("asks to connect again after a reconnect was refused, without a false signing record", async () => {
+    const f = await connected("freighter");
+    f.extension.address = recipient;
+    await click("Reconnect developer wallet");
+    await screen.findByText(/Only the account that started this/);
+    f.extension.address = payer.publicKey();
+    fireEvent.click(sign());
+    await screen.findByRole("button", { name: "Connect developer wallet" });
+    expect(sign().disabled).toBe(true);
+    expect(f.signTransaction).not.toHaveBeenCalled();
+    expect(readInstanceRecovery(key)?.phase).toBe("prepared");
+  });
+  it("drops the connection when the changed account is declined", async () => {
+    const f = extensionFixture("freighter", payer.publicKey(), (xdr) => wallet.sign(xdr));
+    wallet.connect.mockImplementation(f.connect);
+    show();
+    await reviewAndConnect();
+    f.extension.address = recipient;
+    await click("Reconnect developer wallet");
+    await screen.findByRole("dialog", { name: "Freighter account changed" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("button", { name: "Connect developer wallet" })).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Prepare exact instance" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(prepareBodies).toHaveLength(0);
+  });
+  it("stops before recording anything when Lantern's grant changed", async () => {
+    const f = await connected("lantern");
+    f.extension.generation++;
+    fireEvent.click(sign());
+    await screen.findByText(/Connect again to continue/);
+    expect(f.signTransaction).not.toHaveBeenCalled();
+    expect(readInstanceRecovery(key)?.phase).toBe("prepared");
+  });
+});
 describe("private instance review, signing and recovery", () => {
   // #1370
   it("does not prepare with a wallet that was forgotten since it connected", async () => {
     wallet.connect.mockImplementation(async () =>
       rememberConnection(
-        { address: payer.publicKey(), walletId: "freighter", signTransaction: wallet.sign },
+        {
+          address: payer.publicKey(),
+          walletId: "freighter",
+          assertUsable: () => {},
+          signTransaction: wallet.sign,
+        },
         "testnet",
         { walletId: "freighter", address: payer.publicKey() },
       ),

@@ -243,6 +243,9 @@ export default function ConfigurationPanel({
     }
   }
   async function connect(check: () => void) {
+    // Connecting can end the connection held so far, so never fall back to it.
+    connection.current = null;
+    setWallet("");
     const { getWalletKit } = await import("./wallet-kit");
     check();
     const selected = await connectSelectedWallet(
@@ -494,6 +497,7 @@ export default function ConfigurationPanel({
       networkPassphrase: prepared.networkPassphrase,
       check: signingCheck,
       save: (attempt) => {
+        selected.assertUsable();
         if (attempt.txHash !== prepared.txHash)
           throw new Error("Prepared transaction hash differs from the reviewed receipt.");
         save(

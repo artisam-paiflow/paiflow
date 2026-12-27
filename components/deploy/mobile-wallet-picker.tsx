@@ -12,6 +12,10 @@ import { WalletDialog } from "./wallet-dialog";
 
 export const FIRST_CONNECTION_STEP =
   "Step 1 of 2: approve the connection, then come back here to sign.";
+export const SENDING_REQUEST =
+  "Sending the request to your wallet. Stay on this page for a moment.";
+/** Sending normally takes a second or two. After this, let the user look at the page behind. */
+const SLOW_SEND_MS = 15_000;
 
 // WalletConnect replays this saved link on every signing request. A generic one left by its own
 // sheet makes Chrome offer an unrelated wallet, such as MetaMask.
@@ -208,7 +212,8 @@ export function createMobileWalletPicker(
 /**
  * While a wallet app holds the request, name the account and offer the way back to the app. The
  * way there appears only after `ready()`: a phone may pause this page as soon as the app opens.
- * Hiding the prompt cancels nothing.
+ * Hiding the prompt cancels nothing. If it was hidden because sending was slow, it returns once
+ * the request is sent, or the way to the app would be lost.
  */
 export function showSigningPrompt(
   walletId: string,
@@ -219,18 +224,21 @@ export function showSigningPrompt(
   const app = findMobileWallet(walletId)?.name;
   const link = mobileWalletLink(walletId);
   clearDeeplinkChoice();
-  const prompt = (sent: boolean) => (
+  const prompt = (sent: boolean, slow = false) => (
     <WalletDialog
       title={`Approve in ${app ?? "your wallet app"}`}
       detail={
         !sent
-          ? "Sending the request to your wallet. Stay on this page for a moment."
+          ? slow
+            ? "Sending is taking longer than usual. Check your internet connection and keep this page open."
+            : SENDING_REQUEST
           : link
             ? "Check the request in your wallet and approve it, then switch back here to see the result."
             : "Open the wallet app you connected, check the request and approve it. The result appears here."
       }
-      onDismiss={close}
+      onDismiss={hide}
       dismissLabel="Hide"
+      dismissDisabled={!sent && !slow}
     >
       <p className="text-body-sm text-on-background/80 text-center" title={address}>
         {walletName(walletId)}{" "}
@@ -243,13 +251,30 @@ export function showSigningPrompt(
       )}
     </WalletDialog>
   );
-  const dialog = mount(prompt(false));
+  let sent = false;
+  let hidden = false;
+  let closed = false;
+  let dialog = mount(prompt(false));
+  const slow = setTimeout(() => dialog.render(prompt(false, true)), SLOW_SEND_MS);
+  function hide() {
+    hidden = true;
+    dialog.unmount();
+  }
   function close() {
+    closed = true;
+    clearTimeout(slow);
     signal.removeEventListener("abort", close);
     dialog.unmount();
   }
+  function ready() {
+    if (closed || sent) return;
+    sent = true;
+    clearTimeout(slow);
+    if (hidden) dialog = mount(prompt(true));
+    else dialog.render(prompt(true));
+  }
   signal.addEventListener("abort", close, { once: true });
-  return { ready: () => dialog.render(prompt(true)), close };
+  return { ready, close };
 }
 
 /** An extension's account changed since it was saved. Going on with the new one is the user's call. */

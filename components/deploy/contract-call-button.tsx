@@ -283,6 +283,7 @@ export default function ContractCallButton({
             networkPassphrase,
             check,
             save: (attempt) => {
+              connection.assertUsable();
               assertNoPendingDeploymentRequest(deploymentId, network);
               if (readAllowancePendingHash(deploymentId, network))
                 throw new Error(

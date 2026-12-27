@@ -5,8 +5,10 @@ import DeployReview from "@/components/deploy/deploy-review";
 import HostedPaymentForm from "@/components/deploy/hosted-payment-form";
 import { readSavedWallet } from "@/components/deploy/saved-wallet";
 import { TriggerButton } from "@/components/deploy/trigger-button";
-import { saveDeployPreparation } from "@/lib/deploy-preparation";
+import { readDeployPreparation, saveDeployPreparation } from "@/lib/deploy-preparation";
+import { contractCallPendingKey } from "@/lib/contract-call-pending";
 import { deployPendingKey } from "@/lib/deploy-pending";
+import { extensionFixture } from "./extension-fixture";
 
 // The real connection, picker and saved wallet; only the wallet and network are made up.
 const mocks = vi.hoisted(() => ({
@@ -197,6 +199,38 @@ describe("one wallet connection across signing screens", () => {
     expect(screen.getByRole("button", { name: "Connect wallet" })).toBeTruthy();
     expect(shared.client.disconnect).not.toHaveBeenCalled();
   });
+
+  it.each(["control", "deploy", "payment"])(
+    "records nothing on a %s when the connection ends while it is prepared",
+    async (screenName) => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, userAgent: "Desktop" });
+      const f = extensionFixture("lantern", A, async () => ({ signedTxXdr: "signed" }));
+      mocks.kit.mockReturnValue(f.shared);
+      const answer = mocks.fetch.getMockImplementation()!;
+      mocks.fetch.mockImplementation(async (url: string) => {
+        f.extension.generation++;
+        return answer(url);
+      });
+      prepare.mockImplementationOnce(async () => {
+        f.extension.generation++;
+        return { xdr: "unsigned", networkPassphrase: TESTNET };
+      });
+      if (screenName === "control") render(control());
+      else if (screenName === "deploy") render(<DeployReview flowId={FLOW} network="testnet" />);
+      else render(<TriggerButton deploymentId={DEPLOYMENT} network="testnet" amount="1000000" />);
+      await tap(/charge now|deploy to testnet|connect wallet & trigger/i);
+      await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+      expect(String(mocks.toastError.mock.calls[0]![0])).toMatch(/Connect again to continue/);
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(localStorage.getItem(contractCallPendingKey(DEPLOYMENT, "testnet"))).toBeNull();
+      expect(localStorage.getItem(deployPendingKey(FLOW, "testnet"))).toBeNull();
+      if (screenName === "deploy")
+        expect(
+          readDeployPreparation(`${deployPendingKey(FLOW, "testnet")}:preparation`)?.state,
+        ).toBe("ready");
+    },
+  );
 
   it("chooses a wallet again after Use another wallet", async () => {
     const shared = phoneKit();

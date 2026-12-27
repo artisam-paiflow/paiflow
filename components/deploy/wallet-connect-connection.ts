@@ -44,6 +44,21 @@ function signingRefusal(error: unknown): unknown {
   });
 }
 
+/**
+ * The check a screen runs before it records a signing attempt. Signing repeats it, but a dead
+ * connection found only then would leave a record of a request no wallet ever received.
+ * Don't run it after a refusal: Lantern's own refusal ends its grant, and would hide itself.
+ */
+export function usableCheck(check: () => void): () => void {
+  return () => {
+    try {
+      check();
+    } catch {
+      throw new Error("Wallet connection ended or changed. Connect again to continue.");
+    }
+  };
+}
+
 /** Sign only through the exact user-approved topic/account, revalidated after every await. */
 export function walletConnectConnection(
   client: WalletConnectClient,
@@ -62,6 +77,7 @@ export function walletConnectConnection(
   return {
     address: approved.address,
     walletId: "wallet_connect",
+    assertUsable: usableCheck(check),
     signTransaction: async (
       xdr: string,
       options: { address: string; networkPassphrase: string },

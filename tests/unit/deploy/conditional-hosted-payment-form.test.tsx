@@ -191,6 +191,7 @@ beforeEach(() => {
   wallet.connect.mockResolvedValue({
     address: payer.publicKey(),
     walletId: "fixture",
+    assertUsable: () => {},
     signTransaction: wallet.sign,
   });
   wallet.sign.mockImplementation(async (xdr: string) => {

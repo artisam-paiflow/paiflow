@@ -129,6 +129,35 @@ describe("reusing a WalletConnect connection", () => {
     expect(f.listeners.size).toBe(0);
   });
 
+  it("offers Hide once the request is sent, or if sending is slow, and never loses the way back", async () => {
+    const f = fixture();
+    f.client.request.mockReturnValue(new Promise(() => {}));
+    const connection = (await (await start(f.shared, saved)).result)!;
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        connection.signTransaction("unsigned", signing).catch(() => {});
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      const hide = () => screen.getByRole("button", { name: "Hide" }) as HTMLButtonElement;
+      expect(hide().disabled).toBe(true);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByRole("dialog").textContent).toContain("taking longer than usual");
+      await act(async () => fireEvent.click(hide()));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await f.sent("unsigned");
+      expect(screen.getByRole("button", { name: /open freighter to sign/i })).toBeTruthy();
+      expect(hide().disabled).toBe(false);
+      await act(async () => fireEvent.click(hide()));
+      await f.sent("unsigned");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("points to the phone when the wallet was connected by QR code", async () => {
     const f = fixture(false);
     const qr = { ...saved, walletId: "wallet_connect" };

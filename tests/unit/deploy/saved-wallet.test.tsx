@@ -73,6 +73,15 @@ describe("saved wallet", () => {
     expect(wasForgotten(rememberConnection({}, "testnet", phone))).toBe(false);
   });
 
+  it("doesn't leave an older wallet behind when a new one can't be saved", () => {
+    saveWallet("testnet", phone);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    expect(saveWallet("testnet", extension)).toBe(false);
+    expect(readSavedWallet("testnet")).toBeNull();
+  });
+
   it("forgets a failed wallet only if it is still the saved one", () => {
     saveWallet("testnet", { ...phone, topic: "newer-topic" });
     forgetSavedWallet("testnet", phone);
@@ -111,6 +120,7 @@ describe("SavedWalletNotice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use another wallet" }));
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(screen.getByRole("status").textContent).toMatch(/choose one the next time/);
+    expect(document.activeElement).toBe(screen.getByRole("status"));
   });
 
   it("follows a change made in another tab", () => {

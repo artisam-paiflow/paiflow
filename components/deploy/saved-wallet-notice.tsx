@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { forgetSavedWallet, shortAddress, useSavedWallet, walletName } from "./saved-wallet";
 
 /**
@@ -16,9 +16,22 @@ export default function SavedWalletNotice({
 }) {
   const saved = useSavedWallet(network);
   const [forgotten, setForgotten] = useState(false);
+  // The button that was pressed is gone, so keyboard focus would fall back to the page.
+  const message = useRef<HTMLParagraphElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (saved || !moveFocus.current) return;
+    moveFocus.current = false;
+    message.current?.focus();
+  }, [saved]);
   if (!saved)
     return forgotten ? (
-      <p role="status" className="text-label-sm text-on-surface-variant">
+      <p
+        ref={message}
+        tabIndex={-1}
+        role="status"
+        className="text-label-sm text-on-surface-variant"
+      >
         Wallet forgotten. You’ll choose one the next time you sign.
       </p>
     ) : null;
@@ -35,6 +48,7 @@ export default function SavedWalletNotice({
         disabled={disabled}
         onClick={() => {
           setForgotten(true);
+          moveFocus.current = true;
           forgetSavedWallet(network);
         }}
         className="text-secondary text-label-sm min-h-11 underline disabled:opacity-50"

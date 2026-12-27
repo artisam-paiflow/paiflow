@@ -16,6 +16,7 @@ import {
   type SavedWallet,
 } from "./saved-wallet";
 import {
+  usableCheck,
   walletConnectConnection,
   type ApprovedWalletConnection,
 } from "./wallet-connect-connection";
@@ -97,6 +98,7 @@ function extensionConnection(
   return {
     address,
     walletId,
+    assertUsable: usableCheck(check),
     signTransaction: async (xdr, options) => {
       check();
       shared.kit.setWallet(walletId);

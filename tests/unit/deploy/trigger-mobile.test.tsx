@@ -248,9 +248,15 @@ describe("mobile trigger using the shared wallet kit", () => {
     // user can leave for the wallet until the request has gone out.
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /open freighter to sign/i })).toBeNull();
+    const told = () => screen.queryAllByRole("status").map((status) => status.textContent);
+    expect(told()).toContain("Sending the request to your wallet. Stay on this page for a moment.");
+    const { toast } = await import("sonner");
+    expect(toast.info).not.toHaveBeenCalledWith("Awaiting signature...");
     await act(async () =>
       sent({ topic: "approved-topic", request: { params: { xdr: "unsigned" } } }),
     );
+    expect(toast.info).toHaveBeenCalledWith("Awaiting signature...");
+    expect(told().join()).not.toContain("Sending the request");
     fireEvent.click(screen.getByRole("button", { name: /open freighter to sign/i }));
     // In the tap itself: Android ignores a later navigation.
     expect(open).toHaveBeenCalledExactlyOnceWith("freighterwallet://wc-redirect", "_self");

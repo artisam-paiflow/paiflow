@@ -838,6 +838,7 @@ export default function DeployReview({
             networkPassphrase: prepared.networkPassphrase,
             check,
             save: (attempt) => {
+              connection.assertUsable();
               try {
                 consumeDeployPreparation(preparationKey, attempt);
                 savePendingDeploy(pendingKey, { ...attempt, deploymentId: preparedDeploymentId });

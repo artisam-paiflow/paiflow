@@ -55,7 +55,12 @@ beforeEach(() => {
     },
   };
   m.kit.mockResolvedValue({});
-  m.connect.mockResolvedValue({ address: f.owner, walletId: "freighter", signTransaction: m.sign });
+  m.connect.mockResolvedValue({
+    address: f.owner,
+    walletId: "freighter",
+    assertUsable: () => {},
+    signTransaction: m.sign,
+  });
   m.sign.mockRejectedValue({ code: 4001 });
   vi.stubGlobal("fetch", m.fetch);
   vi.stubGlobal("navigator", {

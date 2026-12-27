@@ -275,7 +275,10 @@ export default function HostedPaymentForm({
   }
   async function connect() {
     await action(async () => {
+      // This ends the connection held so far, so never fall back to it.
       controller.current?.abort();
+      connection.current = null;
+      setAddress(null);
       controller.current = new AbortController();
       const selected = await connectSelectedWallet(
         await getWalletKit(network),
@@ -444,7 +447,10 @@ export default function HostedPaymentForm({
         xdr: prepared.prepared.xdr,
         networkPassphrase: prepared.prepared.networkPassphrase,
         check,
-        save: (attempt) => save(protocol.parseRecord({ ...saved, ...attempt }), saved),
+        save: (attempt) => {
+          selected.assertUsable();
+          save(protocol.parseRecord({ ...saved, ...attempt }), saved);
+        },
         read: () => {
           const record = readHostedRecovery(storageKey);
           return record?.txHash && (record.phase === "signing" || record.phase === "submitted")

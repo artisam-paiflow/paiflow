@@ -150,7 +150,10 @@ export default function InstanceForm({
     });
   }
   async function connect() {
+    // This ends the connection held so far, so never fall back to it.
     controller.current?.abort();
+    connection.current = null;
+    setAddress("");
     controller.current = new AbortController();
     const { getWalletKit } = await import("@/components/deploy/wallet-kit");
     const selected = await connectSelectedWallet(
@@ -328,6 +331,7 @@ export default function InstanceForm({
       networkPassphrase: prepared.networkPassphrase,
       check,
       save: (attempt) => {
+        selected.assertUsable();
         if (attempt.txHash !== prepared.txHash) throw new Error("Prepared hash changed");
         save({ ...r, phase: "signing", attemptId: attempt.attemptId });
       },

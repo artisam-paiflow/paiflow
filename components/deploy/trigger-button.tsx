@@ -37,7 +37,7 @@ import {
 } from "@/lib/wallet-signing-recovery";
 import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
 import { mobileWalletLink } from "./mobile-wallet-links";
-import { FIRST_CONNECTION_STEP } from "./mobile-wallet-picker";
+import { FIRST_CONNECTION_STEP, SENDING_REQUEST } from "./mobile-wallet-picker";
 import { mobilePickerWallets } from "./mobile-wallet-registry";
 import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet-session";
 import {
@@ -94,6 +94,8 @@ type Pairing = {
   network: "testnet" | "mainnet";
 };
 type Signer = {
+  /** Lantern's in-frame wallet has none; it checks its identity when signing. */
+  assertUsable?: () => void;
   signTransaction: (
     xdr: string,
     options: { address: string; networkPassphrase: string; signal?: AbortSignal },
@@ -122,6 +124,7 @@ export function TriggerButton({
   const [showPicker, setShowPicker] = useState(false);
   const [pendingWallet, setPendingWallet] = useState<string | null>(null);
   const [showOpenWallet, setShowOpenWallet] = useState(false);
+  const [sending, setSending] = useState(false);
   const [connectedWallet, setConnectedWallet] = useState<MobileWalletSession | null>(null);
   const [pairingState, setPairingState] = useState<"idle" | "preparing" | "ready" | "failed">(
     "idle",
@@ -190,6 +193,7 @@ export function TriggerButton({
       setShowPicker(false);
       setPendingWallet(null);
       setShowOpenWallet(false);
+      setSending(false);
     }
   }
   function fail(error: unknown, attempt: Attempt, fallback: string) {
@@ -210,6 +214,7 @@ export function TriggerButton({
     setShowPicker(false);
     setPendingWallet(null);
     setShowOpenWallet(false);
+    setSending(false);
     return () => {
       activeAttemptRef.current?.controller.abort();
       activeAttemptRef.current = null;
@@ -475,6 +480,8 @@ export function TriggerButton({
   }
   async function submitTrigger(address: string, signer: Signer, attempt: Attempt) {
     check(attempt);
+    const throughApp = isMobile() && !lanternRef.current;
+    setSending(throughApp);
     attempt.stage = "prepare";
     toast.info("Preparing transaction...");
     const preparePath =
@@ -515,7 +522,8 @@ export function TriggerButton({
     )
       throw new Error("Missing allowance approval intent.");
     attempt.stage = "sign";
-    toast.info("Awaiting signature...");
+    // For a wallet app this waits until the request is sent: it invites the user to switch away.
+    if (!throughApp) toast.info("Awaiting signature...");
     const signed = await signWithRecovery({
       network,
       xdr,
@@ -523,6 +531,7 @@ export function TriggerButton({
       networkPassphrase: passphrase,
       check: () => check(attempt),
       save: (signing) => {
+        signer.assertUsable?.();
         assertNoPendingDeploymentRequest(deploymentId, network);
         if (
           isPublicAllowance
@@ -649,7 +658,10 @@ export function TriggerButton({
   }
   /** Only once the request is sent: a phone may pause this page when its wallet app opens. */
   function offerOpenWallet(attempt: Attempt) {
-    if (isCurrent(attempt)) setShowOpenWallet(true);
+    if (!isCurrent(attempt)) return;
+    setSending(false);
+    setShowOpenWallet(true);
+    toast.info("Awaiting signature...");
   }
   function dropEndedWallet(client: WalletConnectClient) {
     const saved = readSavedWallet(network);
@@ -1107,9 +1119,7 @@ export function TriggerButton({
                     {pendingWallet ? `Waiting for ${pendingWallet}…` : "Connecting…"}
                   </p>
                   <p className="text-body-sm text-on-background/60 mt-2 px-4 text-center">
-                    {pendingWallet
-                      ? FIRST_CONNECTION_STEP
-                      : "Sending the request to your wallet. Stay on this page for a moment."}
+                    {FIRST_CONNECTION_STEP}
                   </p>
                 </div>
               )
@@ -1202,6 +1212,11 @@ export function TriggerButton({
         )}
       </button>
 
+      {sending && (
+        <p role="status" className="text-body-sm text-on-background/80 mt-3 text-center">
+          {SENDING_REQUEST}
+        </p>
+      )}
       {statusMessage && (
         <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
           {statusMessage}

@@ -25,6 +25,10 @@ const CHANGED_EVENT = "paiflow-saved-wallet-changed";
 // The payment page's original key, so wallets it saved earlier keep working.
 const storageKey = (network: Network) => `paiflow_mobile_wallet:${network}`;
 
+function announceChange(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED_EVENT));
+}
+
 export function parseSavedWallet(raw: string | null): SavedWallet | null {
   if (!raw) return null;
   let value: unknown;
@@ -66,17 +70,21 @@ export function isSameWallet(a: SavedWallet | null, b: SavedWallet | null): bool
   return a?.walletId === b?.walletId && a?.address === b?.address && a?.topic === b?.topic;
 }
 
-/** Whether it was saved. Reuse is optional, so blocked storage only means choosing again. */
+/**
+ * Whether it was saved. Reuse is optional, so blocked storage only means choosing again. An older
+ * wallet must not stay behind, though: the notice would name one the screen isn't using.
+ */
 export function saveWallet(network: Network, wallet: SavedWallet): boolean {
   const { walletId, address, topic } = wallet;
   const raw = JSON.stringify({ topic, walletId, address });
-  if (!parseSavedWallet(raw)) return false;
   try {
+    if (!parseSavedWallet(raw)) throw new Error("Not a wallet that can be reused.");
     localStorage.setItem(storageKey(network), raw);
   } catch {
+    forgetSavedWallet(network);
     return false;
   }
-  window.dispatchEvent(new Event(CHANGED_EVENT));
+  announceChange();
   return true;
 }
 
@@ -91,7 +99,7 @@ export function forgetSavedWallet(network: Network, only?: SavedWallet): void {
   } catch {
     /* Storage that can't be written can't be read as a wallet either. */
   }
-  window.dispatchEvent(new Event(CHANGED_EVENT));
+  announceChange();
 }
 
 /** For every way of signing out. */
