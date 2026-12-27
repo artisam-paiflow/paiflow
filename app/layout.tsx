@@ -75,7 +75,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             theme="dark"
             position="top-right"
             toastOptions={{
-              className: "font-body",
+              // Sonner fixes an expanded toast's height when it opens, so opened details would spill out.
+              className: "font-body data-[expanded=true]:h-auto!",
             }}
           />
         </SessionProvider>

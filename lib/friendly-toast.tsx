@@ -29,7 +29,7 @@ export function toastError(err: unknown, fallback?: string): void {
         <summary className="cursor-pointer text-xs underline opacity-80 select-none">
           Show technical details
         </summary>
-        <pre className="mt-1 max-h-48 overflow-auto text-xs break-words whitespace-pre-wrap opacity-70">
+        <pre className="mt-1 max-h-48 overflow-auto text-xs wrap-anywhere whitespace-pre-wrap opacity-70">
           {details}
         </pre>
       </details>
