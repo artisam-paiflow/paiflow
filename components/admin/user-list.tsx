@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { friendlyError } from "@/lib/friendly-error";
 import { toastError } from "@/lib/friendly-toast";
 import ConfirmUserChange from "@/components/admin/confirm-user-change";
 
@@ -29,9 +28,12 @@ type PendingChange = {
 // its own labels. `lg:contents` removes the wrapper and leaves the grid cell.
 const CELL = "flex min-w-0 flex-col items-start gap-1 lg:contents";
 const CELL_LABEL = "text-label-sm text-on-surface-variant font-mono lg:hidden";
-const SELECT = "admin-input max-lg:min-h-11 max-lg:w-full max-lg:text-[16px]!";
+const SELECT = "admin-input max-lg:min-h-11 max-lg:w-full max-lg:text-body-md!";
 const ROW_BUTTON =
   "border-outline-variant/40 text-label-sm text-on-surface-variant hover:border-primary/40 hover:text-on-surface rounded border px-2 py-0.5 font-mono transition-colors max-lg:min-h-11 max-lg:px-4";
+
+const OUTCOME_UNKNOWN =
+  "The change could not be confirmed. Reload the page to check this account before trying again.";
 
 export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
   const [users, setUsers] = useState<AdminUser[]>(initial);
@@ -45,7 +47,7 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!r.ok) return r.json().catch(() => ({}));
+    if (!r.ok) return (await r.json().catch(() => null)) ?? {};
     toast.success("Updated.");
     setUsers((u) =>
       u.map((x) =>
@@ -73,11 +75,13 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
   async function confirmPending({ user, change }: PendingChange): Promise<string | null> {
     try {
       const failure = await save(user.id, change);
-      return failure === null
-        ? null
-        : friendlyError(failure, "The change was not saved. Please try again.").message;
+      if (failure === null) return null;
+      // Only the API's own error body is an answer. A proxy's 502 or 504 can
+      // arrive after the change was committed.
+      const message = (failure as { error?: { message?: unknown } }).error?.message;
+      return typeof message === "string" && message ? message : OUTCOME_UNKNOWN;
     } catch {
-      return "The change could not be confirmed. Reload the page to check this account before trying again.";
+      return OUTCOME_UNKNOWN;
     }
   }
 

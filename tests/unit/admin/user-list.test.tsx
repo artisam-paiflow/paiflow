@@ -167,6 +167,23 @@ describe("admin user list confirmation", () => {
     expect(role("maria.reviewer").value).toBe("USER");
   });
 
+  it.each([
+    ["an HTML page", "<html><body>502 Bad Gateway</body></html>"],
+    ["JSON that isn't the API's", JSON.stringify({ message: "Application failed to respond" })],
+    ["a null JSON body", "null"],
+  ])("does not claim a proxy 502 with %s was or wasn't saved", async (_, body) => {
+    fetchMock.mockResolvedValueOnce(new Response(body, { status: 502 }));
+    const user = userEvent.setup();
+    render(<AdminUserList initial={users} />);
+    await user.click(row("maria.reviewer").getByRole("button", { name: "DEACTIVATE" }));
+    await user.click(button("Deactivate"));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The change could not be confirmed. Reload the page to check this account before trying again.",
+    );
+    expect(row("maria.reviewer").getByRole("button", { name: "DEACTIVATE" })).toBeTruthy();
+  });
+
   it("reactivates without asking", async () => {
     const user = userEvent.setup();
     render(<AdminUserList initial={users} />);
