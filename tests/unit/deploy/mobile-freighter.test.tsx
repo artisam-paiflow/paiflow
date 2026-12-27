@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TriggerButton } from "@/components/deploy/trigger-button";
 
@@ -159,8 +159,12 @@ describe("mobile Freighter deposit", () => {
       expect(mocks.setSession).not.toHaveBeenCalled();
       expect(mocks.sign).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledOnce();
-      fireEvent.click(screen.getByRole("button", { name: /open freighter to sign/i }));
-      expect(open).toHaveBeenLastCalledWith("freighterwallet://wc-redirect", "_self");
+      fireEvent.click(
+        within(screen.getByRole("dialog", { name: "Approve in Freighter" })).getByRole("button", {
+          name: /open freighter to sign/i,
+        }),
+      );
+      expect(open.mock.lastCall!.slice(0, 2)).toEqual(["freighterwallet://wc-redirect", "_self"]);
 
       await act(async () => {
         if (decision === "approve") approveSignature({ signedXDR: "signed" });

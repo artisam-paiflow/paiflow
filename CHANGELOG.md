@@ -5,6 +5,23 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment and subscription allowance pages no longer look stuck on a phone while the
+  wallet has the request (#1387). The button that opens the wallet is now in the same dialog
+  as on the deploy page, and stays above the payment button if you hide the dialog. The page
+  says which wallet it is waiting for, and calls the outcome unknown only when it is, such as
+  after a reload. If the request expires unsigned, the page notices by itself, also when you
+  come back to it, and lets you try again. It does so only on proof from the network, and a
+  signature that arrives later is never submitted. The deploy page has the same clearer
+  waiting text.
+
+- On a phone, a wallet app that refuses to connect no longer closes the page's dialog with
+  "Transaction cancelled" (#1356). Freighter can refuse by itself when it was closed and is
+  still starting. The dialog now stays, says that nothing was signed, and offers **Try
+  again**, which opens the same wallet with a new connection request. This covers every
+  signing screen, including the payment and allowance pages. A wallet that doesn't answer in
+  time gets the same kind of dialog, and Paiflow's 60-second limit pauses while you are in
+  the wallet app.
+
 - Switching the account in your browser extension before signing no longer puts the
   transaction on hold (#1384). Paiflow now checks the extension's account before it records
   a signing request. If the account changed, or the extension is locked, it says so and you

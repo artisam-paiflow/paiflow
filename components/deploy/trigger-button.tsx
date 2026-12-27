@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
 import { usePollTxStatus } from "@/lib/hooks/use-poll-tx-status";
+import { useSigningExpiry, type OutstandingSigning } from "@/lib/hooks/use-signing-expiry";
 import { apiError } from "@/lib/friendly-error";
 import { trackWalletConnection } from "@/lib/wallet-tracking";
 import { track } from "@/lib/analytics/client";
@@ -27,6 +28,7 @@ import {
   markPendingContractCallSubmitted,
   rejectPendingContractCallSigning,
   withContractCallLock,
+  type PendingContractCall,
 } from "@/lib/contract-call-pending";
 import {
   signWithRecovery,
@@ -37,7 +39,14 @@ import {
 } from "@/lib/wallet-signing-recovery";
 import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
 import { mobileWalletLink } from "./mobile-wallet-links";
-import { FIRST_CONNECTION_STEP, SENDING_REQUEST } from "./mobile-wallet-picker";
+import {
+  FIRST_CONNECTION_STEP,
+  OpenWalletButton,
+  RetryWalletDialog,
+  SENDING_REQUEST,
+  showSigningPrompt,
+  WALLET_NETWORK_UNREACHABLE,
+} from "./mobile-wallet-picker";
 import { mobilePickerWallets } from "./mobile-wallet-registry";
 import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet-session";
 import {
@@ -58,6 +67,12 @@ import {
   WALLET_IN_ANOTHER_TAB,
 } from "./selected-wallet-connection";
 import { walletConnectConnection, walletConnectIdentity } from "./wallet-connect-connection";
+import {
+  pairingFailure,
+  PairingRetryError,
+  withAnswerTimeout,
+  type PairingRetryReason,
+} from "./wallet-connect-pairing";
 import { PENDING_WALLET_RETURN_KEY, pendingWalletReturn } from "./trigger-wallet-return";
 import { WalletDialog } from "./wallet-dialog";
 import { getCachedWalletKit, getWalletKit, type WalletConnectClient } from "./wallet-kit";
@@ -85,8 +100,13 @@ type Attempt = {
   txHash?: string;
   dispatched: boolean;
   handoffStarted: boolean;
+  /** Phones only: the dialog that leads to the wallet app. */
+  prompt?: ReturnType<typeof showSigningPrompt>;
+  /** Set only once the server has proven that the unsigned request can never land. */
+  releaseExpired?: () => void;
 };
 type AllowancePending = SigningRecovery & { txHash: string; intent: string };
+const REQUEST_EXPIRED = "That request expired and never went through. You can safely try again.";
 type Pairing = {
   uri: string;
   approval: () => Promise<{ topic: string }>;
@@ -131,15 +151,24 @@ export function TriggerButton({
   const [pairingState, setPairingState] = useState<"idle" | "preparing" | "ready" | "failed">(
     "idle",
   );
+  const [retrying, setRetrying] = useState<{
+    walletId: string;
+    reason: PairingRetryReason;
+    expired?: boolean;
+  } | null>(null);
   const [pendingAllowance, setPendingAllowance] = useState<AllowancePending | null>(null);
   const pendingAllowanceHash = pendingAllowance?.txHash ?? null;
   const [allowanceMessage, setAllowanceMessage] = useState<string | null>(null);
-  const [pendingHash, setPendingHash] = useState<string | null>(null);
+  const [pendingCall, setPendingCall] = useState<PendingContractCall | null>(null);
+  const pendingHash = pendingCall?.txHash ?? null;
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [storageReady, setStorageReady] = useState(false);
   const [storageBlocked, setStorageBlocked] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const activeAttemptRef = useRef<Attempt | null>(null);
+  // The wallet request this view is waiting on, and how to end it once it provably can't land.
+  const signingRef = useRef<OutstandingSigning | null>(null);
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const selectedWalletRef = useRef<string | null>(null);
   const readyRef = useRef<Pairing | null>(null);
   const pairingInFlightRef = useRef<Promise<void> | null>(null);
@@ -187,16 +216,18 @@ export function TriggerButton({
     activeAttemptRef.current = attempt;
     return attempt;
   }
+  function resetProgress() {
+    setBusy(false);
+    setShowPicker(false);
+    setPendingWallet(null);
+    setShowOpenWallet(false);
+    setSending(false);
+    setWaitingFor(null);
+  }
   function finish(attempt: Attempt) {
     if (activeAttemptRef.current !== attempt) return;
     activeAttemptRef.current = null;
-    if (!attempt.controller.signal.aborted) {
-      setBusy(false);
-      setShowPicker(false);
-      setPendingWallet(null);
-      setShowOpenWallet(false);
-      setSending(false);
-    }
+    if (!attempt.controller.signal.aborted) resetProgress();
   }
   function fail(error: unknown, attempt: Attempt, fallback: string) {
     if (!isCurrent(attempt)) return;
@@ -212,15 +243,13 @@ export function TriggerButton({
   }
   // This signal owns UI/preparation only. Dispatched hashes reconcile without it.
   useLayoutEffect(() => {
-    setBusy(false);
-    setShowPicker(false);
-    setPendingWallet(null);
-    setShowOpenWallet(false);
-    setSending(false);
+    resetProgress();
     return () => {
       activeAttemptRef.current?.controller.abort();
       activeAttemptRef.current = null;
+      signingRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boundAction, disabled]);
 
   function readAllowance(): AllowancePending | null {
@@ -276,7 +305,7 @@ export function TriggerButton({
     try {
       const generic = readPendingContractCall(pendingKey);
       const allowance = isPublicAllowance ? readAllowance() : null;
-      setPendingHash(generic?.txHash ?? null);
+      setPendingCall(generic);
       setPendingAllowance(allowance);
       const otherAllowance = !isPublicAllowance && readAllowancePendingHash(deploymentId, network);
       const request = readPendingDeploymentRequest(
@@ -332,10 +361,7 @@ export function TriggerButton({
       const outcome = await pollTxStatus(deploymentId, hash);
       if (outcome.status === "EXPIRED") {
         clearPendingContractCall(pendingKey, hash);
-        if (current()) {
-          setStatusMessage(null);
-          toast.info("That request expired and never went through. You can safely try again.");
-        }
+        if (current()) setStatusMessage(REQUEST_EXPIRED);
         return;
       }
       if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
@@ -367,6 +393,9 @@ export function TriggerButton({
         );
     }
   }
+  function allowanceStatusPath(saved: AllowancePending) {
+    return `/api/deployments/${deploymentId}/subscription-allowance/status?intent=${encodeURIComponent(saved.intent)}`;
+  }
   async function reconcileAllowance(
     saved: AllowancePending,
     current: () => boolean,
@@ -378,7 +407,7 @@ export function TriggerButton({
         deploymentId,
         saved.txHash,
         undefined,
-        `/api/deployments/${deploymentId}/subscription-allowance/status?intent=${encodeURIComponent(saved.intent)}`,
+        allowanceStatusPath(saved),
       );
       if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
         throw new Error("Approval finality is unknown.");
@@ -456,6 +485,29 @@ export function TriggerButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingKey, isPublicAllowance]);
 
+  const unsigned = [pendingAllowance, pendingCall].find((saved) => saved?.phase === "signing");
+  useSigningExpiry({
+    attemptId: unsigned?.attemptId,
+    signingRef,
+    isExpired: async (signal) => {
+      if (!unsigned) return false;
+      // An approval's intent carries its own bounds, so only its own route can prove expiry.
+      const allowance = "intent" in unsigned;
+      const response = await fetch(
+        allowance
+          ? allowanceStatusPath(unsigned as AllowancePending)
+          : `/api/deployments/${deploymentId}/tx-status?txHash=${unsigned.txHash}`,
+        { signal },
+      );
+      const data = response.ok ? (await response.json())?.data : null;
+      return (
+        data?.txHash === unsigned.txHash &&
+        (allowance ? data.status === "FAILED" && data.expired === true : data.status === "EXPIRED")
+      );
+    },
+    recheck: () => void checkPendingStatus(),
+  });
+
   async function withAttempt(attempt: Attempt, action: () => Promise<void>) {
     await withContractCallLock(pendingKey, async () => {
       let onAbort!: () => void;
@@ -475,7 +527,16 @@ export function TriggerButton({
       };
       try {
         await Promise.race([execute(), cancelled]);
+      } catch (error) {
+        if (!attempt.releaseExpired) throw error;
+        // Still under the lock. Aborting has ended the wait, so a later signature is refused.
+        attempt.releaseExpired();
+        if (activeAttemptRef.current === attempt) {
+          resetProgress();
+          setStatusMessage(REQUEST_EXPIRED);
+        }
       } finally {
+        attempt.prompt?.close();
         attempt.controller.signal.removeEventListener("abort", onAbort);
       }
     });
@@ -484,6 +545,13 @@ export function TriggerButton({
     check(attempt);
     const throughApp = isMobile() && !lanternRef.current;
     setSending(throughApp);
+    if (throughApp) {
+      attempt.prompt = showSigningPrompt(
+        selectedWalletRef.current ?? "wallet_connect",
+        address,
+        attempt.controller.signal,
+      );
+    }
     attempt.stage = "prepare";
     toast.info("Preparing transaction...");
     const preparePath =
@@ -526,6 +594,13 @@ export function TriggerButton({
     attempt.stage = "sign";
     // For a wallet app this waits until the request is sent: it invites the user to switch away.
     if (!throughApp) toast.info("Awaiting signature...");
+    const readSaved = () =>
+      isPublicAllowance ? readAllowance() : readPendingContractCall(pendingKey);
+    const clearUnsigned = (signing: SigningAttempt) =>
+      isPublicAllowance
+        ? rejectAllowanceSigning(signing)
+        : rejectPendingContractCallSigning(pendingKey, signing);
+    let outstanding: OutstandingSigning | null = null;
     const signed = await signWithRecovery({
       network,
       xdr,
@@ -548,23 +623,43 @@ export function TriggerButton({
               throw new Error("Mismatched allowance approval intent.");
             saveAllowance({ ...signing, intent: intent as string });
           } else savePendingContractCall(pendingKey, signing);
+          outstanding = {
+            attemptId: signing.attemptId,
+            expire: () => {
+              if (
+                !isCurrent(attempt) ||
+                attempt.dispatched ||
+                !isSigningAttempt(readSaved(), signing)
+              )
+                return;
+              attempt.releaseExpired = () => clearUnsigned(signing);
+              attempt.controller.abort();
+            },
+          };
+          signingRef.current = outstanding;
+          setWaitingFor(walletName(selectedWalletRef.current ?? "wallet_connect"));
         } catch (error) {
           setStorageBlocked(true);
           setStatusMessage("Transaction status could not be saved. No signature was requested.");
           throw error;
         }
       },
-      read: () => (isPublicAllowance ? readAllowance() : readPendingContractCall(pendingKey)),
-      clearRejected: (signing) =>
-        isPublicAllowance
-          ? rejectAllowanceSigning(signing)
-          : rejectPendingContractCallSigning(pendingKey, signing),
+      read: readSaved,
+      clearRejected: clearUnsigned,
       sign: () =>
         signer.signTransaction(xdr, {
           address,
           networkPassphrase: passphrase,
           ...(lanternRef.current ? { signal: attempt.controller.signal } : {}),
         }),
+    }).finally(() => {
+      attempt.prompt?.close();
+      // An aborted attempt can settle late; leave a newer attempt's entry alone.
+      if (signingRef.current !== outstanding) return;
+      signingRef.current = null;
+      setWaitingFor(null);
+      setSending(false);
+      setShowOpenWallet(false);
     });
     check(attempt);
     const { txHash } = signed.attempt;
@@ -663,6 +758,7 @@ export function TriggerButton({
   function offerOpenWallet(attempt: Attempt) {
     if (!isCurrent(attempt)) return;
     setSending(false);
+    attempt.prompt?.ready();
     setShowOpenWallet(true);
     toast.info("Awaiting signature...");
   }
@@ -708,6 +804,7 @@ export function TriggerButton({
         walletId: connection.walletId,
         surface: "trigger",
       });
+      selectedWalletRef.current = connection.walletId;
       await submitTrigger(connection.address, connection, attempt);
     });
   }
@@ -830,11 +927,23 @@ export function TriggerButton({
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     attempt.handoffStarted = true;
     selectedWalletRef.current = walletId;
+    setRetrying(null);
     setPendingWallet(walletId);
     setBusy(true);
     // Nothing awaited before native navigation: Android requires this tap.
     window.open(mobileWalletLink(walletId, pairing.uri)!, "_self", "noreferrer noopener");
     void completeMobileConnect(pairing, attempt, walletId, raw);
+  }
+  /** The tap on Try again: a new attempt, on the pairing prepared since the last one failed. */
+  function retryWallet() {
+    if (busy || !retrying) return;
+    if (!isPairingFresh(readyRef.current?.expiresAt)) {
+      setRetrying({ ...retrying, expired: true });
+      void beginPairing({ silent: true });
+      return;
+    }
+    createAttempt();
+    openMobileWallet(retrying.walletId);
   }
   async function completeMobileConnect(
     pairing: Pairing,
@@ -842,18 +951,18 @@ export function TriggerButton({
     walletId: string,
     raw: string,
   ) {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let retry: PairingRetryReason | null = null;
     try {
       await withAttempt(attempt, async () => {
         const { client } = await getWalletKit(network);
         check(attempt);
         if (!client) throw new Error(WALLET_CONNECT_UNCONFIGURED);
-        const session = await Promise.race([
-          pairing.approval(),
-          new Promise<never>((_resolve, reject) => {
-            timeout = setTimeout(() => reject(new Error("Wallet connection timed out")), 60000);
+        const session = await withAnswerTimeout(
+          pairing.approval().catch((error: unknown) => {
+            throw pairingFailure(error, network);
           }),
-        ]);
+          attempt.controller.signal,
+        );
         check(attempt);
         const approved = walletConnectIdentity(client, network, session.topic);
         const connection = walletConnectConnection(
@@ -878,11 +987,25 @@ export function TriggerButton({
         await submitTrigger(approved.address, connection, attempt);
       });
     } catch (error) {
-      fail(error, attempt, "Connection failed");
+      if (error instanceof PairingRetryError && isCurrent(attempt)) {
+        retry = error.reason;
+        const { errorClass, errorCode } = classifyError(error);
+        track("trigger_failed", {
+          deployment_id: deploymentId,
+          stage: attempt.stage,
+          error_class: errorClass,
+          error_code: errorCode,
+        });
+      } else fail(error, attempt, "Connection failed");
       removeWalletReturn(raw);
     } finally {
-      if (timeout) clearTimeout(timeout);
-      finish(attempt);
+      if (retry) {
+        // Keep a dialog: a toast is easy to miss after switching apps (#1356).
+        setRetrying({ walletId, reason: retry });
+        setPendingWallet(null);
+        setBusy(false);
+        void beginPairing({ silent: true });
+      } else finish(attempt);
     }
   }
   async function continueMobileSession() {
@@ -1030,6 +1153,7 @@ export function TriggerButton({
       return;
     }
     const attempt = createAttempt();
+    setStatusMessage(null);
     setShowOpenWallet(false);
     track("trigger_started", { deployment_id: deploymentId, mode, amount_stroops: amount });
     if (lanternRef.current) {
@@ -1049,6 +1173,7 @@ export function TriggerButton({
         finish(attempt);
       }
     } else if (isMobile()) {
+      setRetrying(null);
       setShowPicker(true);
       const client = getCachedWalletKit(network)?.client;
       if (client) {
@@ -1076,9 +1201,43 @@ export function TriggerButton({
       }
     }
   }
+  // While this page awaits the wallet's answer the outcome isn't unknown, only not given yet.
+  const waiting = waitingFor !== null && !storageBlocked;
+  const openWalletLink = selectedWalletRef.current && mobileWalletLink(selectedWalletRef.current);
+  const dismissPicker = () => {
+    if (busy) return;
+    setShowPicker(false);
+    // The pairing is deliberately kept: it was created on load, is
+    // good for five minutes, and a cancel here is usually a change
+    // of mind rather than a failure. An in-flight connect() cannot
+    // be cancelled either way.
+    activeAttemptRef.current?.controller.abort();
+    activeAttemptRef.current = null;
+  };
   return (
     <>
       {showPicker &&
+        retrying &&
+        createPortal(
+          <RetryWalletDialog
+            walletId={retrying.walletId}
+            reason={retrying.reason}
+            pairing={
+              pairingState === "failed"
+                ? { state: "failed", message: WALLET_NETWORK_UNREACHABLE }
+                : pairingState === "ready"
+                  ? { state: "ready" }
+                  : { state: "preparing", expired: retrying.expired }
+            }
+            onTry={retryWallet}
+            onPrepare={() => void beginPairing({ silent: true })}
+            onCancel={dismissPicker}
+            returnFocusRef={triggerRef}
+          />,
+          document.body,
+        )}
+      {showPicker &&
+        !retrying &&
         createPortal(
           <WalletDialog
             title={
@@ -1093,16 +1252,7 @@ export function TriggerButton({
                 ? `Review and sign in ${walletName(connectedWallet.walletId)}`
                 : FIRST_CONNECTION_STEP
             }
-            onDismiss={() => {
-              if (busy) return;
-              setShowPicker(false);
-              // The pairing is deliberately kept: it was created on load, is
-              // good for five minutes, and a cancel here is usually a change
-              // of mind rather than a failure. An in-flight connect() cannot
-              // be cancelled either way.
-              activeAttemptRef.current?.controller.abort();
-              activeAttemptRef.current = null;
-            }}
+            onDismiss={dismissPicker}
             dismissLabel="Cancel"
             dismissDisabled={busy}
             returnFocusRef={triggerRef}
@@ -1182,6 +1332,14 @@ export function TriggerButton({
       <div className="mb-3 empty:hidden">
         {!lanternFrameRef.current && <SavedWalletNotice network={network} disabled={busy} />}
       </div>
+      {/* Above the disabled button, so it is in view when the dialog has been hidden. */}
+      {waiting && showOpenWallet && openWalletLink && (
+        <div className="mb-3">
+          <OpenWalletButton onClick={() => window.open(openWalletLink, "_self")}>
+            OPEN {waitingFor?.toUpperCase()} TO SIGN
+          </OpenWalletButton>
+        </div>
+      )}
       <button
         ref={triggerRef}
         onClick={onTrigger}
@@ -1220,12 +1378,18 @@ export function TriggerButton({
           {SENDING_REQUEST}
         </p>
       )}
-      {statusMessage && (
-        <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
+      {waiting && !sending && (
+        <p role="status" className="text-body-sm text-on-background/80 mt-3 text-center">
+          Waiting for {waitingFor}. Approve the {mode === "allowance" ? "allowance" : "payment"}{" "}
+          there to continue.
+        </p>
+      )}
+      {statusMessage && !waiting && (
+        <p role="status" className="text-label-sm text-on-background/80 mt-3 break-words">
           {statusMessage}
         </p>
       )}
-      {pendingHash && (
+      {pendingHash && !waiting && (
         <button
           disabled={busy}
           className="text-primary mt-3 w-full rounded border p-3 disabled:opacity-50"
@@ -1235,12 +1399,12 @@ export function TriggerButton({
         </button>
       )}
 
-      {isPublicAllowance && allowanceMessage && (
+      {isPublicAllowance && allowanceMessage && !waiting && (
         <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
           {allowanceMessage}
         </p>
       )}
-      {isPublicAllowance && pendingAllowanceHash && (
+      {isPublicAllowance && pendingAllowanceHash && !waiting && (
         <button
           disabled={busy}
           className="text-primary mt-3 w-full rounded border p-3 disabled:opacity-50"
@@ -1248,26 +1412,6 @@ export function TriggerButton({
         >
           CHECK APPROVAL STATUS
         </button>
-      )}
-
-      {!lanternFrameRef.current && isMobile() && showOpenWallet && selectedWalletRef.current && (
-        <div>
-          {mobileWalletLink(selectedWalletRef.current) && (
-            <button
-              onClick={() => {
-                const link = mobileWalletLink(selectedWalletRef.current!);
-                if (link) window.open(link, "_self");
-              }}
-              className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 font-mono text-xs font-bold transition-colors"
-            >
-              <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-              OPEN {selectedWalletRef.current.toUpperCase()} TO SIGN
-            </button>
-          )}
-          <p role="status" className="text-body-sm text-on-background/60 mt-2 text-center">
-            Approve in your wallet, then switch back to Chrome or your browser to see the result.
-          </p>
-        </div>
       )}
     </>
   );
