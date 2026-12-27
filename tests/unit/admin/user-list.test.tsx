@@ -8,6 +8,7 @@ vi.mock("@/lib/analytics/client", () => ({ track: vi.fn() }));
 
 import { toast } from "sonner";
 import AdminUserList from "@/components/admin/user-list";
+import { PatchAnalyticsAccountSchema } from "@/lib/analytics/account-schema";
 
 type Users = Parameters<typeof AdminUserList>[0]["initial"];
 
@@ -96,6 +97,15 @@ describe("admin user list confirmation", () => {
     expect(sent()).toEqual([["/api/admin/users/u1", { role: "ADMIN" }]]);
     expect(role("maria.reviewer").value).toBe("ADMIN");
     expect(document.activeElement).toBe(role("maria.reviewer"));
+  });
+
+  it("tells admins changing their own role that they are signed out here too", async () => {
+    const user = userEvent.setup();
+    render(<AdminUserList initial={users} currentUserId="me" />);
+    await user.selectOptions(role("admin.self"), "USER");
+    expect(screen.getByRole("dialog").textContent).toContain(
+      "will be signed out everywhere, including here.",
+    );
   });
 
   it("cancelling a role change sends nothing and keeps the original role", async () => {
@@ -333,6 +343,75 @@ describe("admin password reset", () => {
     const dialog = screen.getByRole("dialog", { name: "Reset your own password?" });
     expect(dialog.textContent).toContain("admin.self");
     expect(dialog.textContent).toContain("signed out everywhere, including here");
+  });
+
+  it.each([
+    [6, "Use at least 12 characters."],
+    [200, null],
+  ])("counts %i emoji the way the API does", async (count, message) => {
+    const password = "😀".repeat(count);
+    expect(PatchAnalyticsAccountSchema.safeParse({ resetPassword: password }).success).toBe(
+      message === null,
+    );
+    const { user } = await open();
+    fireEvent.change(field(), { target: { value: password } });
+    await user.click(button("Reset password"));
+
+    if (message) {
+      expect(screen.getByRole("alert").textContent).toBe(message);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } else {
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(sent()).toEqual([["/api/admin/users/u1", { resetPassword: password }]]);
+    }
+  });
+
+  describe("and the admin's own session", () => {
+    const PAGE = "http://localhost/admin/users";
+    const reset = async (username: string) => {
+      vi.stubGlobal("location", { href: PAGE });
+      const { user } = await open(username);
+      await user.type(field(), PASSWORD);
+      await user.click(button("Reset password"));
+      return user;
+    };
+    const refuse = (status: number, code: string, message: string) =>
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code, message } }), { status }),
+      );
+
+    it("goes to sign-in after saving their own password", async () => {
+      await reset("admin.self");
+      await waitFor(() => expect(window.location.href).toBe("/api/auth/stale-session"));
+    });
+
+    it("stays after saving someone else's", async () => {
+      await reset("maria.reviewer");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(window.location.href).toBe(PAGE);
+    });
+
+    it("stays when their own reset is refused", async () => {
+      refuse(429, "RATE_LIMITED", "Slow down");
+      await reset("admin.self");
+      expect((await screen.findByRole("alert")).textContent).toBe("Slow down");
+      expect(window.location.href).toBe(PAGE);
+    });
+
+    it("explains a lost response, then goes to sign-in when the retry is a 401", async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const user = await reset("admin.self");
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "The reset could not be confirmed. You may already be signed out. Reload the page; if you’re asked to sign in, try the new password first.",
+      );
+      expect(window.location.href).toBe(PAGE);
+
+      vi.mocked(toast.success).mockClear();
+      refuse(401, "UNAUTHENTICATED", "Authentication required");
+      await user.click(button("Reset password"));
+      await waitFor(() => expect(window.location.href).toBe("/api/auth/stale-session"));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
   });
 
   it.each(["google-only", "sandbox-visitor"])("offers no reset for %s", (username) => {
