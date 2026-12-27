@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paiflow Alpha Test on Android — Round 2</title>
+<style>
+@font-face { font-family: "Space Grotesk"; src: url("../../homepage/fonts/space-grotesk-latin.woff2") format("woff2"); font-weight: 300 700; }
+@font-face { font-family: "Geist"; src: url("../../homepage/fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../homepage/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; }
+
+:root {
+  --ink: #17151a;
+  --muted: #5d5660;
+  --line: #ece6e9;
+  --pink: #e0005f;
+  --pink-soft: #fff0f5;
+  --pink-tint: #ffb1c4;
+  --blue: #0079c2;
+  --blue-soft: #eef7ff;
+  --amber: #b77900;
+  --amber-soft: #fff7e3;
+  --dark: #131313;
+  --panel: #f7f5f6;
+}
+
+@page { size: A4; margin: 17mm 17mm 18mm; }
+@page cover { margin: 0; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Geist", system-ui, sans-serif;
+  font-size: 10.2pt;
+  line-height: 1.55;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+h1, h2, h3, .display { font-family: "Space Grotesk", "Geist", sans-serif; letter-spacing: -0.01em; }
+p { margin: 0 0 8pt; }
+strong { font-weight: 650; }
+a { color: var(--blue); text-decoration: none; border-bottom: 1px solid rgba(0,121,194,.35); }
+code, .mono { font-family: "JetBrains Mono", monospace; }
+code {
+  font-size: 8.6pt;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.5pt 4pt;
+  word-break: break-all;
+}
+.ui {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 8.4pt;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #d9d0d5;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4pt;
+  white-space: nowrap;
+}
+
+/* ---------- cover ---------- */
+.cover {
+  page: cover;
+  height: 297mm;
+  width: 210mm;
+  background-color: #0e0e0e;
+  background-image:
+    linear-gradient(rgba(255,177,196,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,177,196,.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: #e5e2e1;
+  padding: 26mm 22mm 22mm;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  break-after: page;
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  right: -60mm; top: 60mm;
+  width: 170mm; height: 170mm;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,74,141,.28), rgba(255,74,141,0) 65%);
+}
+.brand { display: flex; align-items: center; gap: 10pt; position: relative; z-index: 1; }
+.brand svg { width: 34pt; height: 34pt; }
+.brand span { font-family: "Space Grotesk"; font-weight: 700; font-size: 17pt; color: #fff; letter-spacing: -.01em; }
+.cover-body { margin-top: auto; position: relative; z-index: 1; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6pt;
+  font-family: "JetBrains Mono"; font-size: 8pt; font-weight: 700; letter-spacing: .12em;
+  padding: 3pt 8pt; border-radius: 4px;
+}
+.chip-testnet { color: #ffb1c4; background: rgba(255,177,196,.1); border: 1px solid rgba(255,177,196,.3); }
+.chip-testnet::before { content: ""; width: 5pt; height: 5pt; border-radius: 50%; background: #ffb1c4; box-shadow: 0 0 6px #ffb1c4; }
+.cover h1 { font-size: 46pt; line-height: 1.02; margin: 14pt 0 10pt; color: #fff; font-weight: 700; }
+.cover h1 em { font-style: normal; color: #ffb1c4; }
+.cover .lede { font-size: 12.5pt; color: #cfc7c9; max-width: 125mm; margin-bottom: 18pt; }
+.facts { display: flex; gap: 22pt; margin: 0 0 26pt; }
+.facts div { border-left: 2px solid rgba(255,177,196,.45); padding-left: 9pt; }
+.facts b { display: block; font-family: "Space Grotesk"; font-size: 15pt; color: #fff; font-weight: 700; }
+.facts span { font-family: "JetBrains Mono"; font-size: 7.5pt; letter-spacing: .1em; color: #a99ea2; text-transform: uppercase; }
+.cover-links { display: flex; gap: 10pt; }
+.btn {
+  display: inline-block; border: none;
+  font-family: "JetBrains Mono"; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em;
+  padding: 7pt 13pt; border-radius: 6px;
+}
+.btn-primary { background: #ffb1c4; color: #65002e; }
+.btn-ghost { color: #98cbff; border: 1px solid rgba(152,203,255,.5); }
+.cover-foot { position: relative; z-index: 1; margin-top: 22pt; font-family: "JetBrains Mono"; font-size: 7.5pt; color: #8a8084; letter-spacing: .08em; }
+
+/* ---------- layout ---------- */
+.page-break { break-before: page; }
+.kicker { font-family: "JetBrains Mono"; font-size: 7.6pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--pink); }
+.section-head { break-after: avoid; display: flex; align-items: baseline; gap: 12pt; margin: 0 0 12pt; padding-bottom: 9pt; border-bottom: 2px solid var(--ink); }
+.section-head .num { font-family: "Space Grotesk"; font-weight: 700; font-size: 30pt; line-height: 1; color: var(--pink); }
+.section-head h2 { font-size: 21pt; line-height: 1.1; margin: 0; font-weight: 700; }
+h3 { font-size: 12.5pt; margin: 18pt 0 7pt; font-weight: 700; display: flex; align-items: center; gap: 7pt; break-after: avoid; }
+h3 .tag { font-family: "JetBrains Mono"; font-size: 7.5pt; font-weight: 700; color: var(--pink); background: var(--pink-soft); border-radius: 4px; padding: 1pt 5pt; }
+
+/* intro page */
+.intro-grid { display: grid; grid-template-columns: 1fr; gap: 10pt; }
+.lead { font-size: 11.5pt; line-height: 1.55; }
+
+/* callouts */
+.callout { border-radius: 8px; padding: 10pt 12pt; margin: 10pt 0 12pt; break-inside: avoid; border-left: 4px solid; }
+.callout p:last-child { margin-bottom: 0; }
+.callout .label { font-family: "JetBrains Mono"; font-size: 7.4pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; display: block; margin-bottom: 3pt; }
+.callout.warn { background: var(--amber-soft); border-color: #ffba20; }
+.callout.warn .label { color: var(--amber); }
+.callout.tip { background: var(--blue-soft); border-color: #00a2fd; }
+.callout.tip .label { color: var(--blue); }
+.callout.note { background: var(--panel); border-color: #cfc5ca; }
+.callout.note .label { color: var(--muted); }
+
+/* contents */
+.toc { list-style: none; padding: 0; margin: 6pt 0 0; }
+.toc li { display: grid; grid-template-columns: 26pt 1fr; gap: 6pt; padding: 8pt 0; border-bottom: 1px solid var(--line); }
+.toc .n { font-family: "Space Grotesk"; font-weight: 700; font-size: 14pt; color: var(--pink); line-height: 1.2; }
+.toc a { color: var(--ink); border: none; font-family: "Space Grotesk"; font-weight: 600; font-size: 12pt; }
+.toc small { display: block; color: var(--muted); font-size: 9pt; }
+
+/* steps */
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 6pt 0 10pt; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 0 26pt; margin: 0 0 8pt; break-inside: avoid; }
+ol.steps > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0.5pt;
+  width: 17pt; height: 17pt; border-radius: 50%;
+  background: var(--ink); color: #fff;
+  font-family: "Space Grotesk"; font-weight: 700; font-size: 8.8pt;
+  display: flex; align-items: center; justify-content: center;
+}
+ul.plain { margin: 4pt 0 4pt; padding-left: 14pt; }
+ul.plain li { margin: 1.5pt 0; }
+ul.plain li::marker { color: var(--pink); }
+
+/* a value testers copy: one unbroken line, or the PDF copies a line break into it */
+code.copy { display: inline-block; white-space: nowrap; word-break: normal; margin: 3pt 0; user-select: all; }
+
+/* wallet screenshots */
+img.shot { display: block; width: 58mm; margin: 6pt 0 2pt; border-radius: 8px; border: 1px solid var(--line); }
+
+/* checks */
+ul.checks { list-style: none; padding: 0; margin: 5pt 0 2pt; }
+ul.checks li { position: relative; padding: 2.5pt 0 2.5pt 19pt; color: #2b262d; }
+ul.checks li::before {
+  content: ""; position: absolute; left: 0; top: 4.2pt;
+  width: 10pt; height: 10pt; border: 1.5px solid var(--pink); border-radius: 3px; background: #fff;
+}
+.checks-block { background: var(--pink-soft); border-radius: 8px; padding: 6pt 10pt 6pt; margin: 8pt 0 12pt; break-inside: avoid; }
+.checks-block .label { font-family: "JetBrains Mono"; font-size: 7.2pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pink); }
+
+/* glossary list (builder tour) */
+.tour { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; margin: 8pt 0 12pt; }
+.tour div { border: 1px solid var(--line); border-radius: 8px; padding: 8pt 10pt; break-inside: avoid; background: #fff; }
+.tour b { display: block; font-family: "Space Grotesk"; font-size: 10.5pt; margin-bottom: 1pt; }
+.tour em { font-style: normal; font-family: "JetBrains Mono"; font-size: 7pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-left: 3pt; }
+.tour p { margin: 0; font-size: 9.2pt; color: #3c3540; }
+
+/* test cards */
+.test { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 14pt; overflow: hidden; }
+.test-head { background: var(--dark); color: #fff; padding: 10pt 14pt; display: flex; align-items: center; gap: 10pt; break-after: avoid; }
+.test-id { font-family: "JetBrains Mono"; font-weight: 700; font-size: 9pt; color: #65002e; background: #ffb1c4; border-radius: 5px; padding: 2pt 7pt; }
+.test-head h3 { margin: 0; color: #fff; font-size: 13pt; }
+.test-body { padding: 10pt 14pt 4pt; }
+.goal { font-size: 9.6pt; color: var(--muted); border-bottom: 1px dashed var(--line); padding-bottom: 7pt; margin-bottom: 8pt; }
+.goal b { color: var(--pink); font-family: "JetBrains Mono"; font-size: 7.6pt; letter-spacing: .12em; text-transform: uppercase; margin-right: 4pt; }
+.test-body ul.checks { margin-top: 3pt; }
+
+/* break-it grid */
+.breakit { break-inside: avoid; margin: 6pt 0 10pt; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.breakit .row { display: grid; grid-template-columns: 16pt 1fr 1fr; gap: 10pt; padding: 7pt 10pt; border-top: 1px solid var(--line); break-inside: avoid; }
+.breakit .row:first-child { border-top: none; }
+.breakit .hdr { background: var(--panel); font-family: "JetBrains Mono"; font-size: 7.2pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 5pt 10pt; }
+.breakit .l { font-family: "Space Grotesk"; font-weight: 700; color: var(--pink); }
+.breakit .exp { color: #3c3540; }
+
+/* not in scope */
+.scope { list-style: none; padding: 0; margin: 8pt 0; }
+.scope li { display: grid; grid-template-columns: 1fr auto; gap: 12pt; align-items: start; padding: 8pt 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.scope li p { margin: 0; }
+.scope .off { font-family: "JetBrains Mono"; font-size: 7pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid #d9d0d5; border-radius: 4px; padding: 1pt 5pt; white-space: nowrap; margin-top: 2pt; }
+
+/* known issues */
+.issues { list-style: none; padding: 0; margin: 8pt 0; display: grid; gap: 7pt; }
+.issues li { background: var(--panel); border-radius: 8px; padding: 8pt 11pt; break-inside: avoid; }
+.issues li p { margin: 0; }
+
+/* troubleshooting */
+.trouble { margin: 8pt 0; display: grid; gap: 7pt; }
+.trouble .item { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; break-inside: avoid; }
+.trouble .see, .trouble .try { padding: 8pt 11pt; }
+.trouble .see { background: var(--panel); }
+.trouble .k { display: block; font-family: "JetBrains Mono"; font-size: 7pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 2pt; }
+.trouble .see .k { color: var(--muted); }
+.trouble .try .k { color: var(--pink); }
+
+/* report */
+.report-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; margin: 10pt 0 14pt; }
+.report-card { border-radius: 10px; padding: 13pt 14pt; break-inside: avoid; }
+.report-card.bug { background: var(--dark); color: #e5e2e1; }
+.report-card.survey { background: var(--pink-soft); border: 1px solid #ffd3e0; }
+.report-card h3 { margin: 0 0 4pt; font-size: 13pt; }
+.report-card.bug h3 { color: #fff; }
+.report-card p { font-size: 9.4pt; margin-bottom: 8pt; }
+.report-card .url { font-family: "JetBrains Mono"; font-size: 8.5pt; font-weight: 700; border: none; }
+.report-card.bug .url { color: #ffb1c4; }
+.report-card.survey .url { color: var(--pink); }
+.thanks { font-family: "Space Grotesk"; font-weight: 700; font-size: 22pt; margin-top: 16pt; }
+.thanks span { color: var(--pink); }
+
+/* ---------- added: screenshots, interview, artifacts, template ---------- */
+ul.shots { list-style: none; padding: 0; margin: 4pt 0 2pt; }
+ul.shots li { position: relative; padding: 2.5pt 0 2.5pt 32pt; font-size: 9.3pt; color: #3c3540; }
+ul.shots li::before {
+  content: "SHOT"; position: absolute; left: 0; top: 3.6pt;
+  font-family: "JetBrains Mono"; font-size: 6.4pt; font-weight: 700; letter-spacing: .1em;
+  color: var(--pink); background: var(--pink-soft); border: 1px solid #ffd3e0;
+  border-radius: 3px; padding: 0.5pt 3.5pt;
+}
+ul.shots code { background: #fff; font-size: 8.2pt; }
+
+.callout.ask { background: #faf3ff; border-color: #9b5de5; }
+.callout.ask .label { color: #7a2fd0; }
+
+.payout { background: var(--dark); border-radius: 10px; padding: 13pt 16pt; margin: 6pt 0 12pt;
+  display: flex; align-items: baseline; gap: 13pt; break-inside: avoid; }
+.payout b { font-family: "Space Grotesk"; font-weight: 700; font-size: 29pt; color: #ffb1c4; line-height: 1; }
+.payout span { font-size: 10.2pt; color: #cfc7c9; }
+.artifacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; margin: 4pt 0 12pt; }
+.artifacts div { border: 1px solid var(--line); border-radius: 9px; padding: 10pt 12pt; background: #fff; break-inside: avoid; }
+.artifacts .box { display: block; width: 11pt; height: 11pt; border: 1.5px solid var(--pink); border-radius: 3px; margin-bottom: 6pt; }
+.artifacts b { display: block; font-family: "Space Grotesk"; font-size: 10.4pt; margin-bottom: 1pt; }
+.artifacts p { margin: 0; font-size: 8.9pt; color: var(--muted); }
+
+ol.qs { padding-left: 16pt; margin: 8pt 0; }
+ol.qs li { margin: 0 0 7pt; padding-left: 3pt; break-inside: avoid; }
+ol.qs li::marker { font-family: "Space Grotesk"; font-weight: 700; color: var(--pink); }
+
+pre.template {
+  font-family: "JetBrains Mono", monospace; font-size: 7.3pt; line-height: 1.52;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10pt 12pt; white-space: pre-wrap; color: #2b262d; margin: 8pt 0;
+}
+.report-card.submit { background: var(--pink-soft); border: 1px solid #ffd3e0; }
+.report-card.submit h3 { color: var(--ink); }
+.report-card.submit .url { color: var(--pink); }
+
+/* ---------- phone edition: a narrow page, so it reads on a phone without zooming ---------- */
+@page { size: 105mm 210mm; margin: 9mm 8mm 10mm; }
+body { font-size: 10.6pt; }
+.cover { width: 105mm; height: 210mm; padding: 14mm 10mm 12mm; }
+.cover::after { right: -50mm; width: 120mm; height: 120mm; }
+.cover h1 { font-size: 38pt; }
+.cover .lede { font-size: 11.5pt; }
+.facts { flex-wrap: wrap; gap: 12pt 20pt; }
+.facts div { width: 32mm; }
+.section-head h2 { font-size: 18pt; }
+.section-head small { display: block; font-size: 9.5pt; font-weight: 400; color: var(--muted); margin-top: 3pt; }
+.test-id { white-space: nowrap; flex: none; }
+h2.intro { font-size: 18pt; margin: 14pt 0 8pt; break-after: avoid; }
+h3.step { background: var(--dark); color: #fff; border-radius: 8px; padding: 8pt 10pt; }
+.trouble .item { grid-template-columns: 1fr; }
+img.shot { width: 46mm; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#0e0e0e" stroke="rgba(255,177,196,.25)"/>
+      <g stroke="#ffb1c4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <polyline points="6,7 10,11 6,15"/>
+        <polyline points="13,11 17,15 13,19" opacity="0.78"/>
+        <polyline points="20,15 24,19 20,23" opacity="0.55"/>
+      </g>
+    </svg>
+    <span>Paiflow</span>
+  </div>
+  <div class="cover-body">
+    <span class="chip chip-testnet">STELLAR TESTNET</span>
+    <h1>Alpha<br><em>Test</em></h1>
+    <p class="lede"><strong>Android phone guide.</strong> Set up a test wallet, then record yourself building and paying the flow on your scenario card. No coding needed.</p>
+    <div class="facts">
+      <div><b>~30 min</b><span>End to end</span></div>
+      <div><b>15 min</b><span>Recorded</span></div>
+      <div><b>4</b><span>Steps</span></div>
+      <div><b>₱200</b><span>Reward</span></div>
+    </div>
+    <div class="cover-links">
+      <a class="btn btn-primary" href="https://beta.paiflow.xyz">BETA.PAIFLOW.XYZ ↗</a>
+      <a class="btn btn-ghost" href="https://forms.gle/zAqqSSCfU8sggbo67">SURVEY ↗</a>
+    </div>
+  </div>
+</section>
+
+<section>
+<h2 class="intro">Before you begin</h2>
+<p>Thanks for helping test Paiflow. This takes <strong>about 30 minutes</strong>: 10 minutes of setup, a <strong>15-minute recording</strong> of you using the app, and a short survey. You don’t need to know how to code. The reward is <strong>₱200</strong>, plus <strong>₱100</strong> for each friend you refer who finishes the test (how it works).</p>
+<p><strong>What Paiflow is.</strong> A way to build payment flows without code. You connect blocks — “when money arrives”, “pay someone”, “split it” — and Paiflow turns them into contracts on the Stellar network. Your own wallet approves everything.</p>
+<p><strong>What we want to learn.</strong> Where you get stuck. <strong>We are testing Paiflow, not you.</strong> Mistakes, wrong turns and “I don’t get this” are exactly what we need, so there is nothing to get right.</p>
+<p><strong>Your scenario card.</strong> We send you a <strong>scenario card</strong> in a private message: a short real-life situation, like “a customer pays your shop; 60% goes to you and 40% to your partner”. You’ll build a flow that does what your card says.</p>
+<div class="callout warn">
+<p><strong>Everything here runs on Stellar testnet.</strong> Testnet money is free and worthless. You will never be asked for real funds, a card number, or a recovery phrase. If anything asks you for one, stop and tell us.</p>
+</div>
+<div class="callout note">
+<p><strong>What we collect.</strong> If any of it concerns you, contact us before you start.</p>
+<ul class="plain">
+<li><strong>Your recording</strong>: your screen and your voice. We watch it to see where the app was unclear.</li>
+<li><strong>Your Google name and email</strong>, from signing in with Google, and the username you choose.</li>
+<li><strong>Usage analytics</strong> (PostHog): which screens and buttons you reach, and where errors appear, tied to your account’s internal ID, not your name.</li>
+<li><strong>Your wallet’s public addresses and transactions</strong>, which are public on testnet anyway, linked to your account. We never see or store a secret key or recovery phrase.</li>
+<li><strong>Your survey answers</strong>, stored in Google Forms and read by the Paiflow team.</li>
+</ul>
+</div>
+<h2 class="intro">What you need</h2>
+<ul class="plain">
+<li>An <strong>Android phone</strong> with <strong>Chrome</strong>. iPhones aren’t part of this round.</li>
+<li>A <strong>Google account</strong> to sign in with.</li>
+<li>Your <strong>scenario card</strong> (sent to you privately).</li>
+<li>Your phone’s <strong>screen recorder</strong>, with the <strong>microphone on</strong>. Most Android phones have one: swipe down from the top and look for <strong>Screen record</strong> or <strong>Screen recorder</strong>.</li>
+</ul>
+</section>
+
+<section class="page-break">
+<div class="section-head"><span class="num">1</span><h2>Set up your wallet <small>about 10 minutes, not recorded</small></h2></div>
+<p>Do this <strong>before</strong> you start recording.</p>
+<div class="callout note">
+<p><strong>Freighter is now called Varial.</strong> Google Play and the app say Varial, while Paiflow still says Freighter. They’re the same wallet; this guide calls it Freighter.</p>
+</div>
+<div class="callout note">
+<p><strong>Already have this wallet app?</strong> Don’t use your existing wallet for this test. Open the app, do steps 1 and 2 of 1.3 to switch to <strong>Test Net</strong>, then add a new wallet for <strong>Main</strong> the way 1.4 does.</p>
+</div>
+<h3><span class="tag">1.1</span> Install Freighter</h3>
+<ol class="steps">
+<li>Install <strong><a href="https://play.google.com/store/apps/details?id=org.stellar.freighterwallet">Varial Wallet</a></strong> from Google Play.</li>
+</ol>
+<h3><span class="tag">1.2</span> Create your wallet</h3>
+<ol class="steps">
+<li>Open it and tap <strong>Create a new wallet</strong>.</li>
+<li>Choose a password (at least 8 characters), type it again and tap <strong>Next</strong>.</li>
+<li>Tap <strong>I understand. Reveal my phrase</strong> and write the words down on paper. Don’t screenshot them or paste them anywhere. <strong>Optional:</strong> you can skip writing them down. This wallet only holds free testnet money, so losing it costs nothing. Tap <strong>Next</strong>.</li>
+<li>If it offers fingerprint or face unlock, turn it on: approving is faster. Or tap <strong>Skip for now</strong>.</li>
+</ol>
+<h3><span class="tag">1.3</span> Switch to testnet and fund it</h3>
+<ol class="steps">
+<li>Tap your account at the top, then the <strong>gear icon</strong> (Settings) → <strong>Network</strong>.</li>
+<li>Open <strong>Current network</strong> and choose <strong>Test Net</strong>. (It starts on Main Net, the real network.) Go back to the home screen.</li>
+<li>Tap <strong>Fund with Friendbot</strong>. Friendbot is a free testnet faucet. It can take several seconds to show, so tap it only once.</li>
+<li>Tap your account at the top, then the <strong>pencil</strong> icon (the last of the four round buttons). Type <code>Main</code> and tap <strong>Save name</strong>.</li>
+</ol>
+<div class="checks-block"><ul class="checks">
+<li>Your wallet is on <strong>Test Net</strong> and shows <strong>10,000 XLM</strong>. <strong>Main</strong> deploys and pays your flow.</li>
+</ul></div>
+<h3><span class="tag">1.4</span> Add Recipient A and Recipient B</h3>
+<p>The people on your card — a partner, a supplier, a driver — are played by wallets you own.</p>
+<ol class="steps">
+<li>Tap your account at the top → <strong>Add wallet</strong> → <strong>Create a new wallet</strong>, enter your password, and tap <strong>Create New Wallet</strong>.</li>
+<li>Tap <strong>Fund with Friendbot</strong> and wait for the 10,000 XLM, then rename it <strong>Recipient A</strong> with the pencil icon.</li>
+<li>Do the same again for <strong>Recipient B</strong>.</li>
+</ol>
+<h3><span class="tag">1.5</span> Save the addresses</h3>
+<ol class="steps">
+<li>Tap your account at the top and choose <strong>Recipient A</strong>. Then tap the <strong>copy</strong> icon (the second round button) and paste the address into your notes app. It starts with <code>G</code>.</li>
+<li>Do the same for <strong>Recipient B</strong>, and for <strong>Main</strong> if your card pays it.</li>
+<li><strong>Switch back to Main.</strong> The active wallet is the one that signs.</li>
+</ol>
+<div class="checks-block"><ul class="checks">
+<li>Your notes have an address for everyone on your card, and <strong>Main</strong> is the active wallet.</li>
+</ul></div>
+<h3><span class="tag">1.6</span> Ready to record</h3>
+<div class="checks-block"><ul class="checks">
+<li><strong>Do Not Disturb</strong> is on, so messages don’t pop up in the recording.</li>
+<li>Private Chrome tabs are closed.</li>
+<li><strong>Freighter is open and unlocked</strong> in the background. If it’s fully closed, the first connection can fail.</li>
+<li>The screen recorder’s <strong>microphone is on</strong>.</li>
+</ul></div>
+</section>
+
+<section class="page-break">
+<div class="section-head"><span class="num">2</span><h2>Record <small>about 15 minutes</small></h2></div>
+<p><strong>Start recording now</strong>, and keep it running until the end of step 4.</p>
+<p><strong>Think out loud the whole time</strong>: what you’re looking for, what you expect to happen, what surprised you. <strong>If you’re stuck for about three minutes, say what you’re stuck on and move on.</strong> That is a useful result, and it doesn’t affect your reward.</p>
+<div class="callout warn">
+<p><strong>Freighter’s screens record as black.</strong> The app blocks screen recording to protect your wallet. That’s fine and doesn’t affect your reward. <strong>Say out loud</strong> what Freighter shows and what you tap.</p>
+</div>
+<h3 class="step"><span class="test-id">STEP 1</span> First look and sign in (3 minutes)</h3>
+<ol class="steps">
+<li>In Chrome, open <a href="https://beta.paiflow.xyz">beta.paiflow.xyz</a>. Look at the page for <strong>ten seconds</strong> without scrolling or tapping.</li>
+<li><strong>Say out loud:</strong> what do you think Paiflow does, and who is it for?</li>
+<li>Tap <strong>Build a flow</strong>, then <strong>Create account</strong> (below the sign-in box).</li>
+<li>Tap <strong>Continue with Google</strong> and pick your Google account. On <strong>Complete your signup</strong>, keep or change the <strong>username</strong>, tick the box to accept the <strong>Terms of Service and Privacy Policy</strong>, and tap <strong>Create account</strong>. You land on your dashboard.</li>
+</ol>
+<h3 class="step"><span class="test-id">STEP 2</span> Build the flow on your card (7 minutes)</h3>
+<ol class="steps">
+<li>Read your scenario card <strong>out loud</strong>.</li>
+<li>Tap <strong>NEW FLOW</strong>, name it after your card number (for example <code>C08</code>), and tap <strong>CREATE FLOW</strong>. The builder opens with an example flow.
+<img class="shot" src="../alpha-round-2/mobile-builder.png" alt="The builder on a phone: an On Receive block connected to a Split block"></li>
+<li><strong>To keep your email out of the English Preview</strong>, tap the <strong>envelope</strong> button under <strong>DEPLOY</strong>, set <strong>Notify me</strong> to <strong>Off</strong>, and tap <strong>Done</strong>. Your email still shows briefly in that window and when you sign in with Google.</li>
+<li>Change the flow so it does what your card says. There are no step-by-step instructions on purpose: do it the way that makes sense to you, <strong>by hand</strong> (<strong>Ask AI</strong> isn’t part of this round).</li>
+</ol>
+<p><strong>You’re done when</strong> the sentence in the <strong>English Preview</strong> describes your card: who gets what, in which asset. Tap the small arrow in its bar to open it. The example flow can already be deployed, so a pink <strong>DEPLOY</strong> button on its own doesn’t mean you’re done.</p>
+<p><strong>Hints, only if you’re stuck:</strong></p>
+<ul class="plain">
+<li>Tap a block to open its settings. They open at the bottom of the screen and scroll.</li>
+<li><strong>Every block has its own asset.</strong> Changing one doesn’t change the others, so set each one to match your card.</li>
+<li>To add a block, tap <strong>BLOCKS</strong> on the left edge, then tap the block. Tap the canvas to close the list.</li>
+<li>To connect two blocks, drag from the circle at the bottom of one to the circle at the top of the next.</li>
+<li>To remove a block, open its settings and tap <strong>Delete</strong>.</li>
+<li>If DEPLOY stays grey, the red <strong>Error</strong> button in the English Preview bar says what’s missing.</li>
+</ul>
+<h3 class="step"><span class="test-id">STEP 3</span> Deploy it (3 minutes)</h3>
+<ol class="steps">
+<li>Tap <strong>DEPLOY</strong>. A review page opens. Read it.</li>
+<li><strong>Before you tap DEPLOY TO TESTNET, say out loud:</strong> what do you think will happen? Will anyone receive money at this point?</li>
+<li>Tap <strong>DEPLOY TO TESTNET</strong> and choose <strong>Freighter</strong>.
+<img class="shot" src="../alpha-round-2/mobile-select-wallet.png" alt="The Select Wallet window, with Freighter first in the list"></li>
+<li><strong>First approval: connect.</strong> Freighter first warns <strong>Proceed with caution</strong>, because it can’t check sites on testnet. Check that the site is <code>beta.app.paiflow.xyz</code> and tap <strong>Continue</strong>. Then say what it’s asking and tap <strong>Continue</strong> (or <strong>Connect</strong>). <strong>Switch back to Chrome.</strong></li>
+<li><strong>Second approval: sign.</strong> In Chrome, tap <strong>OPEN FREIGHTER TO SIGN</strong>. The same warning comes first: tap <strong>Continue</strong>. Check it says <strong>Test Net</strong>, say what you think you’re approving, and tap <strong>Continue</strong> (or <strong>Confirm</strong>).
+<img class="shot" src="../alpha-round-2/mobile-open-to-sign.png" alt="The Approve in Freighter window, with the Open Freighter to sign button"></li>
+<li><strong>Switch straight back to Chrome and stay there.</strong> Paiflow can only finish while it’s on your screen, and each request expires after about 3 minutes.</li>
+</ol>
+<div class="checks-block"><ul class="checks">
+<li>Within about half a minute, your flow’s deployment page opens.</li>
+</ul></div>
+<h3 class="step"><span class="test-id">STEP 4</span> Pay it and check (3 minutes)</h3>
+<ol class="steps">
+<li>On the deployment page, scroll down and tap <strong>OPEN TRIGGER PAGE</strong>.</li>
+<li>Enter the amount from your card and tap <strong>CONFIRM AMOUNT</strong>. If you skip this, the page says “Enter a valid amount”.
+<img class="shot" src="../alpha-round-2/mobile-pay.png" alt="The payment page, with the amount filled in and the Confirm amount button below it"></li>
+<li>Tap the <strong>CONNECT WALLET &amp;</strong> button, then <strong>Send with</strong> your Main wallet. You don’t need to connect again.</li>
+<li>Tap <strong>OPEN FREIGHTER TO SIGN</strong> and approve it as before. Freighter can’t show the amount clearly on testnet, so check it on the Paiflow page first. Then <strong>switch straight back to Chrome</strong>. A “Distribution triggered!” message appears.
+<img class="shot" src="../alpha-round-2/mobile-paid.png" alt="The payment page after paying: a Distribution triggered message, with the amount still filled in"></li>
+<li><strong>Pay only once.</strong> That message disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed.</li>
+<li>Tap Chrome’s <strong>Back</strong> to return to the deployment page and look at <strong>Live events</strong> (it can take up to a minute). <strong>Say out loud:</strong> did the money go where your card says? How can you tell?</li>
+</ol>
+<p><strong>Stop recording.</strong></p>
+</section>
+
+<section class="page-break">
+<div class="section-head"><span class="num">3</span><h2>Send it in <small>about 5 minutes</small></h2></div>
+<ol class="steps">
+<li>Upload your recording to <strong>Google Drive</strong> and set sharing to <strong>Anyone with the link → Viewer</strong>.</li>
+<li>Open the survey: <strong><a href="https://forms.gle/zAqqSSCfU8sggbo67">forms.gle/zAqqSSCfU8sggbo67</a></strong>. It asks for:
+<ul class="plain">
+<li>your <strong>name</strong>, your <strong>card number</strong>, and the <strong>Google email you signed in with</strong> (so we can find your account);</li>
+<li>the <strong>link to your recording</strong>;</li>
+<li>the <strong>address of your deployment page</strong> (copy it from Chrome’s address bar), or “none” if you didn’t get that far;</li>
+<li>a few ratings, short questions about how it went, and <strong>your thoughts on Paiflow</strong>. Please mention that you used a phone, and which one.</li>
+</ul></li>
+<li>Press <strong>Submit</strong>.</li>
+</ol>
+<h3>Your reward and referrals</h3>
+<ul class="plain">
+<li><strong>₱200 for testing.</strong> You get it when you submit the survey with a recording link that works. “I got stuck at step 2” counts exactly the same as a perfect run. We’ll reply about it on the message this guide came in.</li>
+<li><strong>₱100 for each friend you refer who finishes the test.</strong> You’re paid only after <strong>your friend</strong> has submitted the survey with a recording link that works. You don’t have to take the test yourself to refer someone.</li>
+</ul>
+<p>To refer someone, send them the sign-up form you used and tell them to put <strong>your full name</strong> under <strong>Who referred you?</strong> That’s how we know to pay you.</p>
+<p><strong>Thank you.</strong> Fifteen minutes of somebody thinking out loud is the most useful thing we get.</p>
+<h2 class="intro">If something goes wrong</h2>
+<div class="trouble">
+<div class="item"><div class="see"><span class="k">You see</span>Freighter says you’re logged out or locked, or shows no request</div><div class="try"><span class="k">Try</span>Unlock it and leave it open. Go back to Chrome and tap <strong>Try again</strong>, or start that step again.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span>Freighter says <strong>Wrong Network</strong></div><div class="try"><span class="k">Try</span>Switch it to <strong>Test Net</strong> (1.3) and try again.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span>Freighter says <strong>Proceed with caution</strong>, or that the transaction doesn’t appear safe</div><div class="try"><span class="k">Try</span>Expected in this test: it can’t check anything on testnet. Continue only if it says <strong>Test Net</strong> and the site is <code>beta.app.paiflow.xyz</code>.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span>“Signing outcome is unknown”</div><div class="try"><span class="k">Try</span>Chrome reloaded the page, so that request can’t finish. Don’t approve it in Freighter. Wait about 3 minutes, tap <strong>CHECK TRANSACTION STATUS</strong> (or <strong>CHECK DEPLOYMENT STATUS</strong>), and start again only when the page says you can.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span>Nothing happens after you approve</div><div class="try"><span class="k">Try</span>Stay on the Chrome page for half a minute. A request that runs out of time clears by itself after about 3 minutes; then try again.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Tap it again only if the balance is still empty after a minute.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span>The payment page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> first — the payment sometimes goes through anyway.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span>Google sign-in brings you back to the start</div><div class="try"><span class="k">Try</span>Try once more with the right Google account. If it keeps failing, say so on the recording and in the survey.</div></div>
+</div>
+<p>Anything else: say it out loud on the recording, then tell us in the survey.</p>
+<p><strong>Not part of this round:</strong> Ask AI, iPhones, USDC, other blocks than the ones your card needs, and the Profile page.</p>
+</section>
+
+</body>
+</html>
