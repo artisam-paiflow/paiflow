@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { friendlyError } from "@/lib/friendly-error";
 import { toastError } from "@/lib/friendly-toast";
+import ConfirmUserChange from "@/components/admin/confirm-user-change";
 
 type AdminUser = {
   id: string;
@@ -16,21 +18,34 @@ type AdminUser = {
   hasPassword: boolean;
 };
 
+/** A change that is only sent once the admin confirms it. */
+type PendingChange = {
+  user: AdminUser;
+  change: { role: "ADMIN" | "USER" } | { isActive: false };
+  trigger: HTMLElement;
+};
+
+// Below `lg` the table has no room for its columns, so each row is a card with
+// its own labels. `lg:contents` removes the wrapper and leaves the grid cell.
+const CELL = "flex min-w-0 flex-col items-start gap-1 lg:contents";
+const CELL_LABEL = "text-label-sm text-on-surface-variant font-mono lg:hidden";
+const SELECT = "admin-input max-lg:min-h-11 max-lg:w-full max-lg:text-[16px]!";
+const ROW_BUTTON =
+  "border-outline-variant/40 text-label-sm text-on-surface-variant hover:border-primary/40 hover:text-on-surface rounded border px-2 py-0.5 font-mono transition-colors max-lg:min-h-11 max-lg:px-4";
+
 export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
   const [users, setUsers] = useState<AdminUser[]>(initial);
   const [showCreate, setShowCreate] = useState(false);
+  const [pending, setPending] = useState<PendingChange | null>(null);
 
-  async function patch(id: string, body: Record<string, unknown>) {
+  /** Sends one change. Resolves to the API's error body, or `null` when it was saved. */
+  async function save(id: string, body: Record<string, unknown>): Promise<unknown> {
     const r = await fetch(`/api/admin/users/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!r.ok) {
-      const b = await r.json().catch(() => ({}));
-      toastError(b, "Failed");
-      return;
-    }
+    if (!r.ok) return r.json().catch(() => ({}));
     toast.success("Updated.");
     setUsers((u) =>
       u.map((x) =>
@@ -47,6 +62,23 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
           : x,
       ),
     );
+    return null;
+  }
+
+  async function patch(id: string, body: Record<string, unknown>) {
+    const failure = await save(id, body);
+    if (failure !== null) toastError(failure, "Failed");
+  }
+
+  async function confirmPending({ user, change }: PendingChange): Promise<string | null> {
+    try {
+      const failure = await save(user.id, change);
+      return failure === null
+        ? null
+        : friendlyError(failure, "The change was not saved. Please try again.").message;
+    } catch {
+      return "The change could not be confirmed. Reload the page to check this account before trying again.";
+    }
   }
 
   async function create(form: FormData) {
@@ -139,7 +171,7 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
       )}
 
       <div className="glass-panel mt-md overflow-x-auto rounded-xl">
-        <div className="bg-surface-container/60 px-md text-label-sm text-on-surface-variant grid grid-cols-[1.5fr_120px_150px_80px_80px_120px_1fr] gap-3 py-2.5 font-mono">
+        <div className="bg-surface-container/60 px-md text-label-sm text-on-surface-variant hidden grid-cols-[1.5fr_120px_150px_80px_80px_120px_1fr] gap-3 py-2.5 font-mono lg:grid">
           <span>USERNAME</span>
           <span>ROLE</span>
           <span>AUDIENCE</span>
@@ -152,74 +184,103 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
           {users.map((u) => (
             <div
               key={u.id}
-              className="px-md text-body-md hover:bg-surface-container-high/40 grid grid-cols-[1.5fr_120px_150px_80px_80px_120px_1fr] items-center gap-3 py-2 transition-colors"
+              className="px-md text-body-md hover:bg-surface-container-high/40 grid grid-cols-2 items-start gap-3 py-4 transition-colors lg:grid-cols-[1.5fr_120px_150px_80px_80px_120px_1fr] lg:items-center lg:py-2"
             >
-              <span className="text-on-surface truncate">{u.username}</span>
+              <span className="text-on-surface col-span-2 font-semibold [overflow-wrap:anywhere] lg:col-span-1 lg:truncate lg:font-normal">
+                {u.username}
+              </span>
               {/* A SANDBOX row is read-only: the select has no matching option,
                   so React would render it as USER and one interaction would
                   silently promote a throwaway account. The PATCH route refuses
                   it too. */}
-              {u.role === "SANDBOX" ? (
-                <span className="text-label-sm border-tertiary/40 text-tertiary inline-flex w-fit rounded border px-1.5 py-0.5 font-mono">
-                  SANDBOX
+              <div className={CELL}>
+                <span className={CELL_LABEL}>ROLE</span>
+                {u.role === "SANDBOX" ? (
+                  <span className="text-label-sm border-tertiary/40 text-tertiary inline-flex w-fit rounded border px-1.5 py-0.5 font-mono">
+                    SANDBOX
+                  </span>
+                ) : (
+                  <select
+                    value={u.role}
+                    aria-label={`Role for ${u.username}`}
+                    onChange={(e) =>
+                      setPending({
+                        user: u,
+                        change: { role: e.target.value as "ADMIN" | "USER" },
+                        trigger: e.currentTarget,
+                      })
+                    }
+                    className={SELECT}
+                  >
+                    <option value="USER">USER</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
+                )}
+              </div>
+              <div className={CELL}>
+                <span className={CELL_LABEL}>AUDIENCE</span>
+                {u.role === "SANDBOX" ? (
+                  <span className="text-label-sm">Sandbox</span>
+                ) : (
+                  <select
+                    value={u.analyticsAudience}
+                    aria-label={`Analytics audience for ${u.username}`}
+                    onChange={(e) => patch(u.id, { analyticsAudience: e.target.value })}
+                    className={SELECT}
+                  >
+                    <option value="UNCLASSIFIED">Unclassified</option>
+                    <option value="INTERNAL">Internal</option>
+                    <option value="EXTERNAL">External</option>
+                  </select>
+                )}
+              </div>
+              <div className={CELL}>
+                <span className={CELL_LABEL}>ACTIVE</span>
+                <span
+                  className={`text-label-sm inline-flex w-fit rounded border px-1.5 py-0.5 font-mono ${
+                    u.isActive
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-outline-variant/40 text-on-surface-variant"
+                  }`}
+                >
+                  {u.isActive ? "YES" : "NO"}
                 </span>
-              ) : (
-                <select
-                  value={u.role}
-                  onChange={(e) => patch(u.id, { role: e.target.value })}
-                  className="admin-input"
+              </div>
+              <div className={CELL}>
+                <span className={CELL_LABEL}>LOCKED</span>
+                <span
+                  className={`text-label-sm inline-flex w-fit rounded border px-1.5 py-0.5 font-mono ${
+                    u.lockedUntil
+                      ? "border-error/40 bg-error-container/30 text-error"
+                      : "border-outline-variant/40 text-on-surface-variant"
+                  }`}
                 >
-                  <option value="USER">USER</option>
-                  <option value="ADMIN">ADMIN</option>
-                </select>
-              )}
-              {u.role === "SANDBOX" ? (
-                <span className="text-label-sm">Sandbox</span>
-              ) : (
-                <select
-                  value={u.analyticsAudience}
-                  aria-label={`Analytics audience for ${u.username}`}
-                  onChange={(e) => patch(u.id, { analyticsAudience: e.target.value })}
-                  className="admin-input"
-                >
-                  <option value="UNCLASSIFIED">Unclassified</option>
-                  <option value="INTERNAL">Internal</option>
-                  <option value="EXTERNAL">External</option>
-                </select>
-              )}
-              <span
-                className={`text-label-sm inline-flex w-fit rounded border px-1.5 py-0.5 font-mono ${
-                  u.isActive
-                    ? "border-primary/30 bg-primary/10 text-primary"
-                    : "border-outline-variant/40 text-on-surface-variant"
-                }`}
-              >
-                {u.isActive ? "YES" : "NO"}
-              </span>
-              <span
-                className={`text-label-sm inline-flex w-fit rounded border px-1.5 py-0.5 font-mono ${
-                  u.lockedUntil
-                    ? "border-error/40 bg-error-container/30 text-error"
-                    : "border-outline-variant/40 text-on-surface-variant"
-                }`}
-              >
-                {u.lockedUntil ? "YES" : "NO"}
-              </span>
-              <span className="text-label-sm text-on-surface-variant font-mono">
-                {new Date(u.createdAt).toLocaleDateString()}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
+                  {u.lockedUntil ? "YES" : "NO"}
+                </span>
+              </div>
+              <div className={CELL}>
+                <span className={CELL_LABEL}>CREATED</span>
+                <span className="text-label-sm text-on-surface-variant font-mono">
+                  {new Date(u.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+              <div className="col-span-2 flex flex-wrap gap-1.5 lg:col-span-1">
                 <button
-                  onClick={() => patch(u.id, { isActive: !u.isActive })}
-                  className="border-outline-variant/40 text-label-sm text-on-surface-variant hover:border-primary/40 hover:text-on-surface rounded border px-2 py-0.5 font-mono transition-colors"
+                  onClick={(e) =>
+                    u.isActive
+                      ? setPending({
+                          user: u,
+                          change: { isActive: false },
+                          trigger: e.currentTarget,
+                        })
+                      : void patch(u.id, { isActive: true })
+                  }
+                  className={ROW_BUTTON}
                 >
                   {u.isActive ? "DEACTIVATE" : "ACTIVATE"}
                 </button>
                 {u.lockedUntil && (
-                  <button
-                    onClick={() => patch(u.id, { unlock: true })}
-                    className="border-outline-variant/40 text-label-sm text-on-surface-variant hover:border-primary/40 hover:text-on-surface rounded border px-2 py-0.5 font-mono transition-colors"
-                  >
+                  <button onClick={() => patch(u.id, { unlock: true })} className={ROW_BUTTON}>
                     UNLOCK
                   </button>
                 )}
@@ -231,7 +292,7 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
                       const pw = prompt("New password (min 12 chars):");
                       if (pw && pw.length >= 12) patch(u.id, { resetPassword: pw });
                     }}
-                    className="border-outline-variant/40 text-label-sm text-on-surface-variant hover:border-primary/40 hover:text-on-surface rounded border px-2 py-0.5 font-mono transition-colors"
+                    className={ROW_BUTTON}
                   >
                     RESET PW
                   </button>
@@ -241,6 +302,28 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
           ))}
         </div>
       </div>
+      {pending && (
+        <ConfirmUserChange
+          title={"role" in pending.change ? "Change this user’s role?" : "Deactivate this user?"}
+          confirmLabel={"role" in pending.change ? "Change role" : "Deactivate"}
+          returnFocusTo={pending.trigger}
+          onConfirm={() => confirmPending(pending)}
+          onClose={() => setPending(null)}
+        >
+          {"role" in pending.change ? (
+            <p>
+              <strong className="text-on-surface font-medium">{pending.user.username}</strong> will
+              change from {pending.user.role} to {pending.change.role}, and will be signed out
+              everywhere.
+            </p>
+          ) : (
+            <p>
+              <strong className="text-on-surface font-medium">{pending.user.username}</strong> will
+              be deactivated: signed out everywhere and unable to sign in until reactivated.
+            </p>
+          )}
+        </ConfirmUserChange>
+      )}
     </>
   );
 }
