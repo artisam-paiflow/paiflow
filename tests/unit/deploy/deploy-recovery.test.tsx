@@ -446,7 +446,10 @@ describe("the extension's account was switched before signing (#1384)", () => {
       f.extension.address = ADDRESS;
       const resume = await screen.findByRole("button", { name: "RESUME DEPLOYMENT" });
       await act(async () => fireEvent.click(resume));
-      await waitFor(() => expect(f.signTransaction).toHaveBeenCalledOnce());
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain("still unknown"),
+      );
+      expect(f.signTransaction).toHaveBeenCalledOnce();
       expect(mocks.fetch.mock.calls.filter(([url]) => url.endsWith("/prepare"))).toHaveLength(1);
     },
   );

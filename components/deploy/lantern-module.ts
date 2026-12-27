@@ -10,7 +10,11 @@ import {
   lanternSignedResponse,
   type LanternProvider,
 } from "@/lib/stellar/lantern-provider";
-import { LanternWalletError, lanternProviderFailure } from "@/lib/stellar/lantern-wallet-error";
+import {
+  LanternWalletError,
+  lanternFailureBeforeRequest,
+  lanternProviderFailure,
+} from "@/lib/stellar/lantern-wallet-error";
 import { assertSignedWalletTransaction } from "@/lib/stellar/wallet-signature";
 import { walletNeverAsked } from "@/lib/wallet-signing-recovery";
 import {
@@ -199,8 +203,7 @@ export class LanternModule implements ModuleInterface {
     } catch (error) {
       const stale = generation !== this.generation;
       if (!stale && this.connection === connection) this.changed();
-      if (!asked)
-        throw walletNeverAsked(new LanternWalletError(lanternProviderFailure(error).code));
+      if (!asked) throw walletNeverAsked(lanternFailureBeforeRequest(error));
       // A lifecycle change during a request is uncertain, even if its late result
       // says rejected. Never release the persisted signing hold for that result.
       if (stale && lanternProviderFailure(error).code === "LANTERN_REJECTED")

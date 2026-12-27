@@ -144,7 +144,10 @@ describe("the extension's account was switched before signing (#1384)", () => {
       expect(button().disabled).toBe(false);
       localStorage.clear();
       await click();
-      await waitFor(() => expect(mocks.hash).toHaveBeenCalledOnce());
+      await waitFor(() => {
+        expect(mocks.hash).toHaveBeenCalledOnce();
+        expect(button().disabled).toBe(false);
+      });
       expect(f.signTransaction).toHaveBeenCalledExactlyOnceWith(
         "unsigned",
         expect.objectContaining({ address: other }),

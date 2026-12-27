@@ -204,7 +204,8 @@ describe("the extension's account was switched before signing (#1384)", () => {
       expect(readHostedRecovery(key)?.phase).toBe("prepared");
       f.extension.address = payer.publicKey();
       fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
-      await waitFor(() => expect(submissions).toHaveLength(1));
+      await screen.findByText(/^Payment submitted/);
+      expect(submissions).toHaveLength(1);
       expect(f.signTransaction).toHaveBeenCalledOnce();
     },
   );

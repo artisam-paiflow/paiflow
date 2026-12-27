@@ -11,6 +11,7 @@ import type { WalletKit } from "@/components/deploy/wallet-kit";
 import { LanternModule } from "@/components/deploy/lantern-module";
 import { connectSelectedWallet } from "@/components/deploy/selected-wallet-connection";
 import { selectWallet } from "@/components/deploy/select-wallet";
+import { friendlyError } from "@/lib/friendly-error";
 import { signWithRecovery, type SigningAttempt } from "@/lib/wallet-signing-recovery";
 
 // The real connection and Lantern module over made-up extensions; not real-wallet acceptance.
@@ -186,9 +187,13 @@ describe.each(wallets)("%s account changes around signing (#1384)", (id) => {
     const outcome = f.run(connection).catch((error: Error) => error);
     await vi.waitFor(() => expect(f.read).toHaveBeenCalledTimes(2));
     await vi.advanceTimersByTimeAsync(5_000);
-    expect((await outcome) as Error).toMatchObject({
-      message: expect.stringMatching(/didn’t confirm its account.*No signature was requested/),
-    });
+    // The screens show either the error's own message or its friendly text.
+    const text =
+      id === "lantern"
+        ? "Lantern didn’t confirm its account. Unlock it and connect again. No signature was requested."
+        : "Freighter didn’t confirm its account. Unlock it and try again, or connect again. No signature was requested.";
+    const error = (await outcome) as Error;
+    expect([error.message, friendlyError(error).message]).toEqual([text, text]);
     expect(f.save).not.toHaveBeenCalled();
     expect(f.sign).not.toHaveBeenCalled();
   });
@@ -239,4 +244,53 @@ it("releases the record when only Lantern's own last check sees the change", asy
   await expect(f.run(connection)).rejects.toMatchObject({ code: "LANTERN_WRONG_ACCOUNT" });
   expect(f.sign).not.toHaveBeenCalled();
   expect(f.record()).toBeNull();
+});
+
+it.each([
+  ["timeout", "Lantern didn’t confirm its account. Unlock it and connect again."],
+  ["connection_lost", "Lantern didn’t confirm its account. Unlock it and connect again."],
+  ["internal", "Lantern didn’t confirm its account. Unlock it and connect again."],
+  ["user_rejected", "Lantern didn’t confirm its account. Unlock it and connect again."],
+  [
+    "not_allowed",
+    "Connect Lantern on TESTNET, or enable websites in Lantern Settings, then reconnect.",
+  ],
+  [
+    "account_mismatch",
+    "The Lantern account changed. Reconnect the intended account before signing.",
+  ],
+])("says no signature was requested when Lantern's last check fails: %s", async (code, reason) => {
+  const f = fixture("lantern");
+  const connection = await f.connect();
+  f.onSave(() => f.read.mockImplementationOnce(f.answer).mockRejectedValue({ code }));
+  const error = (await f.run(connection).catch((e: unknown) => e)) as Error;
+  const text = `${reason} No signature was requested.`;
+  expect([error.message, friendlyError(error).message]).toEqual([text, text]);
+  expect(f.sign).not.toHaveBeenCalled();
+  expect(f.record()).toBeNull();
+});
+
+it.each([
+  ["timeout", /outcome is unknown; check the transaction status/],
+  ["connection_lost", /outcome is unknown; check the transaction status/],
+  ["internal", /Check any pending transaction before signing again/],
+])("still calls the outcome unknown once Lantern was asked: %s", async (code, text) => {
+  for (const failing of ["request", "read after signing"]) {
+    const f = fixture("lantern");
+    const connection = await f.connect();
+    if (failing === "request") f.sign.mockRejectedValue({ code });
+    else {
+      const signed = f.sign.getMockImplementation()!;
+      f.sign.mockImplementation(async (xdr) => {
+        f.read.mockRejectedValue({ code });
+        return signed(xdr);
+      });
+    }
+    const error = (await f.run(connection).catch((e: unknown) => e)) as Error;
+    expect(error.message).toMatch(text);
+    expect(friendlyError(error).message).toMatch(text);
+    expect(`${error.message} ${friendlyError(error).message}`).not.toContain("No signature");
+    expect(f.sign).toHaveBeenCalledOnce();
+    expect(f.record()).toMatchObject({ phase: "signing" });
+  }
 });

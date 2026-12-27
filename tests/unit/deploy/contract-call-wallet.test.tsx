@@ -725,7 +725,10 @@ describe("the extension's account was switched before signing (#1384)", () => {
       // Each try prepares again, so the other account may go on from here.
       localStorage.clear();
       fireEvent.click(run());
-      await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+      await waitFor(() => {
+        expect(submit).toHaveBeenCalledOnce();
+        expect(run().disabled).toBe(false);
+      });
       expect(f.signTransaction).toHaveBeenCalledExactlyOnceWith(
         "unsigned",
         expect.objectContaining({ address: other }),

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Keypair, Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import axe from "axe-core";
+import { toast } from "sonner";
 import { FlowGraphSchema } from "@/lib/flows/schema";
 import { flowToPipeline } from "@/lib/flows/to-params";
 import { InstanceCompiledTermsSchema } from "@/lib/flow-instances/compiled-review-schema";
@@ -235,7 +236,9 @@ describe("the extension's account was switched before signing (#1384)", () => {
       expect(readInstanceRecovery(key)?.phase).toBe("prepared");
       f.extension.address = payer.publicKey();
       await click("Sign and submit reviewed instance");
-      await waitFor(() => expect(readInstanceRecovery(key)?.phase).toBe("submitted"));
+      // Let the submission finish, or its last save reaches the next test.
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(readInstanceRecovery(key)?.phase).toBe("submitted");
       expect(f.signTransaction).toHaveBeenCalledOnce();
     },
   );

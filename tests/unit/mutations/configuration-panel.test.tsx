@@ -2,6 +2,7 @@ import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
+import { toast } from "sonner";
 import { Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import type { Deployment } from "@prisma/client";
 import ConfigurationPanel from "@/components/deploy/configuration-panel";
@@ -319,7 +320,9 @@ describe("the extension's account was switched before signing (#1384)", () => {
       expect(readConfigurationRecovery(key)?.phase).toBe("prepared");
       f.extension.address = admin.publicKey();
       await click("Sign exact update");
-      await waitFor(() => expect(controlState).toBe("SUBMITTING"));
+      // Let the submission finish, or its last save reaches the next test.
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(controlState).toBe("SUBMITTING");
       expect(f.signTransaction).toHaveBeenCalledOnce();
     },
   );

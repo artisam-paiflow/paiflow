@@ -26,11 +26,17 @@ export const LANTERN_WALLET_MESSAGES = {
 export type LanternWalletErrorCode = keyof typeof LANTERN_WALLET_MESSAGES;
 
 export class LanternWalletError extends Error {
-  constructor(readonly code: LanternWalletErrorCode) {
+  constructor(
+    readonly code: LanternWalletErrorCode,
+    /** What to show instead of the code's usual text. */
+    readonly userMessage: string = LANTERN_WALLET_MESSAGES[code],
+  ) {
     // Use the familiar refusal wording so existing cancellation analytics keep
     // classifying it without trusting provider messages or widening regexes.
     super(
-      code === "LANTERN_REJECTED" ? "User rejected Lantern request" : LANTERN_WALLET_MESSAGES[code],
+      code === "LANTERN_REJECTED" && userMessage === LANTERN_WALLET_MESSAGES[code]
+        ? "User rejected Lantern request"
+        : userMessage,
     );
     this.name = "LanternWalletError";
   }
@@ -67,4 +73,26 @@ export function lanternProviderFailure(error: unknown): LanternWalletError {
   } catch {
     return new LanternWalletError("LANTERN_REQUEST_FAILED");
   }
+}
+
+/** Codes whose usual text already fits a wallet that was not asked to sign anything. */
+const CLEAR_BEFORE_REQUEST: readonly LanternWalletErrorCode[] = [
+  "LANTERN_WRONG_ACCOUNT",
+  "LANTERN_WRONG_NETWORK",
+  "LANTERN_NOT_ALLOWED",
+  "LANTERN_UNAVAILABLE",
+  "LANTERN_TESTNET_ONLY",
+  "LANTERN_UNSUPPORTED",
+];
+
+/**
+ * A new error for a failure before Lantern was asked to sign. The code stays, but the text never
+ * calls the outcome unknown. A failed read ends Lantern's grant, so the way on is to reconnect.
+ */
+export function lanternFailureBeforeRequest(error: unknown): LanternWalletError {
+  const { code } = lanternProviderFailure(error);
+  const reason = CLEAR_BEFORE_REQUEST.includes(code)
+    ? LANTERN_WALLET_MESSAGES[code]
+    : "Lantern didn’t confirm its account. Unlock it and connect again.";
+  return new LanternWalletError(code, `${reason} No signature was requested.`);
 }

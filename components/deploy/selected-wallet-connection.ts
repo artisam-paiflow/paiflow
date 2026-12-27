@@ -1,5 +1,8 @@
 import { toast } from "sonner";
-import { LanternWalletError } from "@/lib/stellar/lantern-wallet-error";
+import {
+  LanternWalletError,
+  lanternFailureBeforeRequest,
+} from "@/lib/stellar/lantern-wallet-error";
 import { isExplicitSigningRejection, walletNeverAsked } from "@/lib/wallet-signing-recovery";
 import type { WalletKit } from "./wallet-kit";
 import { selectWallet } from "./select-wallet";
@@ -95,13 +98,6 @@ async function connectMobileWallet(shared: WalletKit, network: Network, signal: 
 const ACCOUNT_CHANGED = "Wallet account changed. Connect again to continue.";
 // Freighter gives up after two 2-second waits of its own. Lantern has no limit.
 const ACCOUNT_READ_TIMEOUT_MS = 5_000;
-/** Lantern failures whose own wording fits a wallet that was not asked to sign anything. */
-const CLEAR_LANTERN_FAILURES: readonly string[] = [
-  "LANTERN_WRONG_ACCOUNT",
-  "LANTERN_WRONG_NETWORK",
-  "LANTERN_NOT_ALLOWED",
-  "LANTERN_UNAVAILABLE",
-];
 
 /** Before a signing request only: ask, without a prompt, whether the extension still uses it. */
 async function assertCurrentAccount(shared: WalletKit, walletId: string, address: string) {
@@ -116,8 +112,7 @@ async function assertCurrentAccount(shared: WalletKit, walletId: string, address
       }),
     ]);
   } catch (error) {
-    if (error instanceof LanternWalletError && CLEAR_LANTERN_FAILURES.includes(error.code))
-      throw error;
+    if (walletId === "lantern") throw lanternFailureBeforeRequest(error);
     throw new Error(
       `${walletName(walletId)} didn’t confirm its account. Unlock it and try again, or connect ` +
         "again. No signature was requested.",
