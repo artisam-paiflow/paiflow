@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
 import ConfirmUserChange from "@/components/admin/confirm-user-change";
+import ResetUserPassword from "@/components/admin/reset-user-password";
 
 type AdminUser = {
   id: string;
@@ -24,6 +25,8 @@ type PendingChange = {
   trigger: HTMLElement;
 };
 
+type PendingReset = { user: AdminUser; trigger: HTMLElement };
+
 // Below `lg` the table has no room for its columns, so each row is a card with
 // its own labels. `lg:contents` removes the wrapper and leaves the grid cell.
 const CELL = "flex min-w-0 flex-col items-start gap-1 lg:contents";
@@ -34,11 +37,24 @@ const ROW_BUTTON =
 
 const OUTCOME_UNKNOWN =
   "The change could not be confirmed. Reload the page to check this account before trying again.";
+// Reloading can't show whether a password changed.
+const RESET_OUTCOME_UNKNOWN =
+  "The reset could not be confirmed, so the password may or may not have changed. It is safe to try again with the same password.";
+// Admins' own reset ends their session, so a retry would only be refused.
+const OWN_RESET_OUTCOME_UNKNOWN =
+  "The reset could not be confirmed. You may already be signed out. Reload the page; if you’re asked to sign in, try the new password first.";
 
-export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
+export default function AdminUserList({
+  initial,
+  currentUserId,
+}: {
+  initial: AdminUser[];
+  currentUserId: string;
+}) {
   const [users, setUsers] = useState<AdminUser[]>(initial);
   const [showCreate, setShowCreate] = useState(false);
   const [pending, setPending] = useState<PendingChange | null>(null);
+  const [resetting, setResetting] = useState<PendingReset | null>(null);
 
   /** Sends one change. Resolves to the API's error body, or `null` when it was saved. */
   async function save(id: string, body: Record<string, unknown>): Promise<unknown> {
@@ -72,17 +88,43 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
     if (failure !== null) toastError(failure, "Failed");
   }
 
-  async function confirmPending({ user, change }: PendingChange): Promise<string | null> {
+  /**
+   * For a dialog: resolves to the message to show, or `null` when it was saved.
+   * With `closeIfSignedOut`, a 401 also resolves to `null`; the caller leaves the page.
+   */
+  async function saveConfirmed(
+    id: string,
+    body: Record<string, unknown>,
+    outcomeUnknown: string,
+    closeIfSignedOut = false,
+  ): Promise<string | null> {
     try {
-      const failure = await save(user.id, change);
+      const failure = await save(id, body);
       if (failure === null) return null;
       // Only the API's own error body is an answer. A proxy's 502 or 504 can
       // arrive after the change was committed.
-      const message = (failure as { error?: { message?: unknown } }).error?.message;
-      return typeof message === "string" && message ? message : OUTCOME_UNKNOWN;
+      const error = (failure as { error?: { code?: unknown; message?: unknown } }).error;
+      if (closeIfSignedOut && error?.code === "UNAUTHENTICATED") return null;
+      const message = error?.message;
+      return typeof message === "string" && message ? message : outcomeUnknown;
     } catch {
-      return OUTCOME_UNKNOWN;
+      return outcomeUnknown;
     }
+  }
+
+  async function resetPassword(id: string, password: string): Promise<string | null> {
+    const isSelf = id === currentUserId;
+    const failure = await saveConfirmed(
+      id,
+      { resetPassword: password },
+      isSelf ? OWN_RESET_OUTCOME_UNKNOWN : RESET_OUTCOME_UNKNOWN,
+      isSelf,
+    );
+    // This session has ended too. This route clears the cookie on the way to /login.
+    if (failure === null && isSelf) {
+      window.location.href = "/api/auth/stale-session";
+    }
+    return failure;
   }
 
   async function create(form: FormData) {
@@ -292,10 +334,7 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
                     sentinel with a working credential — see lib/sandbox.ts. */}
                 {u.role !== "SANDBOX" && u.hasPassword && (
                   <button
-                    onClick={() => {
-                      const pw = prompt("New password (min 12 chars):");
-                      if (pw && pw.length >= 12) patch(u.id, { resetPassword: pw });
-                    }}
+                    onClick={(e) => setResetting({ user: u, trigger: e.currentTarget })}
                     className={ROW_BUTTON}
                   >
                     RESET PW
@@ -311,14 +350,14 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
           title={"role" in pending.change ? "Change this user’s role?" : "Deactivate this user?"}
           confirmLabel={"role" in pending.change ? "Change role" : "Deactivate"}
           returnFocusTo={pending.trigger}
-          onConfirm={() => confirmPending(pending)}
+          onConfirm={() => saveConfirmed(pending.user.id, pending.change, OUTCOME_UNKNOWN)}
           onClose={() => setPending(null)}
         >
           {"role" in pending.change ? (
             <p>
               <strong className="text-on-surface font-medium">{pending.user.username}</strong> will
               change from {pending.user.role} to {pending.change.role}, and will be signed out
-              everywhere.
+              everywhere{pending.user.id === currentUserId && ", including here"}.
             </p>
           ) : (
             <p>
@@ -327,6 +366,15 @@ export default function AdminUserList({ initial }: { initial: AdminUser[] }) {
             </p>
           )}
         </ConfirmUserChange>
+      )}
+      {resetting && (
+        <ResetUserPassword
+          username={resetting.user.username}
+          isSelf={resetting.user.id === currentUserId}
+          returnFocusTo={resetting.trigger}
+          onConfirm={(password) => resetPassword(resetting.user.id, password)}
+          onClose={() => setResetting(null)}
+        />
       )}
     </>
   );
