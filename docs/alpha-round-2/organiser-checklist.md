@@ -10,6 +10,9 @@ Files:
 
 - [`guide.md`](guide.md) and the PDF rendered from
   [`../pdf/alpha-round-2-guide.html`](../pdf/alpha-round-2-guide.html) — what testers follow.
+- [`guide-mobile.md`](guide-mobile.md) and
+  [`../pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) — the Android phone
+  version. **Draft: not for testers yet** (see [Android phone testers](#android-phone-testers)).
 - [`scenario-cards.md`](scenario-cards.md) — 50 cards, one per tester;
   [`scenario-cards.json`](scenario-cards.json) — answer key.
 - [`survey.md`](survey.md) — the Google Form spec;
@@ -55,6 +58,23 @@ Files:
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
       PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
       can be counted. #808 itself is still open.
+
+## Android phone testers
+
+Phones aren't open to testers until every box here is ticked. iPhones aren't part of this round.
+
+- [x] **XLM-only card C09 on a phone** (done 27 December 2026, staging `761a38d`, Android 16, Chrome 159,
+      Freighter 1.33.30): built, deployed and paid on the phone. Deployment
+      `794865fb-1ccc-46c6-bb4f-e3c1ca4598aa`; 20 XLM paid out exactly 14 and 6. It was driven by someone who
+      knows the steps, with existing recipient accounts.
+- [ ] The fixes for connecting while Freighter is starting (#1356) and for the payment page on phones (#1387)
+      are on staging. Then recheck step 4 of the phone guide and add its screenshots.
+- [ ] Follow Part 1 of the phone guide on a phone. Its Freighter steps come from the app's source, not from a
+      run, because Freighter's screens can't be captured.
+- [ ] One new tester finishes the phone guide without help.
+
+Send phone testers only **split cards, C08–C21**. They reuse the example flow's blocks. Adding and connecting
+blocks by touch, which the other cards need, hasn't been tried on a phone.
 
 ## How a tester joins
 

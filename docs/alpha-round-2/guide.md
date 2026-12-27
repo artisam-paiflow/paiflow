@@ -41,7 +41,7 @@ Every tester has a different one. You'll build a flow that does what your card s
 ## What you need
 
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
-  **Brave**, **Edge**, etc. (Freighter doesn't work in Safari or on phones.)
+  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones.)
 - A **Google account** to sign in with.
 - Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
@@ -177,9 +177,10 @@ mean you're done.
 
 **Hints, only if you're stuck:**
 
-- Click a block to open its settings. Blocks can be dragged in from the left, connected by dragging
-  from one block's edge to another, and removed with **Delete**.
-- Every block has an **asset** — check that each one matches your card.
+- Click a block to open its settings. Click a block in the **Blocks** panel on the left to add it,
+  connect blocks by dragging from one block's edge to another, and remove one with **Delete**.
+- Every block has its own **asset**, and changing one doesn't change the others. Check that each one
+  matches your card.
 - If DEPLOY stays grey, the red **Errors** button in the English Preview bar lists what's missing.
 
 ### Step 3 — Deploy it (3 minutes)
@@ -200,8 +201,8 @@ mean you're done.
 2. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
    and approve with **Main** in Freighter.
 3. Go back to the deployment page and watch **Live events** (it can take up to a minute).
-   **Pay only once.** The trigger page clears itself after a payment, so an empty form doesn't mean
-   it failed. Check **Live events** before you try again.
+   **Pay only once.** The result message on the trigger page disappears after a few seconds and your
+   amount stays filled in. That doesn't mean it failed. Check **Live events** before you try again.
 4. **Say out loud:** did the money go where your card says? How can you tell? You can also switch
    Freighter between accounts to look at the balances.
 
