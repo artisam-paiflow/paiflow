@@ -5,6 +5,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix the password reset form, which did nothing when submitted (#1371). The page
+  was built ahead of time, so its scripts had no nonce and the Content Security
+  Policy blocked them all. Every page, including the 404 page, now renders per
+  request, and a test fails if a page could be prerendered again.
+
 - A deploy that expires before it is signed no longer leaves the deploy page stuck on
   "Deploying…" in that browser (#1362). `tx-status` can now answer `EXPIRED` for a
   deploy, with the same on-chain proof as payments (#1357), and the page then says
