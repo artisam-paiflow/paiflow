@@ -116,7 +116,9 @@ describe("dashboard flow views", () => {
     );
     render(await Dashboard({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText("1 ACTIVE OF 2 SHOWN")).toBeTruthy();
-    expect(screen.getByRole("cell", { name: /RETIRING/ })).toBeTruthy();
+    // Once in the visible badge, which is hidden from screen readers, and once as text for them.
+    const retiring = screen.getAllByText("RETIRING");
+    expect(retiring.map((e) => e.closest('[aria-hidden="true"]') !== null)).toEqual([true, false]);
   });
 
   it("gives a screen reader every value of a deployment, and its link only once", async () => {

@@ -270,7 +270,7 @@ export default async function Dashboard({
                     return (
                       <tr
                         key={d.id}
-                        className="group hover:bg-surface-container-high/40 max-lg:px-md transition-colors max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-3 max-lg:py-3 sm:max-lg:grid-cols-4"
+                        className="group hover:bg-surface-container-high/40 max-lg:px-md transition-colors max-lg:grid max-lg:grid-cols-[3fr_2fr] max-lg:gap-x-3 max-lg:py-3 sm:max-lg:grid-cols-[4fr_3fr_3fr_3fr]"
                       >
                         <td className="px-md py-0 max-lg:col-span-full max-lg:p-0">
                           <Link
