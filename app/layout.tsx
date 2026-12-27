@@ -47,6 +47,14 @@ const symbols = localFont({
   display: "block",
 });
 
+/**
+ * Render every page per request. The CSP in middleware.ts only runs scripts
+ * carrying that request's nonce, and a page built ahead of time has none: the
+ * browser blocks all its scripts and it silently does nothing (#1371). Set here,
+ * not per page, so new pages, `"use client"` pages and the 404 page inherit it.
+ */
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Paiflow — Zaps for Payments on Stellar",
   description:
@@ -67,7 +75,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             theme="dark"
             position="top-right"
             toastOptions={{
-              className: "font-body",
+              // Sonner fixes an expanded toast's height when it opens, so opened details would spill out.
+              className: "font-body data-[expanded=true]:h-auto!",
             }}
           />
         </SessionProvider>

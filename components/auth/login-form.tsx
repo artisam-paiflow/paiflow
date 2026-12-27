@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { safeReturnPath } from "@/lib/safe-return-path";
+import { forgetSavedWallets } from "@/components/deploy/saved-wallet";
 import GoogleButton from "@/components/auth/google-button";
 
 // Keyed by the `reason` query param. A lookup rather than the param itself, so
@@ -28,6 +29,10 @@ export default function LoginForm({
   authOrigin?: string;
 }) {
   const notice = reason && Object.hasOwn(NOTICES, reason) ? NOTICES[reason] : undefined;
+  // The server ended this session, so no page here had the chance to forget the wallet.
+  useEffect(() => {
+    if (reason === "session-ended") forgetSavedWallets();
+  }, [reason]);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 

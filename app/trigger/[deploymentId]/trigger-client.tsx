@@ -2,13 +2,17 @@
 
 import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
+import { readPaymentAmount, type PaymentAmount } from "@/components/deploy/payment-amount.utils";
 import { TriggerButton } from "@/components/deploy/trigger-button";
 import TrustlineWarnings from "@/components/deploy/trustline-warnings";
-import { tokenAmountToStroops } from "@/lib/flows/schema";
 import type { InboundRequirement } from "@/lib/flows/inbound-amount";
 import { formatStroops } from "@/lib/utils";
 import { track } from "@/lib/analytics/client";
 import type { TrustlineCheck } from "@/lib/stellar/trustline-check";
+
+function isBelow({ stroops }: PaymentAmount, minimum: bigint | null): boolean {
+  return minimum !== null && stroops !== null && BigInt(stroops) < minimum;
+}
 
 export default function TriggerClient({
   deploymentId,
@@ -37,11 +41,9 @@ export default function TriggerClient({
   const [amount, setAmount] = useState(lockedAmount);
   const [amountSet, setAmountSet] = useState(locked);
 
+  const reading = readPaymentAmount(amount);
   const minStroops = requirement.kind === "minimum" ? BigInt(requirement.stroops) : null;
-  const belowMinimum =
-    minStroops !== null &&
-    /^\d+(\.\d+)?$/.test(amount) &&
-    BigInt(tokenAmountToStroops(amount)) < minStroops;
+  const belowMinimum = isBelow(reading, minStroops);
 
   useEffect(() => {
     track("trigger_page_viewed", { deployment_id: deploymentId });
@@ -52,11 +54,13 @@ export default function TriggerClient({
     if (locked) return;
     const params = new URLSearchParams(window.location.search);
     const urlAmount = params.get("amount");
-    if (urlAmount && /^\d+(\.\d+)?$/.test(urlAmount) && urlAmount !== "0") {
-      setAmount(urlAmount);
-      setAmountSet(true);
-    }
-  }, [locked]);
+    if (!urlAmount) return;
+    // A link's amount follows the same rules as a typed one: one that can't be
+    // paid, or is under the minimum, is shown as it came and never confirmed.
+    const linked = readPaymentAmount(urlAmount);
+    setAmount(urlAmount);
+    setAmountSet(linked.payable && !isBelow(linked, minStroops));
+  }, [locked, minStroops]);
 
   async function copy(text: string) {
     try {
@@ -100,28 +104,44 @@ export default function TriggerClient({
           </div>
 
           <div>
-            <div className="text-label-sm text-on-surface-variant font-mono uppercase">
+            <div
+              id="amount-label"
+              className="text-label-sm text-on-surface-variant font-mono uppercase"
+            >
               Amount {assetLabel ? `(${assetLabel})` : ""}
             </div>
             <input
               className="input mt-1 w-full"
+              // No inputMode: "decimal" gives comma regions an iPhone keypad with no dot.
               type="text"
-              inputMode="decimal"
+              aria-labelledby="amount-label"
               placeholder="e.g. 5"
               value={amount}
               onChange={(e) => {
-                setAmount(e.target.value.replace(/[^0-9.]/g, ""));
-                setAmountSet(false);
-              }}
-              onBlur={(e) => {
-                setAmount(e.target.value.replace(/[^0-9.]/g, ""));
+                setAmount(e.target.value);
                 setAmountSet(false);
               }}
               readOnly={locked}
               disabled={amountSet && !locked}
-              aria-describedby={locked || minStroops !== null ? "amount-note" : undefined}
+              aria-invalid={reading.error ? true : undefined}
+              aria-describedby={
+                [
+                  reading.error ? "amount-error" : null,
+                  locked || minStroops !== null ? "amount-note" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               data-testid="trigger-amount"
             />
+            <p
+              id="amount-error"
+              aria-live="polite"
+              className={reading.error ? "text-label-sm text-error mt-1 font-mono" : "sr-only"}
+              data-testid="amount-error"
+            >
+              {reading.error ?? ""}
+            </p>
             {locked ? (
               <p
                 id="amount-note"
@@ -155,18 +175,14 @@ export default function TriggerClient({
             )}
           </div>
 
-          {!amountSet &&
-            !belowMinimum &&
-            amount &&
-            /^\d+(\.\d+)?$/.test(amount) &&
-            amount !== "0" && (
-              <button
-                onClick={() => setAmountSet(true)}
-                className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 w-full rounded border px-3 py-1.5 font-mono text-xs transition-colors"
-              >
-                CONFIRM AMOUNT
-              </button>
-            )}
+          {!amountSet && !belowMinimum && reading.payable && (
+            <button
+              onClick={() => setAmountSet(true)}
+              className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 w-full rounded border px-3 py-1.5 font-mono text-xs transition-colors"
+            >
+              CONFIRM AMOUNT
+            </button>
+          )}
 
           {trustlineCheck && (
             <Suspense fallback={null}>
@@ -177,7 +193,7 @@ export default function TriggerClient({
           <TriggerButton
             deploymentId={deploymentId}
             network={network}
-            amount={locked ? requirement.stroops : amountSet ? tokenAmountToStroops(amount) : ""}
+            amount={locked ? requirement.stroops : amountSet ? (reading.stroops ?? "") : ""}
             isDeposit={isDeposit}
           />
         </div>

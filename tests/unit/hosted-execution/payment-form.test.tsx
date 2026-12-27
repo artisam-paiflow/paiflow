@@ -4,7 +4,13 @@ import { Keypair, Networks, TransactionBuilder, type Transaction } from "@stella
 import axe from "axe-core";
 import { createHostedOwnershipChallenge } from "@/lib/stellar/hosted-ownership";
 import HostedPaymentForm from "@/components/deploy/hosted-payment-form";
+import {
+  forgetSavedWallets,
+  rememberConnection,
+  saveWallet,
+} from "@/components/deploy/saved-wallet";
 import { hostedRecoveryStorageKey, readHostedRecovery } from "@/lib/hosted-execution/form";
+import { extensionFixture } from "../deploy/extension-fixture";
 import {
   alice,
   bob,
@@ -20,7 +26,7 @@ vi.mock("@/components/deploy/wallet-kit", () => ({ getWalletKit: vi.fn(async () 
 vi.mock("@/components/deploy/selected-wallet-connection", () => ({
   connectSelectedWallet: wallet.connect,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn() } }));
 
 const key = hostedRecoveryStorageKey(deploymentId, "testnet");
 let serial: number;
@@ -48,6 +54,7 @@ beforeEach(() => {
   wallet.connect.mockResolvedValue({
     address: payer.publicKey(),
     walletId: "fixture",
+    assertUsable: () => {},
     signTransaction: wallet.sign,
   });
   wallet.sign.mockImplementation(async (xdr: string) => {
@@ -133,7 +140,108 @@ async function enter(recipient = alice, waitForReview = true) {
   fireEvent.click(screen.getByRole("button", { name: "Prepare payment" }));
   if (waitForReview) await screen.findByRole("region", { name: "Review payment" });
 }
+describe("a connection that ended while the form held it (#1370)", () => {
+  it("asks to connect again after a reconnect was refused, without a false signing record", async () => {
+    const f = extensionFixture("freighter", payer.publicKey(), (xdr) => wallet.sign(xdr));
+    wallet.connect.mockImplementation(f.connect);
+    render(form());
+    await enter();
+    f.signTransaction.mockClear();
+    f.extension.address = bob;
+    fireEvent.click(screen.getByRole("button", { name: /connect wallet/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Only the account");
+    f.extension.address = payer.publicKey();
+    fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("Connect your wallet again"),
+    );
+    expect(f.signTransaction).not.toHaveBeenCalled();
+    expect(readHostedRecovery(key)?.phase).toBe("prepared");
+  });
+  it("drops the connection when the changed account is declined", async () => {
+    const f = extensionFixture("freighter", payer.publicKey(), (xdr) => wallet.sign(xdr));
+    wallet.connect.mockImplementation(f.connect);
+    render(form());
+    await screen.findByLabelText("Payment amount");
+    fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
+    await screen.findByText(`Payer: ${payer.publicKey()}`);
+    f.extension.address = bob;
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect wallet" }));
+    await screen.findByRole("dialog", { name: "Freighter account changed" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("button", { name: "Connect wallet" })).toBeTruthy();
+    expect(screen.queryByText(/^Payer:/)).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Prepare payment" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+  it("stops before recording anything when Lantern's grant changed", async () => {
+    const f = extensionFixture("lantern", payer.publicKey(), (xdr) => wallet.sign(xdr));
+    wallet.connect.mockImplementation(f.connect);
+    render(form());
+    await enter();
+    f.signTransaction.mockClear();
+    f.extension.generation++;
+    fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Connect again to continue");
+    expect(f.signTransaction).not.toHaveBeenCalled();
+    expect(readHostedRecovery(key)?.phase).toBe("prepared");
+  });
+});
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and pays after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, payer.publicKey(), (xdr) => wallet.sign(xdr));
+      wallet.connect.mockImplementation(f.connect);
+      render(form());
+      await enter();
+      f.signTransaction.mockClear();
+      f.extension.address = bob;
+      fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(readHostedRecovery(key)?.phase).toBe("prepared");
+      f.extension.address = payer.publicKey();
+      fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+      await screen.findByText(/^Payment submitted/);
+      expect(submissions).toHaveLength(1);
+      expect(f.signTransaction).toHaveBeenCalledOnce();
+    },
+  );
+});
 describe("wallet-only hosted execution fixture", () => {
+  // #1370
+  it("stops at the next step when its wallet was forgotten in another tab", async () => {
+    const saved = { walletId: "freighter", address: payer.publicKey() };
+    saveWallet("testnet", saved);
+    wallet.connect.mockImplementation(async () =>
+      rememberConnection(
+        {
+          address: payer.publicKey(),
+          walletId: "freighter",
+          assertUsable: () => {},
+          signTransaction: wallet.sign,
+        },
+        "testnet",
+        saved,
+      ),
+    );
+    render(form());
+    await enter();
+    expect(wallet.connect.mock.calls[0]![3]).toEqual({ shown: saved, required: undefined });
+    wallet.sign.mockClear();
+    // No storage event yet: the action itself has to look.
+    localStorage.removeItem("paiflow_mobile_wallet:testnet");
+    fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Connect your wallet again");
+    expect(wallet.sign).not.toHaveBeenCalled();
+    // Reconnecting for this prepared payment only accepts its original payer.
+    fireEvent.click(screen.getByRole("button", { name: /connect wallet/i }));
+    await waitFor(() => expect(wallet.connect).toHaveBeenCalledTimes(2));
+    expect(wallet.connect.mock.calls[1]![3]).toMatchObject({ required: payer.publicKey() });
+    forgetSavedWallets();
+  });
   it("rejects a confirmed immutable minimum shortfall before proof, persistence or preparation", async () => {
     const originalFetch = fetcher.getMockImplementation()!;
     fetcher.mockImplementation(async (url: string, options?: RequestInit) =>

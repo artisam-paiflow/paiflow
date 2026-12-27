@@ -1,4 +1,5 @@
 import { findMobileWallet } from "./mobile-wallet-registry";
+import { UNNAMED_WALLET_CONNECT } from "./saved-wallet";
 import { isLiveSession, stellarChainId } from "./wallet-connect-config";
 
 export type MobileWalletSession = { topic: string; walletId: string; address: string };
@@ -21,7 +22,7 @@ export function approvedMobileSession(
     typeof value.topic !== "string" ||
     typeof value.address !== "string" ||
     typeof value.walletId !== "string" ||
-    !findMobileWallet(value.walletId)
+    (value.walletId !== UNNAMED_WALLET_CONNECT && !findMobileWallet(value.walletId))
   )
     return null;
   if (

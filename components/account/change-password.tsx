@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
+import { forgetSavedWallets } from "@/components/deploy/saved-wallet";
 
 export default function ChangePassword() {
   const [busy, setBusy] = useState(false);
@@ -23,6 +24,7 @@ export default function ChangePassword() {
       toastError(b, "Failed");
       return;
     }
+    forgetSavedWallets();
     // The server has already ended this session along with every other one.
     // The cookie still has to go before /login: middleware reads it as signed
     // in and would bounce the visit to /dashboard. `redirect: false` and a path

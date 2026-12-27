@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { mobileWalletLink } from "./mobile-wallet-links";
 import { findMobileWallet, mobilePickerWallets } from "./mobile-wallet-registry";
 import { isPairingFresh, pairingExpiresAt } from "./wallet-connect-config";
 import type { PairingSurface } from "./wallet-connect-pairing";
+import { shortAddress, walletName } from "./saved-wallet";
+import { WalletDialog } from "./wallet-dialog";
+
+export const FIRST_CONNECTION_STEP =
+  "Step 1 of 2: approve the connection, then come back here to sign.";
+export const SENDING_REQUEST =
+  "Sending the request to your wallet. Stay on this page for a moment.";
+/** Sending normally takes a second or two. After this, let the user look at the page behind. */
+const SLOW_SEND_MS = 15_000;
 
 // WalletConnect replays this saved link on every signing request. A generic one left by its own
 // sheet makes Chrome offer an unrelated wallet, such as MetaMask.
@@ -20,80 +29,24 @@ function clearDeeplinkChoice() {
   }
 }
 
-function mount(node: ReactNode): () => void {
+function mount(node: ReactNode): { render: (node: ReactNode) => void; unmount: () => void } {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   flushSync(() => root.render(node));
   let mounted = true;
-  return () => {
-    if (!mounted) return;
-    mounted = false;
-    host.remove();
-    // A button inside this tree may be the caller; let its event finish first.
-    queueMicrotask(() => root.unmount());
+  return {
+    render: (next) => {
+      if (mounted) root.render(next);
+    },
+    unmount: () => {
+      if (!mounted) return;
+      mounted = false;
+      host.remove();
+      // A button inside this tree may be the caller; let its event finish first.
+      queueMicrotask(() => root.unmount());
+    },
   };
-}
-
-function WalletDialog({
-  title,
-  detail,
-  onDismiss,
-  dismissLabel,
-  children,
-}: {
-  title: string;
-  detail: string;
-  onDismiss: () => void;
-  dismissLabel: string;
-  children?: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    ref.current?.focus();
-    return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-    };
-  }, []);
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            onDismiss();
-            return;
-          }
-          if (event.key !== "Tab") return;
-          const buttons = [...(ref.current?.querySelectorAll("button") ?? [])];
-          const first = buttons[0];
-          const last = buttons.at(-1);
-          const at = document.activeElement;
-          if (event.shiftKey ? at === first || at === ref.current : at === last) {
-            event.preventDefault();
-            (event.shiftKey ? last : first)?.focus();
-          }
-        }}
-        className="bg-surface-container w-full max-w-xs rounded-2xl p-6 shadow-2xl outline-none"
-      >
-        <h3 className="text-label-lg text-on-background mb-1 text-center font-bold">{title}</h3>
-        <p className="text-body-sm text-on-background/60 mb-5 text-center">{detail}</p>
-        <div className="space-y-3">{children}</div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="hover:bg-surface-container-high text-label-sm text-on-background/80 mt-4 w-full rounded-xl py-3 font-medium transition-colors"
-        >
-          {dismissLabel}
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function OpenWalletButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
@@ -151,7 +104,7 @@ function Picker({
     return (
       <WalletDialog
         title={`Waiting for ${name}…`}
-        detail="Approve the connection in your wallet, then return here to continue."
+        detail={FIRST_CONNECTION_STEP}
         onDismiss={onCancel}
         dismissLabel="Cancel"
       >
@@ -163,7 +116,7 @@ function Picker({
   return (
     <WalletDialog
       title="Select Wallet"
-      detail="Choose a wallet to connect"
+      detail={FIRST_CONNECTION_STEP}
       onDismiss={onCancel}
       dismissLabel="Cancel"
     >
@@ -242,7 +195,7 @@ export function createMobileWalletPicker(
           onOther={() => openOther(uri)}
           onCancel={cancel}
         />,
-      );
+      ).unmount;
       emit(true);
     },
     closeModal: () => {
@@ -256,28 +209,117 @@ export function createMobileWalletPicker(
   };
 }
 
-/** While a wallet app holds the request, offer the way back to it. Hiding it cancels nothing. */
-export function showSigningPrompt(walletId: string, signal: AbortSignal): () => void {
-  const name = findMobileWallet(walletId)?.name;
+/**
+ * While a wallet app holds the request, name the account and offer the way back to the app. The
+ * way there appears only after `ready()`: a phone may pause this page as soon as the app opens.
+ * Hiding the prompt cancels nothing. If it was hidden because sending was slow, it returns once
+ * the request is sent, or the way to the app would be lost.
+ */
+export function showSigningPrompt(
+  walletId: string,
+  address: string,
+  signal: AbortSignal,
+): { ready: () => void; close: () => void } {
+  if (signal.aborted) return { ready: () => {}, close: () => {} };
+  const app = findMobileWallet(walletId)?.name;
   const link = mobileWalletLink(walletId);
-  if (!name || !link || signal.aborted) return () => {};
   clearDeeplinkChoice();
-  const unmount = mount(
+  const prompt = (sent: boolean, slow = false) => (
     <WalletDialog
-      title={`Approve in ${name}`}
-      detail="Check the request in your wallet and approve it, then switch back here to see the result."
-      onDismiss={() => close()}
+      title={`Approve in ${app ?? "your wallet app"}`}
+      detail={
+        !sent
+          ? slow
+            ? "Sending is taking longer than usual. Check your internet connection and keep this page open."
+            : SENDING_REQUEST
+          : link
+            ? "Check the request in your wallet and approve it, then switch back here to see the result."
+            : "Open the wallet app you connected, check the request and approve it. The result appears here."
+      }
+      onDismiss={hide}
       dismissLabel="Hide"
+      dismissDisabled={!sent && !slow}
     >
-      <OpenWalletButton onClick={() => window.open(link, "_self", "noreferrer noopener")}>
-        OPEN {name.toUpperCase()} TO SIGN
-      </OpenWalletButton>
-    </WalletDialog>,
+      <p className="text-body-sm text-on-background/80 text-center" title={address}>
+        {walletName(walletId)}{" "}
+        <span className="font-mono whitespace-nowrap">{shortAddress(address)}</span>
+      </p>
+      {sent && app && link && (
+        <OpenWalletButton onClick={() => window.open(link, "_self", "noreferrer noopener")}>
+          OPEN {app.toUpperCase()} TO SIGN
+        </OpenWalletButton>
+      )}
+    </WalletDialog>
   );
+  let sent = false;
+  let hidden = false;
+  let closed = false;
+  let dialog = mount(prompt(false));
+  const slow = setTimeout(() => dialog.render(prompt(false, true)), SLOW_SEND_MS);
+  function hide() {
+    hidden = true;
+    dialog.unmount();
+  }
   function close() {
+    closed = true;
+    clearTimeout(slow);
     signal.removeEventListener("abort", close);
-    unmount();
+    dialog.unmount();
+  }
+  function ready() {
+    if (closed || sent) return;
+    sent = true;
+    clearTimeout(slow);
+    if (hidden) dialog = mount(prompt(true));
+    else dialog.render(prompt(true));
   }
   signal.addEventListener("abort", close, { once: true });
-  return close;
+  return { ready, close };
+}
+
+/** An extension's account changed since it was saved. Going on with the new one is the user's call. */
+export function confirmChangedAccount(
+  { walletId, saved, current }: { walletId: string; saved: string; current: string },
+  signal: AbortSignal,
+): Promise<"continue" | "another" | "cancel"> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve("cancel");
+    const finish = (choice: "continue" | "another" | "cancel") => {
+      signal.removeEventListener("abort", abort);
+      dialog.unmount();
+      resolve(choice);
+    };
+    const abort = () => finish("cancel");
+    const name = walletName(walletId);
+    const dialog = mount(
+      <WalletDialog
+        title={`${name} account changed`}
+        detail={`${name} is now on a different account from the one you used here last.`}
+        onDismiss={abort}
+        dismissLabel="Cancel"
+      >
+        <dl className="text-body-sm space-y-2">
+          <dt className="text-on-background/60">Last used</dt>
+          <dd className="text-on-background font-mono text-xs break-all">{saved}</dd>
+          <dt className="text-on-background/60">Now</dt>
+          <dd className="text-on-background font-mono text-xs break-all">{current}</dd>
+        </dl>
+        <button
+          type="button"
+          onClick={() => finish("continue")}
+          className="bg-primary text-on-primary min-h-11 w-full rounded-xl p-3 font-medium"
+        >
+          Continue with {shortAddress(current)}
+        </button>
+        <button
+          type="button"
+          onClick={() => finish("another")}
+          className="text-secondary text-label-sm min-h-11 w-full rounded-xl p-3 font-medium underline"
+        >
+          Use another wallet
+        </button>
+      </WalletDialog>,
+    );
+    signal.addEventListener("abort", abort, { once: true });
+  });
 }

@@ -18,6 +18,12 @@ import { flowToEnglish } from "@/lib/flows/english";
 import { formatStroops } from "@/lib/utils";
 import { withContractCallLock } from "@/lib/contract-call-pending";
 import { signWithRecovery } from "@/lib/wallet-signing-recovery";
+import {
+  useDropForgottenConnection,
+  useSavedWallet,
+  wasForgotten,
+} from "@/components/deploy/saved-wallet";
+import SavedWalletNotice from "@/components/deploy/saved-wallet-notice";
 import { connectSelectedWallet } from "@/components/deploy/selected-wallet-connection";
 import {
   buttonClass,
@@ -68,6 +74,8 @@ export default function InstanceForm({
   const controller = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const savedWallet = useSavedWallet(network);
+  useDropForgottenConnection(connection, savedWallet, busy, () => setAddress(""));
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string[]>>({});
   const [history, setHistory] = useState<InstanceState[]>([]);
@@ -142,13 +150,17 @@ export default function InstanceForm({
     });
   }
   async function connect() {
+    // This ends the connection held so far, so never fall back to it.
     controller.current?.abort();
+    connection.current = null;
+    setAddress("");
     controller.current = new AbortController();
     const { getWalletKit } = await import("@/components/deploy/wallet-kit");
     const selected = await connectSelectedWallet(
       await getWalletKit(network),
       network,
       controller.current.signal,
+      { shown: savedWallet, required: read()?.request.sourceAccount },
     );
     if (selected) {
       connection.current = selected;
@@ -161,7 +173,13 @@ export default function InstanceForm({
       throw new Error("Recover the original instance before preparing another");
     let r = old;
     if (!r) {
-      if (!available || !preview || !connection.current || connection.current.address !== address)
+      if (
+        !available ||
+        !preview ||
+        !connection.current ||
+        wasForgotten(connection.current) ||
+        connection.current.address !== address
+      )
         throw new Error("Review the bound terms and connect the developer wallet first");
       const request = InstancePrepareSchema.parse({
         sourceAccount: address,
@@ -266,6 +284,7 @@ export default function InstanceForm({
       r.receipt.status !== "PENDING_SIGNATURE" ||
       r.versionId !== version.id ||
       !selected ||
+      wasForgotten(selected) ||
       selected.address !== r.request.sourceAccount ||
       !verifiedReview ||
       verifiedReview.receipt.deploymentId !== r.receipt.deploymentId
@@ -311,7 +330,9 @@ export default function InstanceForm({
       xdr: prepared.xdr,
       networkPassphrase: prepared.networkPassphrase,
       check,
+      confirmAccount: selected.confirmAccount,
       save: (attempt) => {
+        selected.assertUsable();
         if (attempt.txHash !== prepared.txHash) throw new Error("Prepared hash changed");
         save({ ...r, phase: "signing", attemptId: attempt.attemptId });
       },
@@ -496,6 +517,7 @@ export default function InstanceForm({
           </details>
         </div>
       ) : null}
+      <SavedWalletNotice network={network} disabled={busy} />
       <button
         className={buttonClass}
         disabled={busy || !ready || storageError}

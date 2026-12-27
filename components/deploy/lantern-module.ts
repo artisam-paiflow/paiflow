@@ -10,8 +10,13 @@ import {
   lanternSignedResponse,
   type LanternProvider,
 } from "@/lib/stellar/lantern-provider";
-import { LanternWalletError, lanternProviderFailure } from "@/lib/stellar/lantern-wallet-error";
+import {
+  LanternWalletError,
+  lanternFailureBeforeRequest,
+  lanternProviderFailure,
+} from "@/lib/stellar/lantern-wallet-error";
 import { assertSignedWalletTransaction } from "@/lib/stellar/wallet-signature";
+import { walletNeverAsked } from "@/lib/wallet-signing-recovery";
 import {
   LanternModule as UpstreamLanternModule,
   LANTERN_ID,
@@ -152,6 +157,7 @@ export class LanternModule implements ModuleInterface {
   ): Promise<{ signedTxXdr: string; signerAddress: string }> {
     const generation = this.generation;
     const connection = this.connection;
+    let asked = false;
     const check = () => {
       if (
         generation !== this.generation ||
@@ -174,6 +180,7 @@ export class LanternModule implements ModuleInterface {
       await this.getAddress({ skipRequestAccess: true });
       check();
       assertLanternTransactionSource(transactionXdr, address, options.networkPassphrase);
+      asked = true;
       const response = await this.upstream.signTransaction(transactionXdr, {
         address,
         networkPassphrase: options.networkPassphrase,
@@ -196,6 +203,7 @@ export class LanternModule implements ModuleInterface {
     } catch (error) {
       const stale = generation !== this.generation;
       if (!stale && this.connection === connection) this.changed();
+      if (!asked) throw walletNeverAsked(lanternFailureBeforeRequest(error));
       // A lifecycle change during a request is uncertain, even if its late result
       // says rejected. Never release the persisted signing hold for that result.
       if (stale && lanternProviderFailure(error).code === "LANTERN_REJECTED")

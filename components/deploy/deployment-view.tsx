@@ -8,6 +8,7 @@ import { LiveEvents, type Evt } from "./live-events";
 import LiveBalances from "./live-balances";
 import PipelineImplementations, { type MonitoredPipelineNode } from "./pipeline-implementations";
 import ContractCallButton from "./contract-call-button";
+import SavedWalletNotice from "./saved-wallet-notice";
 import SubscriptionRelayerPanel from "./subscription-relayer-panel";
 import ReleaseNowPanel from "./release-now-panel";
 import type { FlowGraph } from "@/lib/flows/schema";
@@ -388,6 +389,7 @@ export default function DeploymentView({
                   </a>
                 </div>
               </div>
+              <SavedWalletNotice network={network} />
               <SubscriptionRelayerPanel deploymentId={deploymentId} network={network} />
               <div className="flex flex-wrap items-center gap-3">
                 <ContractCallButton
@@ -564,7 +566,10 @@ export default function DeploymentView({
             </div>
           )}
           {isStreamer && streamerNode.contractAddress && network && pauseAllowed && (
-            <div className="mt-md flex items-center gap-3">
+            <div className="mt-md flex flex-wrap items-center gap-3">
+              <div className="w-full empty:hidden">
+                <SavedWalletNotice network={network} />
+              </div>
               {isPaused ? (
                 <ContractCallButton
                   deploymentId={deploymentId}

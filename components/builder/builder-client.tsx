@@ -1115,7 +1115,7 @@ function Builder({
             role="dialog"
             aria-modal="true"
             aria-label="Validation issues"
-            className="bg-background-1 relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl shadow-2xl"
+            className="bg-surface-container relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
@@ -1141,7 +1141,7 @@ function Builder({
                 return (
                   <div
                     key={i}
-                    className="border-error/15 bg-background-2/50 flex items-start gap-2.5 rounded-lg border-l-2 px-3 py-2"
+                    className="border-error/15 bg-surface-container-high/50 flex items-start gap-2.5 rounded-lg border-l-2 px-3 py-2"
                   >
                     <span className="material-symbols-outlined text-error mt-0.5 text-[17px] leading-none">
                       error

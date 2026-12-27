@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
 import { usePollTxStatus } from "@/lib/hooks/use-poll-tx-status";
@@ -36,11 +37,29 @@ import {
 } from "@/lib/wallet-signing-recovery";
 import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
 import { mobileWalletLink } from "./mobile-wallet-links";
+import { FIRST_CONNECTION_STEP, SENDING_REQUEST } from "./mobile-wallet-picker";
 import { mobilePickerWallets } from "./mobile-wallet-registry";
 import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet-session";
-import { connectSelectedWallet } from "./selected-wallet-connection";
+import {
+  forgetSavedWallet,
+  isSameWallet,
+  readSavedWallet,
+  saveWallet,
+  shortAddress,
+  useSavedWallet,
+  walletName,
+  wasSavedByAnotherTab,
+} from "./saved-wallet";
+import SavedWalletNotice from "./saved-wallet-notice";
+import {
+  connectSelectedWallet,
+  WALLET_CHANGED_IN_ANOTHER_TAB,
+  WALLET_CONNECTION_ENDED,
+  WALLET_IN_ANOTHER_TAB,
+} from "./selected-wallet-connection";
 import { walletConnectConnection, walletConnectIdentity } from "./wallet-connect-connection";
 import { PENDING_WALLET_RETURN_KEY, pendingWalletReturn } from "./trigger-wallet-return";
+import { WalletDialog } from "./wallet-dialog";
 import { getCachedWalletKit, getWalletKit, type WalletConnectClient } from "./wallet-kit";
 import {
   isPairingFresh,
@@ -75,6 +94,10 @@ type Pairing = {
   network: "testnet" | "mainnet";
 };
 type Signer = {
+  /** Lantern's in-frame wallet has none; it checks its identity when signing. */
+  assertUsable?: () => void;
+  /** Browser extensions only. */
+  confirmAccount?: () => Promise<void>;
   signTransaction: (
     xdr: string,
     options: { address: string; networkPassphrase: string; signal?: AbortSignal },
@@ -103,6 +126,7 @@ export function TriggerButton({
   const [showPicker, setShowPicker] = useState(false);
   const [pendingWallet, setPendingWallet] = useState<string | null>(null);
   const [showOpenWallet, setShowOpenWallet] = useState(false);
+  const [sending, setSending] = useState(false);
   const [connectedWallet, setConnectedWallet] = useState<MobileWalletSession | null>(null);
   const [pairingState, setPairingState] = useState<"idle" | "preparing" | "ready" | "failed">(
     "idle",
@@ -114,6 +138,7 @@ export function TriggerButton({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [storageReady, setStorageReady] = useState(false);
   const [storageBlocked, setStorageBlocked] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const activeAttemptRef = useRef<Attempt | null>(null);
   const selectedWalletRef = useRef<string | null>(null);
   const readyRef = useRef<Pairing | null>(null);
@@ -135,7 +160,7 @@ export function TriggerButton({
   const isPublicAllowance = mode === "allowance";
   const allowanceStorageKey = allowancePendingKey(deploymentId, network);
   const pendingKey = contractCallPendingKey(deploymentId, network);
-  const mobileSessionKey = `paiflow_mobile_wallet:${network}`;
+  const savedWallet = useSavedWallet(network);
   const boundAction = JSON.stringify([
     deploymentId,
     network,
@@ -170,6 +195,7 @@ export function TriggerButton({
       setShowPicker(false);
       setPendingWallet(null);
       setShowOpenWallet(false);
+      setSending(false);
     }
   }
   function fail(error: unknown, attempt: Attempt, fallback: string) {
@@ -190,6 +216,7 @@ export function TriggerButton({
     setShowPicker(false);
     setPendingWallet(null);
     setShowOpenWallet(false);
+    setSending(false);
     return () => {
       activeAttemptRef.current?.controller.abort();
       activeAttemptRef.current = null;
@@ -453,13 +480,10 @@ export function TriggerButton({
       }
     });
   }
-  async function submitTrigger(
-    address: string,
-    signer: Signer,
-    attempt: Attempt,
-    onAwaitingSignature?: () => void,
-  ) {
+  async function submitTrigger(address: string, signer: Signer, attempt: Attempt) {
     check(attempt);
+    const throughApp = isMobile() && !lanternRef.current;
+    setSending(throughApp);
     attempt.stage = "prepare";
     toast.info("Preparing transaction...");
     const preparePath =
@@ -499,16 +523,18 @@ export function TriggerButton({
       (typeof intent !== "string" || !intent || typeof quotedHash !== "string")
     )
       throw new Error("Missing allowance approval intent.");
-    onAwaitingSignature?.();
     attempt.stage = "sign";
-    toast.info("Awaiting signature...");
+    // For a wallet app this waits until the request is sent: it invites the user to switch away.
+    if (!throughApp) toast.info("Awaiting signature...");
     const signed = await signWithRecovery({
       network,
       xdr,
       address,
       networkPassphrase: passphrase,
       check: () => check(attempt),
+      confirmAccount: signer.confirmAccount,
       save: (signing) => {
+        signer.assertUsable?.();
         assertNoPendingDeploymentRequest(deploymentId, network);
         if (
           isPublicAllowance
@@ -631,11 +657,27 @@ export function TriggerButton({
   function rememberMobileSession(session: MobileWalletSession, attempt: Attempt) {
     check(attempt);
     setConnectedWallet(session);
-    try {
-      localStorage.setItem(mobileSessionKey, JSON.stringify(session));
-    } catch {
-      /* Session reuse is optional. */
+    saveWallet(network, session);
+  }
+  /** Only once the request is sent: a phone may pause this page when its wallet app opens. */
+  function offerOpenWallet(attempt: Attempt) {
+    if (!isCurrent(attempt)) return;
+    setSending(false);
+    setShowOpenWallet(true);
+    toast.info("Awaiting signature...");
+  }
+  function dropEndedWallet(client: WalletConnectClient) {
+    const saved = readSavedWallet(network);
+    if (!saved?.topic) return;
+    if (
+      wasSavedByAnotherTab(saved) &&
+      !client.session.values.some((session) => session.topic === saved.topic)
+    ) {
+      toast.info(WALLET_IN_ANOTHER_TAB);
+      return;
     }
+    forgetSavedWallet(network, saved);
+    toast.info(WALLET_CONNECTION_ENDED);
   }
   function removeWalletReturn(raw: string) {
     try {
@@ -649,7 +691,9 @@ export function TriggerButton({
     await withAttempt(attempt, async () => {
       const shared = await getWalletKit(network);
       check(attempt);
-      const connection = await connectSelectedWallet(shared, network, attempt.controller.signal);
+      const connection = await connectSelectedWallet(shared, network, attempt.controller.signal, {
+        shown: savedWallet,
+      });
       check(attempt);
       if (!connection) {
         toast.warning("Connection cancelled");
@@ -722,18 +766,9 @@ export function TriggerButton({
       void getWalletKit(network)
         .then(({ client }) => {
           if (prewarmEpochRef.current !== epoch) return;
-          let remembered: MobileWalletSession | null = null;
-          try {
-            remembered =
-              client &&
-              approvedMobileSession(
-                JSON.parse(localStorage.getItem(mobileSessionKey) ?? "null"),
-                client.session.values,
-                network,
-              );
-          } catch {
-            /* Optional session storage. */
-          }
+          const remembered =
+            client &&
+            approvedMobileSession(readSavedWallet(network), client.session.values, network);
           if (remembered) setConnectedWallet(remembered);
           else void beginPairing({ silent: true });
         })
@@ -826,6 +861,7 @@ export function TriggerButton({
           network,
           approved,
           attempt.controller.signal,
+          () => offerOpenWallet(attempt),
         );
         readyRef.current = null;
         setPairingState("idle");
@@ -839,7 +875,7 @@ export function TriggerButton({
           walletId,
           surface: "trigger",
         });
-        await submitTrigger(approved.address, connection, attempt, () => setShowOpenWallet(true));
+        await submitTrigger(approved.address, connection, attempt);
       });
     } catch (error) {
       fail(error, attempt, "Connection failed");
@@ -862,22 +898,22 @@ export function TriggerButton({
       assertNoPendingDeploymentRequest(deploymentId, network);
       if (readPendingContractCall(pendingKey) || readAllowancePendingHash(deploymentId, network))
         throw new Error("Resolve the pending transaction before starting another action.");
-      const cached = getCachedWalletKit(network)?.client;
-      const approved =
-        cached && approvedMobileSession(connectedWallet, cached.session.values, network);
-      const link = approved && mobileWalletLink(approved.walletId);
-      if (link) window.open(link, "_self");
       await withAttempt(attempt, async () => {
         const { client } = await getWalletKit(network);
         check(attempt);
+        // Another tab may have forgotten or replaced the wallet this dialog names.
         const session =
-          client && approvedMobileSession(connectedWallet, client.session.values, network);
+          client &&
+          isSameWallet(readSavedWallet(network), connectedWallet) &&
+          approvedMobileSession(connectedWallet, client.session.values, network);
         if (!client || !session) {
           setConnectedWallet(null);
           setShowPicker(true);
           void beginPairing();
           reconnect = true;
-          toast.info("Your wallet connection ended. Connect again to continue.");
+          if (client && isSameWallet(readSavedWallet(network), connectedWallet))
+            dropEndedWallet(client);
+          else toast.info(WALLET_CHANGED_IN_ANOTHER_TAB);
           return;
         }
         const connection = walletConnectConnection(
@@ -885,8 +921,9 @@ export function TriggerButton({
           network,
           session,
           attempt.controller.signal,
+          () => offerOpenWallet(attempt),
         );
-        await submitTrigger(session.address, connection, attempt, () => setShowOpenWallet(true));
+        await submitTrigger(session.address, connection, attempt);
       });
     } catch (error) {
       fail(error, attempt, "Payment failed");
@@ -951,10 +988,11 @@ export function TriggerButton({
             network,
             approved,
             attempt.controller.signal,
+            () => offerOpenWallet(attempt),
           );
           rememberMobileSession({ ...approved, walletId: saved.walletId }, attempt);
           removeWalletReturn(capturedRaw);
-          await submitTrigger(approved.address, connection, attempt, () => setShowOpenWallet(true));
+          await submitTrigger(approved.address, connection, attempt);
         });
       } catch (error) {
         removeWalletReturn(capturedRaw);
@@ -1012,7 +1050,18 @@ export function TriggerButton({
       }
     } else if (isMobile()) {
       setShowPicker(true);
-      if (connectedWallet) return;
+      const client = getCachedWalletKit(network)?.client;
+      if (client) {
+        // Read again for every action: another tab or screen may have changed or forgotten it.
+        const session = approvedMobileSession(
+          readSavedWallet(network),
+          client.session.values,
+          network,
+        );
+        setConnectedWallet(session);
+        if (session) return;
+        dropEndedWallet(client);
+      }
       if (readyRef.current?.network === network && isPairingFresh(readyRef.current.expiresAt))
         setPairingState("ready");
       else void beginPairing();
@@ -1029,98 +1078,112 @@ export function TriggerButton({
   }
   return (
     <>
-      {showPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-background-1 relative w-full max-w-xs rounded-2xl p-6 shadow-2xl">
-            {busy && (
-              <div className="bg-background-1/90 absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl backdrop-blur-sm">
-                <span className="material-symbols-outlined text-primary animate-spin text-2xl">
-                  progress_activity
-                </span>
-                <p className="text-label-sm text-on-background mt-2 font-medium">
-                  {pendingWallet ? `Waiting for ${pendingWallet}…` : "Connecting…"}
-                </p>
-                <p className="text-body-sm text-on-background/60 mt-2 px-4 text-center">
-                  Approve the connection in your wallet, then return here to continue.
-                </p>
-              </div>
-            )}
-            <h3 className="text-label-lg text-on-background mb-1 text-center font-bold">
-              {connectedWallet
+      {showPicker &&
+        createPortal(
+          <WalletDialog
+            title={
+              connectedWallet
                 ? mode === "allowance"
                   ? "Confirm Approval"
                   : "Confirm Payment"
-                : "Select Wallet"}
-            </h3>
-            <p className="text-body-sm text-on-background/60 mb-5 text-center">
-              {connectedWallet ? "Review and sign in your wallet" : "Choose a wallet to connect"}
-            </p>
+                : "Select Wallet"
+            }
+            detail={
+              connectedWallet
+                ? `Review and sign in ${walletName(connectedWallet.walletId)}`
+                : FIRST_CONNECTION_STEP
+            }
+            onDismiss={() => {
+              if (busy) return;
+              setShowPicker(false);
+              // The pairing is deliberately kept: it was created on load, is
+              // good for five minutes, and a cancel here is usually a change
+              // of mind rather than a failure. An in-flight connect() cannot
+              // be cancelled either way.
+              activeAttemptRef.current?.controller.abort();
+              activeAttemptRef.current = null;
+            }}
+            dismissLabel="Cancel"
+            dismissDisabled={busy}
+            returnFocusRef={triggerRef}
+            cover={
+              busy && (
+                <div
+                  role="status"
+                  className="bg-surface-container absolute inset-0 z-10 flex flex-col items-center justify-center"
+                >
+                  <span
+                    className="material-symbols-outlined text-primary animate-spin text-2xl motion-reduce:animate-none"
+                    aria-hidden="true"
+                  >
+                    progress_activity
+                  </span>
+                  <p className="text-label-sm text-on-background mt-2 font-medium">
+                    {pendingWallet ? `Waiting for ${pendingWallet}…` : "Connecting…"}
+                  </p>
+                  <p className="text-body-sm text-on-background/60 mt-2 px-4 text-center">
+                    {FIRST_CONNECTION_STEP}
+                  </p>
+                </div>
+              )
+            }
+          >
             {connectedWallet ? (
-              <div className="space-y-3">
+              <>
                 <button
+                  type="button"
                   onClick={() => void continueMobileSession()}
                   disabled={busy}
                   title={connectedWallet.address}
-                  className="bg-primary text-on-primary w-full rounded-xl p-3 font-medium disabled:opacity-50"
+                  className="bg-primary text-on-primary min-h-11 w-full rounded-xl p-3 font-medium disabled:opacity-50"
                 >
                   {mode === "allowance" ? "Approve" : "Send"} with{" "}
-                  {connectedWallet.address.slice(0, 6)}…{connectedWallet.address.slice(-4)}
+                  {shortAddress(connectedWallet.address)}
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
+                    forgetSavedWallet(network);
                     setConnectedWallet(null);
                     void beginPairing();
                   }}
                   disabled={busy}
-                  className="text-on-background w-full rounded-xl p-3 font-medium disabled:opacity-50"
+                  className="text-on-background min-h-11 w-full rounded-xl p-3 font-medium disabled:opacity-50"
                 >
-                  Reconnect wallet
+                  Use another wallet
                 </button>
-              </div>
+              </>
             ) : (
-              <div className="space-y-3">
-                {mobilePickerWallets().map((wallet) => (
-                  <button
-                    key={wallet.id}
-                    onClick={() => openMobileWallet(wallet.id)}
-                    disabled={busy || pairingState !== "ready"}
-                    className="bg-background-2 hover:bg-background-3 disabled:hover:bg-background-2 flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
-                  >
-                    <img src={wallet.icon} alt="" className="h-10 w-10 rounded-lg" />
-                    <span className="text-label-sm text-on-background font-medium">
-                      {wallet.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              mobilePickerWallets().map((wallet) => (
+                <button
+                  key={wallet.id}
+                  type="button"
+                  onClick={() => openMobileWallet(wallet.id)}
+                  disabled={busy || pairingState !== "ready"}
+                  className="bg-surface-container-high hover:bg-surface-container-highest disabled:hover:bg-surface-container-high flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
+                >
+                  <img src={wallet.icon} alt="" className="h-10 w-10 rounded-lg" />
+                  <span className="text-label-sm text-on-background font-medium">
+                    {wallet.name}
+                  </span>
+                </button>
+              ))
             )}
             {!connectedWallet && pairingState !== "ready" && !busy && (
-              <p className="text-body-sm text-on-background/60 mt-4 text-center">
+              <p role="status" className="text-body-sm text-on-background/60 text-center">
                 {pairingState === "failed"
                   ? "Could not reach the wallet network. Close this and try again."
                   : "Preparing connection…"}
               </p>
             )}
-            <button
-              onClick={() => {
-                if (busy) return;
-                setShowPicker(false);
-                // The pairing is deliberately kept: it was created on load, is
-                // good for five minutes, and a cancel here is usually a change
-                // of mind rather than a failure. An in-flight connect() cannot
-                // be cancelled either way.
-                activeAttemptRef.current?.controller.abort();
-                activeAttemptRef.current = null;
-              }}
-              disabled={busy}
-              className="hover:bg-background-2 text-label-sm text-on-background/80 mt-4 w-full rounded-xl py-3 font-medium transition-colors disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
+          </WalletDialog>,
+          document.body,
+        )}
+      <div className="mb-3 empty:hidden">
+        {!lanternFrameRef.current && <SavedWalletNotice network={network} disabled={busy} />}
+      </div>
       <button
+        ref={triggerRef}
         onClick={onTrigger}
         disabled={
           disabled ||
@@ -1152,6 +1215,11 @@ export function TriggerButton({
         )}
       </button>
 
+      {sending && (
+        <p role="status" className="text-body-sm text-on-background/80 mt-3 text-center">
+          {SENDING_REQUEST}
+        </p>
+      )}
       {statusMessage && (
         <p role="status" className="text-label-sm text-on-background/80 mt-3 break-all">
           {statusMessage}
@@ -1184,16 +1252,18 @@ export function TriggerButton({
 
       {!lanternFrameRef.current && isMobile() && showOpenWallet && selectedWalletRef.current && (
         <div>
-          <button
-            onClick={() => {
-              const link = mobileWalletLink(selectedWalletRef.current!);
-              if (link) window.open(link, "_self");
-            }}
-            className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 font-mono text-xs font-bold transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-            OPEN {selectedWalletRef.current.toUpperCase()} TO SIGN
-          </button>
+          {mobileWalletLink(selectedWalletRef.current) && (
+            <button
+              onClick={() => {
+                const link = mobileWalletLink(selectedWalletRef.current!);
+                if (link) window.open(link, "_self");
+              }}
+              className="border-secondary/40 bg-secondary/10 text-secondary hover:bg-secondary/20 mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-3 font-mono text-xs font-bold transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+              OPEN {selectedWalletRef.current.toUpperCase()} TO SIGN
+            </button>
+          )}
           <p role="status" className="text-body-sm text-on-background/60 mt-2 text-center">
             Approve in your wallet, then switch back to Chrome or your browser to see the result.
           </p>

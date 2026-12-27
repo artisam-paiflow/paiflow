@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
 import { apiError } from "@/lib/friendly-error";
 import { track } from "@/lib/analytics/client";
+import { forgetSavedWallets } from "@/components/deploy/saved-wallet";
 
 type Passkey = {
   id: string;
@@ -82,6 +83,7 @@ export default function PasskeyManager() {
       toast.error("Failed");
       return;
     }
+    forgetSavedWallets();
     window.location.href = "/login";
   }
 

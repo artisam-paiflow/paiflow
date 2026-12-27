@@ -5,6 +5,50 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Switching the account in your browser extension before signing no longer puts the
+  transaction on hold (#1384). Paiflow now checks the extension's account before it records
+  a signing request. If the account changed, or the extension is locked, it says so and you
+  can try again at once. Once the wallet has been asked to sign, an unclear outcome still
+  keeps the transaction on hold, so it can't be paid twice.
+
+- Paiflow remembers the wallet you last used, on every signing screen (#1370). A second
+  deploy, payment or contract action no longer needs a new connection or the wallet list,
+  whether you use a phone, a QR code or a browser extension. The screen names the wallet and
+  account before you sign, with **Use another wallet** to change it. Every transaction still
+  needs its own signature. If the connection ended, Paiflow asks you to connect again; if
+  the extension is on another account, it asks before going on. On phones, the button that
+  opens your wallet now appears only after the request has been sent. Signing out forgets
+  the wallet.
+
+- Admin users: **Reset PW** now opens a dialog instead of a browser prompt (#1381). It
+  names the user, says they will be signed out everywhere, hides the password unless
+  shown, and says so when it is under 12 or over 256 characters instead of doing nothing.
+
+- The deploy page no longer gets wider than a phone screen (#1374). Contract addresses,
+  transaction hashes and other long text now wrap and stay readable in full, so the
+  "Approve in Freighter" dialog is centred instead of partly off the right edge. Error
+  messages with long values also wrap, on every page, instead of being cut off.
+
+- The wallet list on the payment and subscription allowance pages is readable on
+  iPhones again (#1373). It had no background, and in Safari it was drawn over the
+  page's own text. It now covers the whole screen on a solid card, keeps the page behind
+  it still, and closes with Escape. The new-flow and validation-issues dialogs had the
+  same missing background.
+- Fix the password reset form, which did nothing when submitted (#1371). The page
+  was built ahead of time, so its scripts had no nonce and the Content Security
+  Policy blocked them all. Every page, including the 404 page, now renders per
+  request, and a test fails if a page could be prerendered again.
+
+- The payment and subscription allowance pages no longer rewrite the amount someone
+  types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
+  decimals were dropped. The field now keeps the text, says why it can't be read,
+  and blocks the payment until it is corrected. An `?amount=` link follows the
+  same rules. Valid amounts convert to the same stroops as before.
+
+- Admin users on a phone (#1375): each user is now a card, so the username and every
+  column and action are visible without sideways scrolling. On every screen size,
+  changing a role or deactivating a user first asks for confirmation and names the user.
+
 - A deploy that expires before it is signed no longer leaves the deploy page stuck on
   "Deploying…" in that browser (#1362). `tx-status` can now answer `EXPIRED` for a
   deploy, with the same on-chain proof as payments (#1357), and the page then says

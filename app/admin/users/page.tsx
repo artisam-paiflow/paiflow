@@ -32,6 +32,7 @@ export default async function AdminUsers() {
           Users.
         </h1>
         <AdminUserList
+          currentUserId={user.id}
           initial={users.map(({ passwordHash, ...u }) => ({
             hasPassword: Boolean(passwordHash),
             ...u,

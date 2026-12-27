@@ -43,6 +43,16 @@ export function isExplicitSigningRejection(error: unknown): boolean {
   return semantic === "user_rejected" || code === "user_rejected" || code === -4 || code === 4001;
 }
 
+const neverAsked = new WeakSet<object>();
+/**
+ * Mark an error thrown before the wallet was given anything to sign, so its record is released.
+ * Pass a new error, never one the wallet returned: it could come back after a real request.
+ */
+export function walletNeverAsked<T extends Error>(error: T): T {
+  neverAsked.add(error);
+  return error;
+}
+
 /** The surface retains its own storage protocol (including scoped allowance intents). */
 export async function signWithRecovery(options: {
   network: "testnet" | "mainnet";
@@ -50,6 +60,8 @@ export async function signWithRecovery(options: {
   address: string;
   networkPassphrase: string;
   check: () => void;
+  /** Checks that the wallet still uses this account, before anything is saved. */
+  confirmAccount: (() => Promise<void>) | undefined;
   save: (attempt: SigningAttempt) => void;
   read: () => ({ txHash: string } & SigningRecovery) | null;
   clearRejected: (attempt: SigningAttempt) => void;
@@ -69,6 +81,7 @@ export async function signWithRecovery(options: {
     phase: "signing",
     attemptId: crypto.randomUUID(),
   };
+  if (options.confirmAccount) await options.confirmAccount().finally(() => options.check());
   options.save(attempt);
   if (!isSigningAttempt(options.read(), attempt))
     throw new Error("Signing status could not be saved. No signature was requested.");
@@ -80,8 +93,8 @@ export async function signWithRecovery(options: {
     // An aborted Promise.race may already have released the action lock. Its
     // late rejection cannot mutate recovery outside that admission boundary.
     options.check();
-    if (isExplicitSigningRejection(error) && isSigningAttempt(options.read(), attempt))
-      options.clearRejected(attempt);
+    const unsigned = isExplicitSigningRejection(error) || neverAsked.has(error as object);
+    if (unsigned && isSigningAttempt(options.read(), attempt)) options.clearRejected(attempt);
     throw error;
   }
   options.check();
