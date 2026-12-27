@@ -20,6 +20,7 @@ import { assertNoPendingDeploymentRequest } from "@/lib/deployment-request-pendi
 import { readAllowancePendingHash } from "@/lib/subscription/allowance-pending";
 import { signWithRecovery } from "@/lib/wallet-signing-recovery";
 import { getWalletKit } from "./wallet-kit";
+import { useSavedWallet } from "./saved-wallet";
 import { assertWalletAttemptActive, connectSelectedWallet } from "./selected-wallet-connection";
 
 type ContractCallButtonProps = {
@@ -39,6 +40,7 @@ type ContractCallButtonProps = {
   onSuccess?: () => void;
 };
 
+/** Render a `SavedWalletNotice` with it, once per group, so the wallet is named before signing. */
 export default function ContractCallButton({
   deploymentId,
   network,
@@ -56,6 +58,7 @@ export default function ContractCallButton({
 }: ContractCallButtonProps) {
   const [busy, setBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const savedWallet = useSavedWallet(network);
   const pendingKey = contractCallPendingKey(deploymentId, network);
   const [pending, setPending] = useState<PendingContractCall | null>(null);
   const [allowancePending, setAllowancePending] = useState(false);
@@ -255,7 +258,9 @@ export default function ContractCallButton({
           }
           const shared = await getWalletKit(network);
           check();
-          const connection = await connectSelectedWallet(shared, network, signal);
+          const connection = await connectSelectedWallet(shared, network, signal, {
+            shown: savedWallet,
+          });
           check();
           if (!connection) {
             toast.warning("Connection cancelled");
@@ -278,6 +283,7 @@ export default function ContractCallButton({
             networkPassphrase,
             check,
             save: (attempt) => {
+              connection.assertUsable();
               assertNoPendingDeploymentRequest(deploymentId, network);
               if (readAllowancePendingHash(deploymentId, network))
                 throw new Error(
@@ -372,7 +378,7 @@ export default function ContractCallButton({
         )}
       </button>
       {(pending || allowancePending || storageBlocked) && (
-        <div className="text-on-surface-variant space-y-2 text-xs" role="status">
+        <div className="text-on-surface-variant space-y-2 text-xs wrap-anywhere" role="status">
           <p>
             {statusMessage ??
               (pending?.phase === "signing"

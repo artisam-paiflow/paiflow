@@ -94,7 +94,12 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.kit.mockResolvedValue({});
-  mocks.connect.mockResolvedValue({ address, walletId: "freighter", signTransaction: mocks.sign });
+  mocks.connect.mockResolvedValue({
+    address,
+    walletId: "freighter",
+    assertUsable: () => {},
+    signTransaction: mocks.sign,
+  });
   mocks.sign.mockResolvedValue({ signedTxXdr: "signed" });
   mocks.hash.mockReturnValue(hash);
   mocks.poll.mockResolvedValue({ status: "SUCCESS" });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
+import { forgetSavedWallets } from "@/components/deploy/saved-wallet";
 import Logo from "./logo";
 
 const nav: { href: string; label: string; icon: string }[] = [
@@ -174,6 +175,7 @@ export default function TopbarClient({
                     // path is resolved by the browser against the host the
                     // visitor is actually on, which is the only thing that is
                     // right for both hostnames this service answers on.
+                    forgetSavedWallets();
                     await signOut({ redirect: false });
                     window.location.href = "/";
                   }}

@@ -46,6 +46,8 @@ import {
 import { isSigningAttempt, signWithRecovery } from "@/lib/wallet-signing-recovery";
 import SwapQuotePreview from "@/components/builder/swap-quote-preview";
 import TrustlineWarnings from "@/components/deploy/trustline-warnings";
+import { useSavedWallet } from "./saved-wallet";
+import SavedWalletNotice from "./saved-wallet-notice";
 import { connectSelectedWallet, assertWalletAttemptActive } from "./selected-wallet-connection";
 
 import { verifyConditionalDeploymentReview } from "@/lib/stellar/conditional-deployment-review";
@@ -86,6 +88,7 @@ export default function DeployReview({
   > | null>(null);
   const [acknowledgedHash, setAcknowledgedHash] = useState<string | null>(null);
   const attemptRef = useRef<AbortController | null>(null);
+  const savedWallet = useSavedWallet(network);
   useLayoutEffect(() => {
     setBusy(false);
     setRetry(null);
@@ -619,7 +622,15 @@ export default function DeployReview({
           check();
           const shared = await getWalletKit(network);
           check();
-          const connection = await connectSelectedWallet(shared, network, signal);
+          const connection = await connectSelectedWallet(shared, network, signal, {
+            shown: savedWallet,
+            // Finishing an earlier preparation needs the account it was prepared for.
+            required: resuming
+              ? ticket?.address
+              : recovering
+                ? conditionalTicket?.request.sourceAccount
+                : undefined,
+          });
           check();
           if (!connection) {
             toast.warning("Connection cancelled");
@@ -827,6 +838,7 @@ export default function DeployReview({
             networkPassphrase: prepared.networkPassphrase,
             check,
             save: (attempt) => {
+              connection.assertUsable();
               try {
                 consumeDeployPreparation(preparationKey, attempt);
                 savePendingDeploy(pendingKey, { ...attempt, deploymentId: preparedDeploymentId });
@@ -986,6 +998,7 @@ export default function DeployReview({
       {conditional && preparationUnavailableReason && (
         <p role="alert">{preparationUnavailableReason}</p>
       )}
+      <SavedWalletNotice network={network} disabled={busy} />
       <button
         onClick={() => void onDeploy()}
         disabled={
@@ -1132,7 +1145,7 @@ export default function DeployReview({
         <span className="material-symbols-outlined text-secondary mt-0.5 text-[14px]">
           shield_lock
         </span>
-        YOU’LL CHOOSE YOUR WALLET AND SIGN THERE. PAIFLOW NEVER SEES YOUR SECRET KEY.
+        YOU SIGN EVERY DEPLOYMENT IN YOUR OWN WALLET. PAIFLOW NEVER SEES YOUR SECRET KEY.
       </p>
     </section>
   );

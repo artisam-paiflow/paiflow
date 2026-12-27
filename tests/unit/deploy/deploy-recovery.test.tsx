@@ -82,6 +82,7 @@ beforeEach(() => {
   mocks.connect.mockResolvedValue({
     address: ADDRESS,
     walletId: "freighter",
+    assertUsable: () => {},
     signTransaction: mocks.sign,
   });
   mocks.sign.mockResolvedValue({ signedTxXdr: "signed" });
@@ -522,6 +523,7 @@ describe("combined prepared deployment recovery", () => {
     mocks.connect.mockResolvedValue({
       address: "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ",
       walletId: "freighter",
+      assertUsable: () => {},
       signTransaction: mocks.sign,
     });
     render(<DeployReview {...props} />);

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -221,25 +221,85 @@ describe("mobile trigger using the shared wallet kit", () => {
     expect(document.activeElement).toBe(dialog);
   });
 
-  it("hands a remembered connection back to its wallet before awaiting transaction preparation", async () => {
+  it("prepares and sends through a remembered connection before offering its wallet", async () => {
     sessions.push(session());
     remember();
+    let answer!: (value: { signedXDR: string }) => void;
+    mocks.request.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    let sent!: (event: object) => void;
+    mocks.init.mockResolvedValue({
+      session: { values: sessions },
+      connect: mocks.connect,
+      request: mocks.request,
+      on: (_name: string, listener: typeof sent) => (sent = listener),
+      off: vi.fn(),
+    });
     await mount();
     await picker();
-    fireEvent.click(screen.getByRole("button", { name: /send with/i }));
-    // These assertions run before any promise continuation: Android still has
-    // the tap activation needed for its native app handoff.
-    expect(open).toHaveBeenCalledWith("freighterwallet://wc-redirect", "_self");
-    expect(mocks.fetch).not.toHaveBeenCalled();
-    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /send with/i }));
+    });
     expect(mocks.request).toHaveBeenCalledWith({
       topic: "approved-topic",
       chainId: "stellar:testnet",
       request: { method: "stellar_signXDR", params: { xdr: "unsigned" } },
     });
+    // A phone may pause this page once the app opens (#1370), so neither the page nor the
+    // user can leave for the wallet until the request has gone out.
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /open freighter to sign/i })).toBeNull();
+    const told = () => screen.queryAllByRole("status").map((status) => status.textContent);
+    expect(told()).toContain("Sending the request to your wallet. Stay on this page for a moment.");
+    const { toast } = await import("sonner");
+    expect(toast.info).not.toHaveBeenCalledWith("Awaiting signature...");
+    await act(async () =>
+      sent({ topic: "approved-topic", request: { params: { xdr: "unsigned" } } }),
+    );
+    expect(toast.info).toHaveBeenCalledWith("Awaiting signature...");
+    expect(told().join()).not.toContain("Sending the request");
+    fireEvent.click(screen.getByRole("button", { name: /open freighter to sign/i }));
+    // In the tap itself: Android ignores a later navigation.
+    expect(open).toHaveBeenCalledExactlyOnceWith("freighterwallet://wc-redirect", "_self");
+    await act(async () => answer({ signedXDR: "signed" }));
     expect(mocks.sign).not.toHaveBeenCalled();
     expect(mocks.poll).toHaveBeenCalledWith("deployment-id", hash);
     expect(mocks.init).toHaveBeenCalledOnce();
+  });
+
+  it("asks to connect again when another tab forgot or replaced the wallet it names", async () => {
+    sessions.push(session());
+    remember();
+    await mount();
+    await picker();
+    localStorage.removeItem("paiflow_mobile_wallet:testnet");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /send with/i }));
+    });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Freighter" })).toBeDefined();
+  });
+
+  it("forgets the wallet on Use another wallet without ending its connection", async () => {
+    sessions.push(session());
+    remember();
+    await mount();
+    await picker();
+    const dialog = within(screen.getByRole("dialog"));
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Use another wallet" }));
+    });
+    expect(localStorage.getItem("paiflow_mobile_wallet:testnet")).toBeNull();
+    expect(dialog.getByRole("button", { name: "Freighter" })).toBeDefined();
+    expect(sessions).toHaveLength(1);
+  });
+
+  it("uses a wallet saved by another signing screen after this page loaded", async () => {
+    await mount();
+    sessions.push(session());
+    remember();
+    await picker();
+    expect(screen.getByRole("button", { name: /send with/i }).title).toBe(address);
   });
 
   it("rechecks an expired remembered session before navigating or signing", async () => {

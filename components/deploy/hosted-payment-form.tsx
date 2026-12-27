@@ -32,6 +32,8 @@ import {
 } from "@/lib/hosted-execution/conditional-form";
 import ConditionalHostedPaymentReview from "./conditional-hosted-payment-review";
 import { getWalletKit } from "./wallet-kit";
+import { useDropForgottenConnection, useSavedWallet, wasForgotten } from "./saved-wallet";
+import SavedWalletNotice from "./saved-wallet-notice";
 import { connectSelectedWallet } from "./selected-wallet-connection";
 
 type Connection = NonNullable<Awaited<ReturnType<typeof connectSelectedWallet>>>;
@@ -104,6 +106,8 @@ export default function HostedPaymentForm({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const savedWallet = useSavedWallet(network);
+  useDropForgottenConnection(connection, savedWallet, busy, () => setAddress(null));
   const storageKey = hostedRecoveryStorageKey(deploymentId, network);
   const lockKey = `paiflow_contract_call_pending:${deploymentId}:${network}`;
   const base = `/api/deployments/${deploymentId}/hosted-execution`;
@@ -265,18 +269,26 @@ export default function HostedPaymentForm({
   }
   function activeConnection() {
     const current = connection.current;
-    if (!current || controller.current?.signal.aborted)
+    if (!current || controller.current?.signal.aborted || wasForgotten(current))
       throw new Error("Connect your wallet again to continue");
     return current;
   }
   async function connect() {
     await action(async () => {
+      // This ends the connection held so far, so never fall back to it.
       controller.current?.abort();
+      connection.current = null;
+      setAddress(null);
       controller.current = new AbortController();
       const selected = await connectSelectedWallet(
         await getWalletKit(network),
         network,
         controller.current.signal,
+        {
+          shown: savedWallet,
+          // An ownership-only record can still be edited for another payer.
+          required: pending && pending.phase !== "ownership" ? pending.request.from : undefined,
+        },
       );
       if (selected) {
         connection.current = selected;
@@ -435,7 +447,10 @@ export default function HostedPaymentForm({
         xdr: prepared.prepared.xdr,
         networkPassphrase: prepared.prepared.networkPassphrase,
         check,
-        save: (attempt) => save(protocol.parseRecord({ ...saved, ...attempt }), saved),
+        save: (attempt) => {
+          selected.assertUsable();
+          save(protocol.parseRecord({ ...saved, ...attempt }), saved);
+        },
         read: () => {
           const record = readHostedRecovery(storageKey);
           return record?.txHash && (record.phase === "signing" || record.phase === "submitted")
@@ -713,6 +728,7 @@ export default function HostedPaymentForm({
             )}
             {runtimeFields()}
             {address && <p className="text-sm break-all">Payer: {address}</p>}
+            {!prepared && <SavedWalletNotice network={network} disabled={busy} />}
             <button
               type="button"
               className="btn-secondary"
@@ -818,6 +834,7 @@ export default function HostedPaymentForm({
                 unavailable; keep checking the original receipt.
               </p>
             )}
+            <SavedWalletNotice network={network} disabled={busy} />
             <button
               type="button"
               className="btn-primary"
@@ -853,14 +870,17 @@ export default function HostedPaymentForm({
           (pending.phase === "ownership" ||
             pending.phase === "preparing" ||
             pending.phase === "prepared") && (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={busy || blocked}
-              onClick={connect}
-            >
-              Connect original payer wallet
-            </button>
+            <>
+              {!prepared && <SavedWalletNotice network={network} disabled={busy} />}
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={busy || blocked}
+                onClick={connect}
+              >
+                Connect original payer wallet
+              </button>
+            </>
           )}
         {pending && (
           <section

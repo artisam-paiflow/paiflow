@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import type { Deployment } from "@prisma/client";
 import ConfigurationPanel from "@/components/deploy/configuration-panel";
+import { forgetSavedWallets, rememberConnection } from "@/components/deploy/saved-wallet";
 import {
   readConfigurationRecovery,
   configurationRecoveryKey,
@@ -17,6 +18,7 @@ import {
   MutationPrepareSchema,
 } from "@/lib/mutations/schema";
 import { executionRequestDigest } from "@/lib/api/v1/execution-intent";
+import { extensionFixture } from "../deploy/extension-fixture";
 import { admin, current, graph, intent, nextRecipient, recipient, transaction } from "./fixtures";
 const wallet = vi.hoisted(() => ({ connect: vi.fn(), sign: vi.fn() }));
 vi.hoisted(() =>
@@ -32,7 +34,7 @@ vi.mock("@/components/deploy/wallet-kit", () => ({ getWalletKit: async () => ({}
 vi.mock("@/components/deploy/selected-wallet-connection", () => ({
   connectSelectedWallet: wallet.connect,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn() } }));
 const deployment = { id: "11111111-1111-4111-8111-111111111111" } as Deployment;
 const ownerId = "77777777-7777-4777-8777-777777777777",
   key = configurationRecoveryKey(ownerId, "testnet", deployment.id);
@@ -132,6 +134,7 @@ beforeEach(() => {
   wallet.connect.mockResolvedValue({
     address: admin.publicKey(),
     walletId: "fixture",
+    assertUsable: () => {},
     signTransaction: wallet.sign,
   });
   wallet.sign.mockImplementation(async (xdr: string) => {
@@ -255,12 +258,87 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+describe("a connection that ended while the panel held it (#1370)", () => {
+  const sign = () => screen.getByRole("button", { name: "Sign exact update" }) as HTMLButtonElement;
+  async function connected() {
+    const f = extensionFixture("lantern", admin.publicKey(), (xdr) => wallet.sign(xdr));
+    wallet.connect.mockImplementation(f.connect);
+    saveConfigurationRecovery(key, marker());
+    show();
+    await click("Load original signing review");
+    await click("Connect admin wallet");
+    await screen.findByText(/^Connected wallet/);
+    await waitFor(() => expect(sign().disabled).toBe(false));
+    return f;
+  }
+  // Its lifetime signal survives a reconnect, so Lantern's grant is what a failed one ends.
+  it("asks to connect again after a reconnect was refused, without a false signing record", async () => {
+    const f = await connected();
+    f.extension.address = recipient;
+    await click("Connect admin wallet");
+    await screen.findByText(/Only the account that started this/);
+    f.extension.address = admin.publicKey();
+    fireEvent.click(sign());
+    await waitFor(() => expect(screen.queryByText(/^Connected wallet/)).toBeNull());
+    expect(sign().disabled).toBe(true);
+    expect(f.signTransaction).not.toHaveBeenCalled();
+    expect(readConfigurationRecovery(key)?.phase).toBe("prepared");
+  });
+  it("drops the connection when a reconnect is cancelled", async () => {
+    await connected();
+    // The changed-account dialog can't appear here: only the original admin is accepted.
+    wallet.connect.mockResolvedValue(null);
+    await click("Connect admin wallet");
+    await waitFor(() => expect(screen.queryByText(/^Connected wallet/)).toBeNull());
+    expect(sign().disabled).toBe(true);
+  });
+  it("stops before recording anything when Lantern's grant changed", async () => {
+    const f = await connected();
+    f.extension.generation++;
+    fireEvent.click(sign());
+    await screen.findByText(/Connect again to continue/);
+    expect(f.signTransaction).not.toHaveBeenCalled();
+    expect(readConfigurationRecovery(key)?.phase).toBe("prepared");
+  });
+});
 describe("owner configuration editor", () => {
+  // #1370
+  it("asks only for the original admin and drops a wallet that was forgotten", async () => {
+    saveConfigurationRecovery(key, marker());
+    wallet.connect.mockImplementation(async () =>
+      rememberConnection(
+        {
+          address: admin.publicKey(),
+          walletId: "freighter",
+          assertUsable: () => {},
+          signTransaction: wallet.sign,
+        },
+        "testnet",
+        { walletId: "freighter", address: admin.publicKey() },
+      ),
+    );
+    show();
+    await click("Load original signing review");
+    await click("Connect admin wallet");
+    await screen.findByText(`Connected wallet: ${admin.publicKey()}`);
+    expect(wallet.connect.mock.calls[0]![3]).toEqual({ shown: null, required: admin.publicKey() });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Sign exact update" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    act(() => forgetSavedWallets());
+    expect(screen.queryByText(/Connected wallet/)).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Sign exact update" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
   it("hides unverified current terms and refuses another wallet as admin", async () => {
     saveConfigurationRecovery(key, marker());
     wallet.connect.mockResolvedValue({
       address: recipient,
       walletId: "wrong",
+      assertUsable: () => {},
       signTransaction: wallet.sign,
     });
     show();

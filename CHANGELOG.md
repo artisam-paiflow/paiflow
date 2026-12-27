@@ -5,6 +5,15 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Paiflow remembers the wallet you last used, on every signing screen (#1370). A second
+  deploy, payment or contract action no longer needs a new connection or the wallet list,
+  whether you use a phone, a QR code or a browser extension. The screen names the wallet and
+  account before you sign, with **Use another wallet** to change it. Every transaction still
+  needs its own signature. If the connection ended, Paiflow asks you to connect again; if
+  the extension is on another account, it asks before going on. On phones, the button that
+  opens your wallet now appears only after the request has been sent. Signing out forgets
+  the wallet.
+
 - Admin users: **Reset PW** now opens a dialog instead of a browser prompt (#1381). It
   names the user, says they will be signed out everywhere, hides the password unless
   shown, and says so when it is under 12 or over 256 characters instead of doing nothing.
