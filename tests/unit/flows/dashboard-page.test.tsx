@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ session: vi.fn(), flows: vi.fn(), deployments: vi.fn() }));
@@ -116,6 +116,51 @@ describe("dashboard flow views", () => {
     );
     render(await Dashboard({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText("1 ACTIVE OF 2 SHOWN")).toBeTruthy();
-    expect(screen.getByText("RETIRING")).toBeTruthy();
+    expect(screen.getByRole("cell", { name: /RETIRING/ })).toBeTruthy();
+  });
+
+  it("gives a screen reader every value of a deployment, and its link only once", async () => {
+    mocks.deployments.mockResolvedValue([
+      {
+        id: "deployment-1",
+        serviceState: "ACTIVE",
+        status: "PENDING_SIGNATURE",
+        network: "testnet",
+        contractAddress: `C${"A".repeat(51)}WXYZ`,
+        createdAt: new Date(2026, 11, 27, 12),
+        flow: { name: "Invoice payment" },
+      },
+    ]);
+    render(await Dashboard({ searchParams: Promise.resolve({}) }));
+    const table = screen.getByRole("table");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["FLOW", "STATUS", "NETWORK", "CONTRACT", "CREATED", "Actions"]);
+
+    const cells = within(table).getAllByRole("cell");
+    const exposed = cells.map((cell) => {
+      const copy = cell.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+      return copy.textContent;
+    });
+    const created = new Date(2026, 11, 27, 12).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    });
+    // The labels are for the phone cards, where the column headings are hidden.
+    expect(exposed.slice(0, 5)).toEqual([
+      "Invoice payment",
+      "STATUS: AWAITING SIG",
+      "NETWORK: TESTNET",
+      "CONTRACT: CAAAAA…WXYZ",
+      `CREATED: ${created}`,
+    ]);
+    const links = within(table).getAllByRole("link", { name: "Invoice payment" });
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/deployments/deployment-1"]);
+    expect(
+      table.querySelectorAll('a[href="/deployments/deployment-1"]:not([tabindex="-1"])'),
+    ).toHaveLength(1);
   });
 });
