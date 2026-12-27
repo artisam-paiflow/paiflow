@@ -923,7 +923,7 @@ export default function DeployReview({
 
   return (
     <section className="glass-panel mt-md space-y-md p-md rounded-xl break-words">
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <span className="text-label-sm text-on-surface-variant font-mono uppercase">Network</span>
         <div className="flex items-center gap-2">
           <span
