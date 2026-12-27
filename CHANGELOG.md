@@ -5,6 +5,15 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment and subscription allowance pages no longer look stuck on a phone while the
+  wallet has the request (#1387). The button that opens the wallet is now in the same dialog
+  as on the deploy page, and stays at the top of the form if you hide the dialog. The page
+  says which wallet it is waiting for, and calls the outcome unknown only when it is, such as
+  after a reload. If the request expires unsigned, the page notices by itself, also when you
+  come back to it, and lets you try again. It does so only on proof from the network, and a
+  signature that arrives later is never submitted. The deploy page has the same clearer
+  waiting text.
+
 - Switching the account in your browser extension before signing no longer puts the
   transaction on hold (#1384). Paiflow now checks the extension's account before it records
   a signing request. If the account changed, or the extension is locked, it says so and you

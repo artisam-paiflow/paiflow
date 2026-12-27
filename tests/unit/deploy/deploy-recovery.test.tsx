@@ -771,6 +771,20 @@ describe("a deploy proven to have expired (#1362)", () => {
     expectReleased();
   });
 
+  it("says it is waiting until the wallet's answer is lost (#1387)", async () => {
+    let lose!: (error: Error) => void;
+    mocks.sign.mockReturnValueOnce(new Promise((_resolve, reject) => (lose = reject)));
+    render(<DeployReview {...props} />);
+    await click();
+    const status = () => screen.getByRole("status").textContent;
+    expect(status()).toContain("Approve the deployment there to continue.");
+    expect(status()).not.toContain("unknown");
+    expect(screen.queryByRole("button", { name: "CHECK DEPLOYMENT STATUS" })).toBeNull();
+    await act(async () => lose(new Error("connection lost")));
+    expect(status()).toContain("Signing outcome is unknown");
+    expect(screen.getByRole("button", { name: "CHECK DEPLOYMENT STATUS" })).toBeTruthy();
+  });
+
   it("checks as soon as the user returns to the browser", async () => {
     mocks.sign.mockReturnValueOnce(new Promise(() => {}));
     answer(() => "EXPIRED");

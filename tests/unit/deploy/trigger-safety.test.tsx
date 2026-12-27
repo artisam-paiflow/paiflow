@@ -336,6 +336,51 @@ describe("trigger dispatch admission and read-only recovery", () => {
   });
 });
 
+describe("waiting for a desktop wallet (#1387)", () => {
+  const CHECK_MS = 15_000;
+  it("names the wallet, opens no dialog, and frees the page once expiry is proven", async () => {
+    await mount();
+    vi.useFakeTimers();
+    const signing = deferred<{ signedTxXdr: string }>();
+    mocks.sign.mockReturnValue(signing.promise);
+    await click();
+    expect(mocks.sign).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Waiting for Freighter. Approve the payment there to continue.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /check transaction status/i })).toBeNull();
+    mocks.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: { status: "EXPIRED", txHash: hash } }),
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(CHECK_MS));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(button().disabled).toBe(false);
+    await act(async () => signing.resolve({ signedTxXdr: "late" }));
+    expect(mocks.hash).not.toHaveBeenCalled();
+    expect(mocks.fetch.mock.calls.some(([url]) => url.endsWith("submit-trigger"))).toBe(false);
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it("checks a record found after a reload when the user returns, without waiting text", async () => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({ txHash: hash, phase: "signing", attemptId: crypto.randomUUID() }),
+    );
+    mocks.poll.mockRejectedValueOnce(new Error("Timed out"));
+    render(<TriggerButton {...base} />);
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("outcome is still unknown"),
+    );
+    mocks.poll.mockResolvedValueOnce({ status: "EXPIRED" });
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(button().disabled).toBe(false));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("You can safely try again");
+  });
+});
+
 describe("trigger attempt lifetime", () => {
   it.each(["amount", "network", "deployment", "mode", "disabled", "unmount"])(
     "refuses a late signature after %s changes",

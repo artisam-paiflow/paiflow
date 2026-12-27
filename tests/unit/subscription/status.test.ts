@@ -97,6 +97,7 @@ describe("scoped approval reconciliation", () => {
     const response = await GET(request(), ctx);
     expect((await response.json()).data).toMatchObject({
       status: "FAILED",
+      expired: true,
       errorMessage: "Approval expired without confirmation",
     });
     expect(mocks.status).not.toHaveBeenCalled();

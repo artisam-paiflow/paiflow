@@ -24,6 +24,8 @@ async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
         data: {
           txHash: intent.txHash,
           status: "FAILED",
+          // Tells a proven expiry apart from an approval that failed on the network.
+          expired: true,
           errorMessage: "Approval expired without confirmation",
         },
       });
