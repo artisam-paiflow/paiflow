@@ -71,9 +71,10 @@ Phones aren't open to testers until every box here is ticked. iPhones aren't par
       the payment page (#1387). Step 4 was rechecked there with a 1 XLM payment, split exactly 0.7 and 0.3.
 - [x] **Card C01 built by touch** (27 December 2026): deleting, adding and connecting blocks works, and so does
       a third block. It wasn't deployed.
-- [x] **Parts 1.4 and 1.5** of the phone guide followed in the app (27 December 2026): the wording matches.
-- [ ] Parts 1.1 and 1.2 (installing the app and creating the first wallet). The wording comes from the app's
-      source, not from a run.
+- [x] **Parts 1.4 and 1.5** of the phone guide followed in the app (27 December 2026): adding, funding, renaming and
+      copying the address all work.
+- [ ] Parts 1.1 and 1.2 (installing the app and creating the first wallet), and Freighter's testnet warning and
+      **Continue** buttons in steps 3 and 4. The wording comes from the app's source, not from a run.
 - [ ] One new tester finishes the phone guide without help.
 
 Phone testers can get any released card, **C01–C28**.

@@ -140,7 +140,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 - [ ] Close private tabs, email and chat windows.
 - [ ] Your Google email will show in the recording: Google shows it at sign-in, and the builder's
       **English Preview** ends with "emails you at …". To keep it out of the preview, click the
-      **envelope** button under **DEPLOY** and set **Email notifications** to **Off**.
+      **envelope** button under **DEPLOY** and set **Notify me** to **Off**.
 - [ ] Your recorder is set to the **whole screen** with the **microphone on**.
 
 ---
