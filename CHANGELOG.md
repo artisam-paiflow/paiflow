@@ -5,6 +5,11 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix the password reset form, which did nothing when submitted (#1371). The page
+  was built ahead of time, so its scripts had no nonce and the Content Security
+  Policy blocked them all. Every page, including the 404 page, now renders per
+  request, and a test fails if a page could be prerendered again.
+
 - The payment and subscription allowance pages no longer rewrite the amount someone
   types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
   decimals were dropped. The field now keeps the text, says why it can't be read,
