@@ -87,6 +87,14 @@ page asks every 15 seconds and when the browser comes back to the front; those t
 only decide when to ask. Once expiry is proven it stops waiting for the wallet, and a
 signature that arrives later is not submitted.
 
+The payment and allowance pages make the same check (#1387), for the exact recorded hash
+and attempt only, and never once a signature has been submitted. An allowance has no
+`EXPIRED` answer: its own status route proves expiry from the bounds in the saved intent
+and marks that `FAILED` answer with `expired: true`. An approval that failed on the
+network has no such mark and doesn't end the wait. Until the wallet answers, these pages
+say which wallet they are waiting for. A record found after a reload, or left by a lost
+answer, is still shown as an unknown outcome with its hash.
+
 A WalletConnect wallet's own refusal (JSON-RPC code `5000`, which Freighter mobile
 sends on Cancel) counts as an explicit rejection of a sign-only request. Every other
 WalletConnect error leaves the outcome unknown.

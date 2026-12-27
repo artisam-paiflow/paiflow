@@ -55,7 +55,13 @@ function mount(node: ReactNode): { render: (node: ReactNode) => void; unmount: (
   };
 }
 
-function OpenWalletButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function OpenWalletButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
