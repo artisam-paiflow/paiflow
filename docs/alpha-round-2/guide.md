@@ -7,7 +7,7 @@
 
 Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
 **15-minute recording** of you using the app, and a short survey. You don't need to know how to
-code. The reward is **₱150**, plus **₱30** for each friend you refer who finishes the test
+code. The reward is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
 
 **What Paiflow is.** A way to build payment flows without code. You connect blocks — "when money
@@ -41,7 +41,7 @@ Every tester has a different one. You'll build a flow that does what your card s
 ## What you need
 
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
-  **Brave**, **Edge**, etc. (Freighter doesn't work in Safari or on phones.)
+  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones.)
 - A **Google account** to sign in with.
 - Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
@@ -122,11 +122,13 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 **trustline** — before it can receive it.
 
 1. Switch to **Recipient A** and click **Add token**.
-2. Many tokens are called USDC, so search by the issuer instead: paste
-   `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` and pick the row named exactly
-   **USDC** (not USD or usdc).
-3. Click **Add**. Open **Transaction details** and check **Token Issuer** starts `GBBD` and ends
-   `FLA5`, then click **Confirm**.
+2. Type `USDC` in the search and pick the **top result**.
+3. Click **Add**. Many tokens are called USDC, so check you have the right one: open **Transaction details** and
+   make sure **Token Issuer** starts `GBBD` and ends `FLA5`. Then click **Confirm**.
+
+   If it's a different issuer, go back and search for this address instead:
+   `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`
+
 4. Repeat for **Recipient B**, then switch back to **Main**.
 
 - [ ] Recipient A and Recipient B both show **USDC 0**.
@@ -138,7 +140,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 - [ ] Close private tabs, email and chat windows.
 - [ ] Your Google email will show in the recording: Google shows it at sign-in, and the builder's
       **English Preview** ends with "emails you at …". To keep it out of the preview, click the
-      **envelope** button under **DEPLOY** and set **Email notifications** to **Off**.
+      **envelope** button under **DEPLOY** and set **Notify me** to **Off**.
 - [ ] Your recorder is set to the **whole screen** with the **microphone on**.
 
 ---
@@ -177,9 +179,10 @@ mean you're done.
 
 **Hints, only if you're stuck:**
 
-- Click a block to open its settings. Blocks can be dragged in from the left, connected by dragging
-  from one block's edge to another, and removed with **Delete**.
-- Every block has an **asset** — check that each one matches your card.
+- Click a block to open its settings. Click a block in the **Blocks** panel on the left to add it,
+  connect blocks by dragging from one block's edge to another, and remove one with **Delete**.
+- Every block has its own **asset**, and changing one doesn't change the others. Check that each one
+  matches your card.
 - If DEPLOY stays grey, the red **Errors** button in the English Preview bar lists what's missing.
 
 ### Step 3 — Deploy it (3 minutes)
@@ -200,8 +203,8 @@ mean you're done.
 2. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
    and approve with **Main** in Freighter.
 3. Go back to the deployment page and watch **Live events** (it can take up to a minute).
-   **Pay only once.** The trigger page clears itself after a payment, so an empty form doesn't mean
-   it failed. Check **Live events** before you try again.
+   **Pay only once.** The result message on the trigger page disappears after a few seconds and your
+   amount stays filled in. That doesn't mean it failed. Check **Live events** before you try again.
 4. **Say out loud:** did the money go where your card says? How can you tell? You can also switch
    Freighter between accounts to look at the balances.
 
@@ -225,10 +228,10 @@ mean you're done.
 
 ### Your reward and referrals
 
-- **₱150 for testing.** You get it when you submit the survey with a recording link that works.
+- **₱200 for testing.** You get it when you submit the survey with a recording link that works.
   "I got stuck at step 2" counts exactly the same as a perfect run. We'll reply about it on the
   message this guide came in.
-- **₱30 for each friend you refer who finishes the test.** You're paid only after **your friend** has
+- **₱100 for each friend you refer who finishes the test.** You're paid only after **your friend** has
   submitted the survey with a recording link that works. Signing up or joining the group isn't
   enough on its own. You don't have to take the test yourself to refer someone.
 
@@ -246,7 +249,7 @@ them to put **your full name** under **Who referred you?** That's how we know to
 | **Complete your signup** after Continue with Google      | Normal for a new account. Choose a username, tick the terms box and click **Create account**. You pick your Google account only once. |
 | Google sign-in fails or brings you back to the start     | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.         |
 | **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                                  |
-| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                          |
+| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search `USDC` again, or paste the issuer address in 1.5.                                      |
 | The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                                |
 | Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                        |
 | The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                                     |

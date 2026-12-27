@@ -22,7 +22,8 @@ preserve the prepared transaction body and existing signatures and contain a val
 signature by its expected source account, on the server's captured passphrase.
 
 Mobile wallet taps retain synchronous native-app navigation using the prewarmed,
-fresh pairing URI or cached exact session. A native handoff consumes its pairing
+fresh pairing URI. With a remembered session, the page first prepares and sends the
+request while it is in front; the tap that opens the wallet comes after that (#1370). A native handoff consumes its pairing
 synchronously: cancellation, a changed action, or timeout cannot reuse a later
 resolved approval for another wallet choice. Closing the picker before handoff
 retains its unused pairing. Pairing-return hints now bind the
@@ -34,6 +35,34 @@ Other signing screens (deploy, contract controls, configuration, hosted payments
 flow templates) use the same named wallet links on phones (#1356). WalletConnect's own
 sheet opens a generic `wc:` link, which Freighter for Android doesn't answer, so it is
 only a fallback for other wallets and for scanning a QR code from a second device.
+
+## Reusing the last wallet (#1370)
+
+Every signing screen shares one saved wallet per network, in this browser's
+`localStorage` under `paiflow_mobile_wallet:<network>`. It holds the wallet ID, the public
+address and, for WalletConnect, the session topic. Nothing else is saved, and it is a hint
+rather than proof of a connection:
+
+- **WalletConnect:** only that exact topic is reused, and only while it is live, on the
+  server's network, and allows `stellar_signXDR` for that account. Otherwise it is
+  forgotten and the user connects again. Paiflow never looks for another session by
+  account or wallet name.
+- **Browser extensions:** the wallet list is skipped, and the extension is asked for its
+  current account and network. A different account needs the user's explicit agreement. A
+  missing, locked or refusing extension brings the wallet list back.
+- **Finishing something started earlier** needs its original account. Another account is
+  refused, not swapped in.
+
+Each action reads the saved wallet again and reuses it only if it is the one the screen
+showed. A tab can't see a WalletConnect session approved in another tab until it reloads;
+it says so and keeps the saved wallet.
+
+**Use another wallet**, signing out from the menu, changing the password, signing out
+everywhere, and arriving at the sign-in page because the server ended the session all
+forget it. None of them ends the connection inside the wallet app. A session cookie that
+simply expires doesn't forget it, because no page runs at that moment.
+
+## After dispatch
 
 Once the marker is saved and submission dispatched, UI cancellation cannot cancel
 that write, replace its hash from an HTTP response, or erase unknown finality.
@@ -50,6 +79,21 @@ a closed ledger is past the recorded time limit; and a later `NOT_FOUND` lookup 
 the ledger history from five minutes before the preparation. The browser supplies
 only the hash. If any part can't be shown, the answer stays `PENDING` and the block
 stays. That includes a hash whose window is older than the RPC's retained history.
+
+The deploy page uses the same answer (#1362). A deploy has no separate preparation
+record, so the server takes the hash, time limit and preparation time from the
+deployment row and its stored unsigned envelope. While a wallet request is open, the
+page asks every 15 seconds and when the browser comes back to the front; those timers
+only decide when to ask. Once expiry is proven it stops waiting for the wallet, and a
+signature that arrives later is not submitted.
+
+The payment and allowance pages make the same check (#1387), for the exact recorded hash
+and attempt only, and never once a signature has been submitted. An allowance has no
+`EXPIRED` answer: its own status route proves expiry from the bounds in the saved intent
+and marks that `FAILED` answer with `expired: true`. An approval that failed on the
+network has no such mark and doesn't end the wait. Until the wallet answers, these pages
+say which wallet they are waiting for. A record found after a reload, or left by a lost
+answer, is still shown as an unknown outcome with its hash.
 
 A WalletConnect wallet's own refusal (JSON-RPC code `5000`, which Freighter mobile
 sends on Cancel) counts as an explicit rejection of a sign-only request. Every other

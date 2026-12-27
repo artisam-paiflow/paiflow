@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TriggerButton } from "@/components/deploy/trigger-button";
 
@@ -159,8 +159,12 @@ describe("mobile Freighter deposit", () => {
       expect(mocks.setSession).not.toHaveBeenCalled();
       expect(mocks.sign).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledOnce();
-      fireEvent.click(screen.getByRole("button", { name: /open freighter to sign/i }));
-      expect(open).toHaveBeenLastCalledWith("freighterwallet://wc-redirect", "_self");
+      fireEvent.click(
+        within(screen.getByRole("dialog", { name: "Approve in Freighter" })).getByRole("button", {
+          name: /open freighter to sign/i,
+        }),
+      );
+      expect(open.mock.lastCall!.slice(0, 2)).toEqual(["freighterwallet://wc-redirect", "_self"]);
 
       await act(async () => {
         if (decision === "approve") approveSignature({ signedXDR: "signed" });
@@ -230,9 +234,6 @@ describe("mobile Freighter deposit", () => {
       if (outcome === "disconnect") mocks.sessions.splice(1, 1);
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: /send with/i }));
-        // The native link must open before an async boundary loses Chrome's
-        // user activation, without waiting for preparation or signing.
-        expect(open).toHaveBeenCalledTimes(outcome === "disconnect" ? 0 : 1);
         expect(fetchMock).not.toHaveBeenCalled();
       });
       await waitFor(() => expect(screen.queryByRole("button", { name: /processing/i })).toBeNull());
@@ -243,8 +244,9 @@ describe("mobile Freighter deposit", () => {
         expect(screen.getByRole("button", { name: "Freighter" })).toBeTruthy();
         return;
       }
-      expect(open).toHaveBeenCalledOnce();
-      expect(open).toHaveBeenCalledWith("freighterwallet://wc-redirect", "_self");
+      // The page stays in front while it prepares and sends (#1370); only the
+      // user's own tap on "Open Freighter to sign" switches to the wallet.
+      expect(open).not.toHaveBeenCalled();
       expect(mocks.connect).not.toHaveBeenCalled();
       if (outcome === "network mismatch") {
         expect(mocks.request).not.toHaveBeenCalled();

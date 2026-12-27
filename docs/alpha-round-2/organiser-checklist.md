@@ -1,15 +1,18 @@
 # Alpha round 2 — organiser checklist
 
 Round window: **18 December 2026 – 16 January 2027** (30 days). Target: **50 testers**, about 12 a
-week; the 24 December – 1 January holidays fall inside the window. Reward: **₱150** each, plus
-**₱30** to the referrer for each person they referred who finishes. Budget: at most about ₱9,000
-(50 × ₱150, plus ₱30 each if all 50 were referred). Everything runs on **staging**
+week; the 24 December – 1 January holidays fall inside the window. Reward: **₱200** each, plus
+**₱100** to the referrer for each person they referred who finishes. Budget: at most about ₱15,000
+(50 × ₱200, plus ₱100 each if all 50 were referred). Everything runs on **staging**
 (`beta.app.paiflow.xyz`), **testnet** only.
 
 Files:
 
 - [`guide.md`](guide.md) and the PDF rendered from
   [`../pdf/alpha-round-2-guide.html`](../pdf/alpha-round-2-guide.html) — what testers follow.
+- [`guide-mobile.md`](guide-mobile.md) and
+  [`../pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) — the Android phone
+  version. **Draft: not for testers yet** (see [Android phone testers](#android-phone-testers)).
 - [`scenario-cards.md`](scenario-cards.md) — 50 cards, one per tester;
   [`scenario-cards.json`](scenario-cards.json) — answer key.
 - [`survey.md`](survey.md) — the Google Form spec;
@@ -56,6 +59,28 @@ Files:
       PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
       can be counted. #808 itself is still open.
 
+## Android phone testers
+
+Phones aren't open to testers until every box here is ticked. iPhones aren't part of this round.
+
+- [x] **XLM-only card C09 on a phone** (done 27 December 2026, staging `761a38d`, Android 16, Chrome 159,
+      Freighter 1.33.30): built, deployed and paid on the phone. Deployment
+      `794865fb-1ccc-46c6-bb4f-e3c1ca4598aa`; 20 XLM paid out exactly 14 and 6. It was driven by someone who
+      knows the steps, with existing recipient accounts.
+- [x] **Phone fixes on staging** (27 December 2026, `330fe9a`): connecting while Freighter is starting (#1356) and
+      the payment page (#1387). Step 4 was rechecked there with a 1 XLM payment, split exactly 0.7 and 0.3.
+- [x] **Card C01 built by touch** (27 December 2026): deleting, adding and connecting blocks works, and so does
+      a third block. It wasn't deployed.
+- [x] **Parts 1.4 and 1.5** of the phone guide followed in the app (27 December 2026): adding, funding, renaming and
+      copying the address all work.
+- [x] **Freighter's testnet warning** (27 December 2026): the owner saw **Proceed with caution** and the **Continue**
+      button while approving, as steps 3 and 4 say.
+- [ ] Parts 1.1 and 1.2 (installing the app and creating the first wallet). The wording comes from the app's
+      source, not from a run.
+- [ ] One new tester finishes the phone guide without help.
+
+Phone testers can get any released card, **C01–C28**.
+
 ## How a tester joins
 
 1. **Sign-up form.** You or a referrer share the alpha sign-up form (a Google Form; responses land
@@ -82,9 +107,9 @@ testers need it.
 
 ## After each submission
 
-- [ ] The recording link opens and has screen plus voice → release ₱150.
+- [ ] The recording link opens and has screen plus voice → release ₱200.
 - [ ] **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
-      real person other than the tester, send that person ₱30 now, once per tester referred, and
+      real person other than the tester, send that person ₱100 now, once per tester referred, and
       note it in your private list. Same rule as the tester's own reward: a submitted survey and a
       working recording, however far they got. A sign-up alone earns nothing. The referrer
       doesn't have to be a tester.

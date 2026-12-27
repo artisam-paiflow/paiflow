@@ -4,6 +4,7 @@ import DeployReview from "@/components/deploy/deploy-review";
 import { Account, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { saveDeployPreparation, readDeployPreparation } from "@/lib/deploy-preparation";
 import { deployPendingKey } from "@/lib/deploy-pending";
+import { extensionFixture } from "./extension-fixture";
 
 const mocks = vi.hoisted(() => ({
   kit: vi.fn(),
@@ -82,6 +83,7 @@ beforeEach(() => {
   mocks.connect.mockResolvedValue({
     address: ADDRESS,
     walletId: "freighter",
+    assertUsable: () => {},
     signTransaction: mocks.sign,
   });
   mocks.sign.mockResolvedValue({ signedTxXdr: "signed" });
@@ -101,6 +103,25 @@ afterEach(() => {
 });
 
 describe("deployment submission recovery", () => {
+  // #1374: jsdom has no layout, so this covers only that nothing cuts the address short.
+  it("lists each prepared contract address in full, without truncating it", async () => {
+    const contractAddress = `C${"M".repeat(55)}`;
+    const response = prepared();
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: {
+          ...(await response.json()).data,
+          pipeline: [{ nodeId: "p", templateKind: "PAYER", contractAddress }],
+        },
+      }),
+    });
+    render(<DeployReview {...props} />);
+    await click();
+    const address = await screen.findByText(contractAddress);
+    expect(address.closest(".truncate, .overflow-hidden")).toBeNull();
+  });
+
   it("validates every wallet before saving public coordinates and dispatching once", async () => {
     const savedAtDispatch: (string | null)[] = [];
     mocks.fetch.mockImplementation(async (url: string) => {
@@ -403,6 +424,37 @@ function ownedPreparation(
   };
 }
 
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and resumes after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, ADDRESS, mocks.sign);
+      mocks.connect.mockImplementation(f.connect);
+      mocks.fetch.mockImplementation(async (url: string) => {
+        if (url.endsWith("/submit")) throw new Error("lost");
+        if (!url.endsWith("/prepare")) return ownedPreparation();
+        f.extension.address = "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ";
+        return prepared();
+      });
+      render(<DeployReview {...props} />);
+      await click();
+      await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+      expect(mocks.error.mock.calls[0]![0].message).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBeNull();
+      expect(readDeployPreparation(`${KEY}:preparation`)?.state).toBe("ready");
+      f.extension.address = ADDRESS;
+      const resume = await screen.findByRole("button", { name: "RESUME DEPLOYMENT" });
+      await act(async () => fireEvent.click(resume));
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain("still unknown"),
+      );
+      expect(f.signTransaction).toHaveBeenCalledOnce();
+      expect(mocks.fetch.mock.calls.filter(([url]) => url.endsWith("/prepare"))).toHaveLength(1);
+    },
+  );
+});
+
 describe("combined prepared deployment recovery", () => {
   it("resumes only a proven safe original preparation without preparing again", async () => {
     preparationTicket();
@@ -503,6 +555,7 @@ describe("combined prepared deployment recovery", () => {
     mocks.connect.mockResolvedValue({
       address: "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ",
       walletId: "freighter",
+      assertUsable: () => {},
       signTransaction: mocks.sign,
     });
     render(<DeployReview {...props} />);
@@ -620,4 +673,165 @@ describe("combined prepared deployment recovery", () => {
       expect(localStorage.getItem(KEY)).not.toBeNull();
     },
   );
+});
+
+describe("a deploy proven to have expired (#1362)", () => {
+  const CHECK_MS = 15_000;
+  const statusUrl = `/api/deployments/${DEPLOYMENT}/tx-status?txHash=${HASH}`;
+  const statusReads = () => mocks.fetch.mock.calls.filter(([url]) => url === statusUrl).length;
+  function marker(phase: "signing" | "submitted" = "signing") {
+    const attemptId = crypto.randomUUID();
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ deploymentId: DEPLOYMENT, txHash: HASH, phase, attemptId }),
+    );
+    localStorage.setItem(
+      `${KEY}:preparation`,
+      JSON.stringify({
+        deploymentId: DEPLOYMENT,
+        txHash: HASH,
+        address: ADDRESS,
+        state: "signing",
+        attemptId,
+      }),
+    );
+  }
+  function answer(status: () => string | Promise<never>) {
+    mocks.fetch.mockImplementation(async (url: string) =>
+      url.endsWith("/prepare")
+        ? prepared()
+        : url === statusUrl
+          ? { ok: true, json: async () => ({ data: { status: await status() } }) }
+          : Promise.reject(new Error(`unexpected ${url}`)),
+    );
+  }
+  function expectReleased() {
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(readDeployPreparation(`${KEY}:preparation`)).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("nothing was deployed");
+    expect(deploy().disabled).toBe(false);
+  }
+  async function returnToBrowser() {
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it.each(["signing", "submitted"] as const)(
+    "releases a reloaded %s marker and deploys the same flow again",
+    async (phase) => {
+      marker(phase);
+      sessionStorage.setItem(`paiflow-deploy-recovery:testnet:${FLOW}`, DEPLOYMENT);
+      mocks.poll.mockResolvedValueOnce({ status: "EXPIRED" });
+      render(<DeployReview {...props} />);
+      await waitFor(expectReleased);
+      expect(sessionStorage.length).toBe(0);
+      expect(mocks.fetch).not.toHaveBeenCalled();
+      await click();
+      await waitFor(() => expect(mocks.sign).toHaveBeenCalledOnce());
+      expect(mocks.fetch.mock.calls.filter(([url]) => url.endsWith("/prepare"))).toHaveLength(1);
+      expect(screen.getByRole("status").textContent).not.toContain("nothing was deployed");
+    },
+  );
+
+  it.each(["signing", "submitted"] as const)(
+    "keeps a %s marker when expiry isn't proven",
+    async (phase) => {
+      marker(phase);
+      const before = localStorage.getItem(KEY);
+      render(<DeployReview {...props} />);
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain("still unknown"),
+      );
+      expect(localStorage.getItem(KEY)).toBe(before);
+      expect(deploy().disabled).toBe(true);
+    },
+  );
+
+  it("frees the open page when the wallet never answers, and ignores a late signature", async () => {
+    vi.useFakeTimers();
+    const signed = deferred<{ signedTxXdr: string }>();
+    mocks.sign.mockReturnValueOnce(signed.promise);
+    let status = "PENDING";
+    answer(() => status);
+    render(<DeployReview {...props} />);
+    await click();
+    expect(mocks.sign).toHaveBeenCalledOnce();
+    await act(async () => vi.advanceTimersByTimeAsync(CHECK_MS));
+    expect(statusReads()).toBe(1);
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    status = "EXPIRED";
+    await act(async () => vi.advanceTimersByTimeAsync(CHECK_MS));
+    expectReleased();
+    await act(async () => signed.resolve({ signedTxXdr: "late" }));
+    expect(mocks.hash).not.toHaveBeenCalled();
+    expect(mocks.fetch.mock.calls.some(([url]) => url.endsWith("/submit"))).toBe(false);
+    expect(mocks.error).not.toHaveBeenCalled();
+    expectReleased();
+  });
+
+  it("says it is waiting until the wallet's answer is lost (#1387)", async () => {
+    let lose!: (error: Error) => void;
+    mocks.sign.mockReturnValueOnce(new Promise((_resolve, reject) => (lose = reject)));
+    render(<DeployReview {...props} />);
+    await click();
+    const status = () => screen.getByRole("status").textContent;
+    expect(status()).toContain("Approve the deployment there to continue.");
+    expect(status()).not.toContain("unknown");
+    expect(screen.queryByRole("button", { name: "CHECK DEPLOYMENT STATUS" })).toBeNull();
+    await act(async () => lose(new Error("connection lost")));
+    expect(status()).toContain("Signing outcome is unknown");
+    expect(screen.getByRole("button", { name: "CHECK DEPLOYMENT STATUS" })).toBeTruthy();
+  });
+
+  it("checks as soon as the user returns to the browser", async () => {
+    mocks.sign.mockReturnValueOnce(new Promise(() => {}));
+    answer(() => "EXPIRED");
+    render(<DeployReview {...props} />);
+    await click();
+    await returnToBrowser();
+    await waitFor(expectReleased);
+    expect(statusReads()).toBe(1);
+  });
+
+  it("rechecks on return after the wallet request ended without an answer", async () => {
+    mocks.sign.mockRejectedValueOnce({ code: -1, ext: "timeout" });
+    render(<DeployReview {...props} />);
+    await click();
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    mocks.poll.mockResolvedValueOnce({ status: "EXPIRED" });
+    await returnToBrowser();
+    await waitFor(expectReleased);
+  });
+
+  it("holds through elapsed time alone and failed checks while the wallet is open", async () => {
+    vi.useFakeTimers();
+    mocks.sign.mockReturnValueOnce(new Promise(() => {}));
+    let failing = false;
+    answer(() => (failing ? Promise.reject(new Error("rpc down")) : "PENDING"));
+    render(<DeployReview {...props} />);
+    await click();
+    await act(async () => vi.advanceTimersByTimeAsync(3 * 60 * 60 * 1000));
+    failing = true;
+    await act(async () => vi.advanceTimersByTimeAsync(CHECK_MS * 2));
+    expect(statusReads()).toBeGreaterThan(2);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ phase: "signing" });
+    expect(screen.queryByText(/nothing was deployed/)).toBeNull();
+  });
+
+  it("an expiry answer can't undo a signature that was already dispatched", async () => {
+    const signed = deferred<{ signedTxXdr: string }>();
+    const status = deferred<string>();
+    mocks.sign.mockReturnValueOnce(signed.promise);
+    answer(() => status.promise as Promise<never>);
+    render(<DeployReview {...props} />);
+    await click();
+    await returnToBrowser();
+    expect(statusReads()).toBe(1);
+    await act(async () => signed.resolve({ signedTxXdr: "signed" }));
+    await act(async () => status.resolve("EXPIRED"));
+    await waitFor(() => expect(mocks.poll).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ phase: "submitted" });
+  });
 });

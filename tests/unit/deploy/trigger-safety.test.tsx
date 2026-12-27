@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TriggerButton } from "@/components/deploy/trigger-button";
 import { contractCallPendingKey } from "@/lib/contract-call-pending";
+import { extensionFixture } from "./extension-fixture";
 const mocks = vi.hoisted(() => ({
   kit: vi.fn(),
   connect: vi.fn(),
@@ -94,7 +95,12 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.kit.mockResolvedValue({});
-  mocks.connect.mockResolvedValue({ address, walletId: "freighter", signTransaction: mocks.sign });
+  mocks.connect.mockResolvedValue({
+    address,
+    walletId: "freighter",
+    assertUsable: () => {},
+    signTransaction: mocks.sign,
+  });
   mocks.sign.mockResolvedValue({ signedTxXdr: "signed" });
   mocks.hash.mockReturnValue(hash);
   mocks.poll.mockResolvedValue({ status: "SUCCESS" });
@@ -108,6 +114,46 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the extension's account was switched before signing (#1384)", () => {
+  const other = "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ";
+  it.each([
+    ["payment", "freighter", {}],
+    ["payment", "lantern", {}],
+    ["allowance", "freighter", { mode: "allowance", templateKind: "SUBSCRIPTION" }],
+    ["allowance", "lantern", { mode: "allowance", templateKind: "SUBSCRIPTION" }],
+  ] as const)(
+    "%s asks %s for nothing, records nothing, and can retry",
+    async (_name, id, props) => {
+      const f = extensionFixture(id, address, mocks.sign);
+      mocks.connect.mockImplementation(f.connect);
+      const original = mocks.fetch.getMockImplementation()!;
+      mocks.fetch.mockImplementationOnce(async (url: string) => {
+        f.extension.address = other;
+        return original(url);
+      });
+      await mount(props);
+      await click();
+      await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+      expect(mocks.error.mock.calls[0]![0].message).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(localStorage.getItem(allowanceKey)).toBeNull();
+      // Each try prepares again, so the other account may go on from here.
+      expect(button().disabled).toBe(false);
+      localStorage.clear();
+      await click();
+      await waitFor(() => {
+        expect(mocks.hash).toHaveBeenCalledOnce();
+        expect(button().disabled).toBe(false);
+      });
+      expect(f.signTransaction).toHaveBeenCalledExactlyOnceWith(
+        "unsigned",
+        expect.objectContaining({ address: other }),
+      );
+    },
+  );
 });
 
 describe("trigger dispatch admission and read-only recovery", () => {
@@ -287,6 +333,51 @@ describe("trigger dispatch admission and read-only recovery", () => {
     expect(button().disabled).toBe(true);
     expect(mocks.connect).not.toHaveBeenCalled();
     expect(mocks.poll).not.toHaveBeenCalled();
+  });
+});
+
+describe("waiting for a desktop wallet (#1387)", () => {
+  const CHECK_MS = 15_000;
+  it("names the wallet, opens no dialog, and frees the page once expiry is proven", async () => {
+    await mount();
+    vi.useFakeTimers();
+    const signing = deferred<{ signedTxXdr: string }>();
+    mocks.sign.mockReturnValue(signing.promise);
+    await click();
+    expect(mocks.sign).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Waiting for Freighter. Approve the payment there to continue.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /check transaction status/i })).toBeNull();
+    mocks.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: { status: "EXPIRED", txHash: hash } }),
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(CHECK_MS));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(button().disabled).toBe(false);
+    await act(async () => signing.resolve({ signedTxXdr: "late" }));
+    expect(mocks.hash).not.toHaveBeenCalled();
+    expect(mocks.fetch.mock.calls.some(([url]) => url.endsWith("submit-trigger"))).toBe(false);
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it("checks a record found after a reload when the user returns, without waiting text", async () => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({ txHash: hash, phase: "signing", attemptId: crypto.randomUUID() }),
+    );
+    mocks.poll.mockRejectedValueOnce(new Error("Timed out"));
+    render(<TriggerButton {...base} />);
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("outcome is still unknown"),
+    );
+    mocks.poll.mockResolvedValueOnce({ status: "EXPIRED" });
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(button().disabled).toBe(false));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("You can safely try again");
   });
 });
 

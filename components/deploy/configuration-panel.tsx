@@ -15,6 +15,8 @@ import {
   managementRequest,
   ManagementError,
 } from "@/components/developer/api";
+import { useDropForgottenConnection, useSavedWallet, wasForgotten } from "./saved-wallet";
+import SavedWalletNotice from "./saved-wallet-notice";
 import { connectSelectedWallet } from "./selected-wallet-connection";
 import { InitialConfigurationValues } from "./configuration-values";
 import { EditorConfigurationValues as ConfigurationValues } from "./conditional-configuration-values";
@@ -77,6 +79,8 @@ export default function ConfigurationPanel({
   const connection = useRef<Connection | null>(null),
     inFlight = useRef(false),
     lifetime = useRef<AbortController | null>(null);
+  const savedWallet = useSavedWallet(network);
+  useDropForgottenConnection(connection, savedWallet, busy, () => setWallet(""));
   const asset = initialGraph.nodes.find((n) => n.type === "on_receive")?.config.asset;
   function read() {
     const r = readEditorRecovery(key);
@@ -239,12 +243,16 @@ export default function ConfigurationPanel({
     }
   }
   async function connect(check: () => void) {
+    // Connecting can end the connection held so far, so never fall back to it.
+    connection.current = null;
+    setWallet("");
     const { getWalletKit } = await import("./wallet-kit");
     check();
     const selected = await connectSelectedWallet(
       await getWalletKit(network),
       network,
       lifetime.current!.signal,
+      { shown: savedWallet, required: read()?.request.admin },
     );
     check();
     if (selected) {
@@ -452,6 +460,7 @@ export default function ConfigurationPanel({
       !r?.prepared ||
       r.phase !== "prepared" ||
       !selected ||
+      wasForgotten(selected) ||
       selected.address !== r.request.admin ||
       verifiedPrepared !== JSON.stringify(r.prepared)
     )
@@ -487,7 +496,9 @@ export default function ConfigurationPanel({
       xdr: prepared.xdr,
       networkPassphrase: prepared.networkPassphrase,
       check: signingCheck,
+      confirmAccount: selected.confirmAccount,
       save: (attempt) => {
+        selected.assertUsable();
         if (attempt.txHash !== prepared.txHash)
           throw new Error("Prepared transaction hash differs from the reviewed receipt.");
         save(
@@ -822,6 +833,7 @@ export default function ConfigurationPanel({
           )}
           {saved.phase === "prepared" && (
             <>
+              <SavedWalletNotice network={network} disabled={busy} />
               <button
                 type="button"
                 className={buttonClass}

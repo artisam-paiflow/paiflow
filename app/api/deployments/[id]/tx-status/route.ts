@@ -343,7 +343,7 @@ async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
     }
 
     // Absence alone proves nothing. Only a closed ledger past the prepared time limit,
-    // with history covering the whole window, lets a payer safely start again.
+    // with history covering the whole window, lets a payer or deployer safely start again.
     if (got.status === "NOT_FOUND" && (await walletSubmissionHasExpired(id, txHash)))
       return NextResponse.json({ data: { status: "EXPIRED", txHash } });
 

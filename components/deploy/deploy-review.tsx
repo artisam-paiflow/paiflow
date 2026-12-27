@@ -32,6 +32,7 @@ import { trackWalletConnection } from "@/lib/wallet-tracking";
 import { track } from "@/lib/analytics/client";
 import { classifyError } from "@/lib/analytics/classify-error";
 import { usePollTxStatus } from "@/lib/hooks/use-poll-tx-status";
+import { useSigningExpiry, type OutstandingSigning } from "@/lib/hooks/use-signing-expiry";
 import {
   DEPLOY_PENDING_EVENT,
   clearPendingDeploy,
@@ -43,9 +44,11 @@ import {
   withDeployLock,
   type PendingDeploy,
 } from "@/lib/deploy-pending";
-import { signWithRecovery } from "@/lib/wallet-signing-recovery";
+import { isSigningAttempt, signWithRecovery } from "@/lib/wallet-signing-recovery";
 import SwapQuotePreview from "@/components/builder/swap-quote-preview";
 import TrustlineWarnings from "@/components/deploy/trustline-warnings";
+import { useSavedWallet, walletName } from "./saved-wallet";
+import SavedWalletNotice from "./saved-wallet-notice";
 import { connectSelectedWallet, assertWalletAttemptActive } from "./selected-wallet-connection";
 
 import { verifyConditionalDeploymentReview } from "@/lib/stellar/conditional-deployment-review";
@@ -84,8 +87,10 @@ export default function DeployReview({
   > | null>(null);
   const [acknowledgedHash, setAcknowledgedHash] = useState<string | null>(null);
   const attemptRef = useRef<AbortController | null>(null);
+  const savedWallet = useSavedWallet(network);
   useLayoutEffect(() => {
     setBusy(false);
+    setWaitingFor(null);
     setRetry(null);
     setConditionalTerms(null);
     setAcknowledgedHash(null);
@@ -101,6 +106,9 @@ export default function DeployReview({
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const pollTxStatus = usePollTxStatus();
+  // The wallet request this view is waiting on, and how to end it once it provably can't land.
+  const signingRef = useRef<OutstandingSigning | null>(null);
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const preparationKey = deployPreparationKey(pendingKey);
   const legacyKey = legacyDeployRecoveryKey(flowId, network);
   const [preparation, setPreparation] = useState<DeployPreparation | null>(null);
@@ -195,9 +203,31 @@ export default function DeployReview({
       setStorageReady(true);
     }
   }
+  /** Call under the deploy lock, and only once the server has proven expiry on chain. */
+  function releaseExpired(saved: PendingDeploy, showing: boolean) {
+    // The marker goes last: if this stops halfway, the next check can prove expiry again.
+    clearDeployPreparation(preparationKey, saved);
+    if (sessionStorage.getItem(legacyKey) === saved.deploymentId)
+      sessionStorage.removeItem(legacyKey);
+    clearPendingDeploy(pendingKey, saved);
+    if (!showing) return;
+    setWaitingFor(null);
+    loadPending();
+    setRetry(null);
+    setPipeline([]);
+    setConditionalTerms(null);
+    setAcknowledgedHash(null);
+    setStatusMessage(
+      "That request expired and nothing was deployed. You can safely deploy this flow again.",
+    );
+  }
   async function reconcile(saved: PendingDeploy, current: () => boolean, navigate = false) {
     try {
       const outcome = await pollTxStatus(saved.deploymentId, saved.txHash);
+      if (outcome.status === "EXPIRED") {
+        releaseExpired(saved, current());
+        return;
+      }
       if (outcome.status !== "SUCCESS" && outcome.status !== "FAILED")
         throw new Error("Deployment finality is unknown.");
       const response = await fetch(`/api/deployments/${saved.deploymentId}/status`);
@@ -282,6 +312,22 @@ export default function DeployReview({
     // Recovery reads the captured deployment/hash and never repeats prepare or submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingKey]);
+
+  useSigningExpiry({
+    attemptId: pending?.phase === "signing" ? pending.attemptId : undefined,
+    signingRef,
+    isExpired: async (signal) => {
+      if (!pending) return false;
+      const response = await fetch(
+        `/api/deployments/${pending.deploymentId}/tx-status?txHash=${pending.txHash}`,
+        { signal },
+      );
+      return response.ok && (await response.json())?.data?.status === "EXPIRED";
+    },
+    recheck: () => {
+      if (pending) void checkPendingStatus(pending);
+    },
+  });
 
   async function sendSignedDeployment(
     saved: PendingDeploy,
@@ -516,6 +562,7 @@ export default function DeployReview({
     const check = () => assertWalletAttemptActive(signal);
     const current = () => attemptRef.current === controller && !signal.aborted;
     setBusy(true);
+    setStatusMessage(null);
     track("deploy_started", { flow_id: flowId });
     let stage: "wallet" | "prepare" | "sign" | "submit" = "wallet";
     let deploymentId: string | undefined;
@@ -523,6 +570,7 @@ export default function DeployReview({
     try {
       await withDeployLock(pendingKey, async () => {
         let dispatched = false;
+        let expired: PendingDeploy | null = null;
         let onAbort!: () => void;
         const cancelled = new Promise<never>((_resolve, reject) => {
           onAbort = () => {
@@ -550,7 +598,15 @@ export default function DeployReview({
           check();
           const shared = await getWalletKit(network);
           check();
-          const connection = await connectSelectedWallet(shared, network, signal);
+          const connection = await connectSelectedWallet(shared, network, signal, {
+            shown: savedWallet,
+            // Finishing an earlier preparation needs the account it was prepared for.
+            required: resuming
+              ? ticket?.address
+              : recovering
+                ? conditionalTicket?.request.sourceAccount
+                : undefined,
+          });
           check();
           if (!connection) {
             toast.warning("Connection cancelled");
@@ -750,16 +806,35 @@ export default function DeployReview({
           deploymentId = prepared.deploymentId;
           const preparedDeploymentId = deploymentId;
           stage = "sign";
+          let signing: typeof signingRef.current = null;
           const signed = await signWithRecovery({
             network,
             xdr: prepared.xdr,
             address,
             networkPassphrase: prepared.networkPassphrase,
             check,
+            confirmAccount: connection.confirmAccount,
             save: (attempt) => {
+              connection.assertUsable();
               try {
                 consumeDeployPreparation(preparationKey, attempt);
                 savePendingDeploy(pendingKey, { ...attempt, deploymentId: preparedDeploymentId });
+                signing = {
+                  attemptId: attempt.attemptId,
+                  expire: () => {
+                    if (
+                      !current() ||
+                      dispatched ||
+                      !isSigningAttempt(readPendingDeploy(pendingKey), attempt)
+                    )
+                      return;
+                    expired = { ...attempt, deploymentId: preparedDeploymentId };
+                    // Ends the wait; a signature that arrives later is refused, never submitted.
+                    controller.abort();
+                  },
+                };
+                signingRef.current = signing;
+                setWaitingFor(walletName(connection.walletId));
               } catch (error) {
                 setStorageBlocked(true);
                 setStatusMessage(
@@ -778,6 +853,11 @@ export default function DeployReview({
                 address,
                 networkPassphrase: prepared.networkPassphrase,
               }),
+          }).finally(() => {
+            // An aborted attempt can settle late; leave a newer attempt's entry alone.
+            if (signingRef.current !== signing) return;
+            signingRef.current = null;
+            setWaitingFor(null);
           });
           check();
           const saved = { ...signed.attempt, deploymentId, phase: "submitted" as const };
@@ -791,6 +871,11 @@ export default function DeployReview({
         };
         try {
           await Promise.race([execute(), cancelled]);
+        } catch (error) {
+          if (!expired) throw error;
+          const showing = attemptRef.current === controller;
+          releaseExpired(expired, showing);
+          if (showing) setBusy(false);
         } finally {
           signal.removeEventListener("abort", onAbort);
         }
@@ -829,8 +914,8 @@ export default function DeployReview({
     : "border-secondary/30 bg-secondary/10 text-secondary";
 
   return (
-    <section className="glass-panel mt-md space-y-md p-md rounded-xl">
-      <div className="grid gap-2">
+    <section className="glass-panel mt-md space-y-md p-md rounded-xl break-words">
+      <div className="grid grid-cols-1 gap-2">
         <span className="text-label-sm text-on-surface-variant font-mono uppercase">Network</span>
         <div className="flex items-center gap-2">
           <span
@@ -867,7 +952,7 @@ export default function DeployReview({
         </Suspense>
       )}
       {pipeline.length > 0 && (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <span className="text-label-sm text-on-surface-variant font-mono uppercase">
             Pipeline
           </span>
@@ -881,7 +966,7 @@ export default function DeployReview({
                   <span className="text-label-md text-on-surface font-mono">
                     {implementationLabel(node.implementation) ?? TEMPLATE_LABELS[node.templateKind]}
                   </span>
-                  <div className="text-label-sm text-on-surface-variant truncate font-mono">
+                  <div className="text-label-sm text-on-surface-variant font-mono">
                     {node.contractAddress}
                   </div>
                 </div>
@@ -893,6 +978,7 @@ export default function DeployReview({
       {conditional && preparationUnavailableReason && (
         <p role="alert">{preparationUnavailableReason}</p>
       )}
+      <SavedWalletNotice network={network} disabled={busy} />
       <button
         onClick={() => void onDeploy()}
         disabled={
@@ -990,9 +1076,11 @@ export default function DeployReview({
         <div role="status" className="text-on-surface-variant space-y-2 text-xs">
           <p>
             {statusMessage ??
-              (pending?.phase === "signing"
-                ? `Signing outcome is unknown for ${pending.txHash}. No submission is recorded. Check this deployment before deploying again.`
-                : `Deployment ${pending?.deploymentId} is awaiting confirmation. Check it before deploying again.`)}
+              (pending?.phase !== "signing"
+                ? `Deployment ${pending?.deploymentId} is awaiting confirmation. Check it before deploying again.`
+                : waitingFor
+                  ? `Waiting for ${waitingFor}. Approve the deployment there to continue.`
+                  : `Signing outcome is unknown for ${pending.txHash}. No submission is recorded. Check this deployment before deploying again.`)}
           </p>
           {recoveryId && !pending && (
             <>
@@ -1023,14 +1111,16 @@ export default function DeployReview({
               <a className="text-secondary underline" href={`/deployments/${pending.deploymentId}`}>
                 VIEW DEPLOYMENT
               </a>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void checkPendingStatus(pending)}
-                className="text-secondary ml-3 underline disabled:opacity-50"
-              >
-                CHECK DEPLOYMENT STATUS
-              </button>
+              {!waitingFor && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void checkPendingStatus(pending)}
+                  className="text-secondary ml-3 underline disabled:opacity-50"
+                >
+                  CHECK DEPLOYMENT STATUS
+                </button>
+              )}
             </>
           )}
         </div>
@@ -1039,7 +1129,7 @@ export default function DeployReview({
         <span className="material-symbols-outlined text-secondary mt-0.5 text-[14px]">
           shield_lock
         </span>
-        YOU’LL CHOOSE YOUR WALLET AND SIGN THERE. PAIFLOW NEVER SEES YOUR SECRET KEY.
+        YOU SIGN EVERY DEPLOYMENT IN YOUR OWN WALLET. PAIFLOW NEVER SEES YOUR SECRET KEY.
       </p>
     </section>
   );

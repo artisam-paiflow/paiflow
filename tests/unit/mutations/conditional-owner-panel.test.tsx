@@ -118,6 +118,7 @@ beforeEach(() => {
   wallet.connect.mockResolvedValue({
     address: admin.publicKey(),
     walletId: "fixture",
+    assertUsable: () => {},
     signTransaction: wallet.sign,
   });
   wallet.sign.mockImplementation(async (xdr: string) => {
@@ -250,6 +251,7 @@ describe("conditional owner configuration editor", () => {
     wallet.connect.mockResolvedValue({
       address: recipient,
       walletId: "wrong",
+      assertUsable: () => {},
       signTransaction: wallet.sign,
     });
     show();

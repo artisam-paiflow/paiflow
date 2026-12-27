@@ -44,12 +44,29 @@ function signingRefusal(error: unknown): unknown {
   });
 }
 
+/**
+ * The check a screen runs before it records a signing attempt. Signing repeats it, but a dead
+ * connection found only then would leave a record of a request no wallet ever received.
+ * Don't run it after a refusal: Lantern's own refusal ends its grant, and would hide itself.
+ */
+export function usableCheck(check: () => void): () => void {
+  return () => {
+    try {
+      check();
+    } catch {
+      throw new Error("Wallet connection ended or changed. Connect again to continue.");
+    }
+  };
+}
+
 /** Sign only through the exact user-approved topic/account, revalidated after every await. */
 export function walletConnectConnection(
   client: WalletConnectClient,
   network: "testnet" | "mainnet",
   approved: ApprovedWalletConnection,
   signal: AbortSignal,
+  /** The request has left this page, so switching to the wallet app can't strand it here. */
+  onRequestSent?: () => void,
 ) {
   const check = () => {
     signal.throwIfAborted();
@@ -60,6 +77,7 @@ export function walletConnectConnection(
   return {
     address: approved.address,
     walletId: "wallet_connect",
+    assertUsable: usableCheck(check),
     signTransaction: async (
       xdr: string,
       options: { address: string; networkPassphrase: string },
@@ -70,15 +88,24 @@ export function walletConnectConnection(
         await import("@/lib/stellar/wallet-signature");
       check();
       assertWalletNetwork(network, options.networkPassphrase);
+      const reportsSending = typeof client.on === "function";
+      const sent = (event: { topic: string; request: { params: { xdr?: unknown } } }) => {
+        if (event.topic === approved.topic && event.request.params.xdr === xdr) onRequestSent?.();
+      };
+      if (reportsSending) client.on("session_request_sent", sent);
       let result: unknown;
       try {
-        result = await client.request({
+        const answer = client.request({
           topic: approved.topic,
           chainId: stellarChainId(network),
           request: { method: "stellar_signXDR", params: { xdr } },
         });
+        if (!reportsSending) onRequestSent?.();
+        result = await answer;
       } catch (error) {
         throw signingRefusal(error);
+      } finally {
+        if (reportsSending) client.off("session_request_sent", sent);
       }
       check();
       if (
