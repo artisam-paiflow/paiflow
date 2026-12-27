@@ -6,9 +6,13 @@ import { createRoot } from "react-dom/client";
 import { mobileWalletLink } from "./mobile-wallet-links";
 import { findMobileWallet, mobilePickerWallets } from "./mobile-wallet-registry";
 import { isPairingFresh, pairingExpiresAt } from "./wallet-connect-config";
-import { friendlyError } from "@/lib/friendly-error";
+import { friendlyError, WALLET_RELAY_FAILURE } from "@/lib/friendly-error";
 import type { ApprovedWalletConnection } from "./wallet-connect-connection";
-import { PairingRefusedError, type PairingSurface } from "./wallet-connect-pairing";
+import {
+  PairingRetryError,
+  type PairingRetryReason,
+  type PairingSurface,
+} from "./wallet-connect-pairing";
 import { shortAddress, walletName } from "./saved-wallet";
 import { WalletDialog } from "./wallet-dialog";
 
@@ -87,18 +91,22 @@ function WaitingDialog({
   );
 }
 
-/** A new pairing for the wallet that refused the last one. */
+export const WALLET_NETWORK_UNREACHABLE =
+  "Could not reach the wallet network. Check your internet connection.";
+
+/** A new pairing for the wallet that didn't accept the last one. */
 export type RetryPairing =
   | { state: "preparing"; expired?: boolean }
   | { state: "ready" }
   | { state: "failed"; message: string };
 
 /**
- * The wallet refused to connect. Freighter does this by itself while it is still starting
- * (#1356), so the wording has to fit that and a user who meant it.
+ * The wallet refused to connect, or never answered. Freighter refuses by itself while it is still
+ * starting (#1356), so the wording has to fit that and a user who meant it.
  */
-export function RefusedWalletDialog({
+export function RetryWalletDialog({
   walletId,
+  reason,
   pairing,
   onTry,
   onPrepare,
@@ -106,6 +114,7 @@ export function RefusedWalletDialog({
   returnFocusRef,
 }: {
   walletId: string;
+  reason: PairingRetryReason;
   pairing: RetryPairing;
   /** Opens the wallet, so it must do that before anything is awaited. */
   onTry: () => void;
@@ -117,13 +126,20 @@ export function RefusedWalletDialog({
   const { state } = pairing;
   return (
     <WalletDialog
-      title={`${name} didn’t accept the connection`}
-      detail={`This can happen when ${name} was closed and still starting. It should be open now, so try again. Nothing was signed.`}
+      title={
+        reason === "refused" ? `${name} didn’t accept the connection` : `No answer from ${name} yet`
+      }
+      detail={
+        reason === "refused"
+          ? `This can happen when ${name} was closed and still starting. It should be open now, so try again. Nothing was signed.`
+          : `The connection wasn’t approved in time. Try again to send ${name} a new request. Nothing was signed.`
+      }
       onDismiss={onCancel}
       dismissLabel="Cancel"
       returnFocusRef={returnFocusRef}
     >
-      <p role="status" className="text-body-sm text-on-background/80 text-center empty:hidden">
+      <p role="status" className="text-body-sm text-on-background/80 text-center">
+        {state === "ready" && `Ready to open ${name}.`}
         {state === "failed" && pairing.message}
         {state === "preparing" &&
           (pairing.expired
@@ -277,28 +293,30 @@ export function createMobileWalletPicker(
 }
 
 /**
- * Keep a refused connection on screen and offer the same wallet again. A refused pairing can't be
+ * Keep a failed connection on screen and offer the same wallet again. A finished pairing can't be
  * reused, and Android opens an app only from the tap itself, so the next one is prepared before
  * the button works. Resolves to null when the user cancels.
  */
-export function retryRefusedWallet(
+export function retryWalletPairing(
   walletId: string,
+  reason: PairingRetryReason,
   pair: (surface: PairingSurface, attempt: AbortSignal) => Promise<ApprovedWalletConnection | null>,
   signal: AbortSignal,
 ): Promise<ApprovedWalletConnection | null> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return resolve(null);
     let attempt = new AbortController();
-    const refused = (pairing: RetryPairing, onTry = () => {}) => (
-      <RefusedWalletDialog
+    const asking = (pairing: RetryPairing, onTry = () => {}) => (
+      <RetryWalletDialog
         walletId={walletId}
+        reason={reason}
         pairing={pairing}
         onTry={onTry}
         onPrepare={() => prepare()}
         onCancel={cancel}
       />
     );
-    const dialog = mount(refused({ state: "preparing" }));
+    const dialog = mount(asking({ state: "preparing" }));
     const close = () => {
       // Aborting gives up this pairing, so a late approval of it is discarded.
       attempt.abort();
@@ -314,7 +332,7 @@ export function retryRefusedWallet(
       const own = new AbortController();
       attempt = own;
       let opened = false;
-      dialog.render(refused({ state: "preparing", expired }));
+      dialog.render(asking({ state: "preparing", expired }));
       const surface: PairingSurface = {
         subscribeModal: () => () => {},
         closeModal: () => {},
@@ -333,7 +351,7 @@ export function retryRefusedWallet(
             const name = findMobileWallet(walletId)?.name ?? "your wallet";
             dialog.render(<WaitingDialog name={name} onOpen={open} onCancel={cancel} />);
           };
-          dialog.render(refused({ state: "ready" }, open));
+          dialog.render(asking({ state: "ready" }, open));
         },
       };
       pair(surface, own.signal).then(
@@ -344,10 +362,20 @@ export function retryRefusedWallet(
         },
         (error: unknown) => {
           if (own.signal.aborted) return;
-          if (error instanceof PairingRefusedError) return prepare();
+          if (error instanceof PairingRetryError) {
+            // It can also expire here before the wallet ever got it.
+            if (opened) reason = error.reason;
+            return prepare(!opened);
+          }
           if (!opened) {
             const { message } = friendlyError(error, "Couldn’t prepare a new connection.");
-            return dialog.render(refused({ state: "failed", message }));
+            const unreachable = error instanceof Error && WALLET_RELAY_FAILURE.test(error.message);
+            return dialog.render(
+              asking({
+                state: "failed",
+                message: unreachable ? WALLET_NETWORK_UNREACHABLE : message,
+              }),
+            );
           }
           close();
           reject(error);

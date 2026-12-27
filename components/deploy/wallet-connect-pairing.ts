@@ -13,8 +13,57 @@ export type PairingSurface = Pick<
 let active: object | undefined;
 const acceptedTopics = new WeakMap<WalletConnectClient, Set<string>>();
 
-/** The wallet answered the connection request with a refusal, so that pairing is finished. */
-export class PairingRefusedError extends Error {}
+export type PairingRetryReason = "refused" | "unanswered";
+
+/** This pairing is finished without a connection, but the same wallet can be asked again. */
+export class PairingRetryError extends Error {
+  constructor(
+    readonly reason: PairingRetryReason,
+    options?: ErrorOptions,
+  ) {
+    super(
+      reason === "refused"
+        ? "The wallet didn’t accept the connection. Nothing was signed. Connect again to retry."
+        : "The connection request expired without an answer. Nothing was signed. Connect again to retry.",
+      options,
+    );
+  }
+}
+
+const ANSWER_TIMEOUT_MS = 60_000;
+/** Back from the wallet app, the relay has to reconnect before its answer can arrive. */
+const RETURN_GRACE_MS = 20_000;
+
+/**
+ * Stop waiting for a wallet that doesn't answer. The user is in the wallet app while this page is
+ * hidden, so no time runs out then, and an answer already on its way wins on return.
+ */
+export function withAnswerTimeout<T>(answer: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + ANSWER_TIMEOUT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wait);
+      signal.removeEventListener("abort", stop);
+    };
+    function wait() {
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden") return;
+      timer = setTimeout(
+        () => {
+          stop();
+          reject(new PairingRetryError("unanswered"));
+        },
+        Math.max(deadline - Date.now(), RETURN_GRACE_MS),
+      );
+    }
+    document.addEventListener("visibilitychange", wait);
+    signal.addEventListener("abort", stop, { once: true });
+    wait();
+    answer.finally(stop).then(resolve, reject);
+  });
+}
 
 // WalletConnect's standard codes: USER_REJECTED, …_METHODS and …_EVENTS.
 const REFUSED = [5000, 5002, 5003];
@@ -36,14 +85,9 @@ export function pairingFailure(error: unknown, network: "testnet" | "mainnet"): 
       { cause: error },
     );
   if (REFUSED.some((known) => known === code) || WALLET_REJECTION.test(message))
-    return new PairingRefusedError(
-      "The wallet didn’t accept the connection. Nothing was signed. Connect again to retry.",
-      { cause: error },
-    );
+    return new PairingRetryError("refused", { cause: error });
   if (/^proposal expired/i.test(message))
-    return new Error("The connection request expired. Try again to get a new one.", {
-      cause: error,
-    });
+    return new PairingRetryError("unanswered", { cause: error });
   return error;
 }
 

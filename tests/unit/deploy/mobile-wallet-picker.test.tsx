@@ -215,6 +215,7 @@ describe("a wallet that refuses the connection, as Freighter does while starting
       fail: (error: unknown) => Promise<void>;
       approve: (topic: string, chain?: string) => Promise<void>;
       refuse: () => Promise<void>;
+      expire: () => Promise<void>;
     }[] = [];
     f.client.connect.mockImplementation((() => {
       const uri = `wc:pairing${made.length}@2?expiryTimestamp=${Math.floor(Date.now() / 1000) + 300}`;
@@ -225,6 +226,7 @@ describe("a wallet that refuses the connection, as Freighter does while starting
         ready: () => act(async () => connected.resolve({ uri, approval: () => approval.promise })),
         fail: (error) => act(async () => connected.reject(error)),
         refuse: () => act(async () => approval.reject(REFUSED)),
+        expire: () => act(async () => approval.reject({ code: 0, message: "Proposal expired" })),
         approve: (topic, chain = "stellar:testnet") =>
           act(async () => {
             const session = {
@@ -258,6 +260,7 @@ describe("a wallet that refuses the connection, as Freighter does while starting
     expect(button("Try again").disabled).toBe(true);
     expect(screen.getByRole("status").textContent).toContain("Preparing");
     await f.made[1]!.ready();
+    expect(screen.getByRole("status").textContent).toBe("Ready to open Freighter.");
     // Never without a tap.
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(button("Try again"));
@@ -320,7 +323,7 @@ describe("a wallet that refuses the connection, as Freighter does while starting
   it("says so when a new pairing can't be made, and prepares another on request", async () => {
     const { f, result } = await refusedOnce();
     await f.made[1]!.fail(new Error("Failed to publish payload, please try again. id:1 tag:1100"));
-    expect(screen.getByRole("status").textContent).toContain("Couldn't reach the wallet network");
+    expect(screen.getByRole("status").textContent).toContain("Could not reach the wallet network");
     await tap("Prepare again");
     expect(open).not.toHaveBeenCalled();
     await f.made[2]!.ready();
@@ -342,6 +345,31 @@ describe("a wallet that refuses the connection, as Freighter does while starting
     clock.mockRestore();
     await f.made[1]!.approve("stale");
     expect(f.client.disconnect).toHaveBeenCalledWith(expect.objectContaining({ topic: "stale" }));
+    await f.made[2]!.ready();
+    await tap("Try again");
+    await f.made[2]!.approve("third");
+    expect(await result).toMatchObject({ address });
+  });
+
+  it("offers the wallet again when it never answered", async () => {
+    const f = pairings();
+    const { result } = await start(f);
+    await f.made[0]!.ready();
+    await tap("Freighter");
+    await f.made[0]!.expire();
+    expect(screen.getByRole("dialog", { name: "No answer from Freighter yet" })).toBeTruthy();
+    await f.made[1]!.ready();
+    await tap("Try again");
+    await f.made[1]!.approve("second");
+    expect(await result).toMatchObject({ address });
+  });
+
+  it("prepares again by itself when the new pairing expires before the tap", async () => {
+    const { f, result } = await refusedOnce();
+    await f.made[1]!.ready();
+    await f.made[1]!.expire();
+    expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("expired");
     await f.made[2]!.ready();
     await tap("Try again");
     await f.made[2]!.approve("third");

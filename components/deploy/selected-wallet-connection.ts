@@ -27,13 +27,13 @@ import {
 import {
   pairWalletConnect,
   pairingFailure,
-  PairingRefusedError,
+  PairingRetryError,
   type PairingSurface,
 } from "./wallet-connect-pairing";
 import {
   confirmChangedAccount,
   createMobileWalletPicker,
-  retryRefusedWallet,
+  retryWalletPairing,
   showSigningPrompt,
 } from "./mobile-wallet-picker";
 
@@ -94,9 +94,9 @@ async function connectMobileWallet(shared: WalletKit, network: Network, signal: 
       throw pairingFailure(error, network);
     });
   const approved = await pair(picker, signal).catch((error: unknown) => {
-    const refusedBy = picker.selectedWalletId();
-    if (!(error instanceof PairingRefusedError) || !refusedBy) throw error;
-    return retryRefusedWallet(refusedBy, pair, signal);
+    const chosen = picker.selectedWalletId();
+    if (!(error instanceof PairingRetryError) || !chosen) throw error;
+    return retryWalletPairing(chosen, error.reason, pair, signal);
   });
   assertWalletAttemptActive(signal);
   if (!approved) return null;

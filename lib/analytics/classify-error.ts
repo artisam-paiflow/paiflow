@@ -13,6 +13,10 @@ export type ClassifiedError = {
 const RULES: Array<[ErrorClass, RegExp]> = [
   ["user_rejected", WALLET_REJECTION],
   ["user_rejected", /cancelled in your wallet|connection cancelled/i],
+  // components/deploy/wallet-connect-pairing.ts
+  ["user_rejected", /didn’t accept the connection/i],
+  ["wrong_network", /didn’t accept a connection on/i],
+  ["timeout", /connection request expired/i],
   ["wrong_network", /network (passphrase )?mismatch|wrong network|different network/i],
   ["trustline_missing", /trust ?line/i],
   ["account_unfunded", /is not funded|account not found|account .* does not exist/i],

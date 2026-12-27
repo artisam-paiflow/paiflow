@@ -519,6 +519,7 @@ describe("mobile trigger using the shared wallet kit", () => {
       await vi.advanceTimersByTimeAsync(60000);
     });
     expect(mocks.fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await picker();
     expect(mocks.connect).toHaveBeenCalledTimes(2);
     expect((screen.getByRole("button", { name: "LOBSTR" }) as HTMLButtonElement).disabled).toBe(
@@ -624,7 +625,7 @@ describe.each(["trigger", "allowance"] as const)(
       act(async () => {
         fireEvent.click(screen.getByRole("button", { name: /connect wallet & /i }));
       });
-    async function refusedOnce() {
+    async function opened() {
       const { TriggerButton } = await import("@/components/deploy/trigger-button");
       const at = (amount: string) => (
         <TriggerButton deploymentId="deployment-id" network="testnet" amount={amount} mode={mode} />
@@ -637,9 +638,20 @@ describe.each(["trigger", "allowance"] as const)(
       await start();
       await tap("Freighter");
       open.mockClear();
-      await made[0]!.refuse();
       return { changeAmount: () => act(async () => view.rerender(at("2000000"))) };
     }
+    async function refusedOnce() {
+      const page = await opened();
+      await made[0]!.refuse();
+      return page;
+    }
+    const unanswered = "No answer from Freighter yet";
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    const show = (state: "hidden" | "visible") =>
+      act(async () => {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
     const tryAgain = () => screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement;
 
     it("keeps a dialog instead of a toast and opens the wallet again in the tap", async () => {
@@ -714,6 +726,69 @@ describe.each(["trigger", "allowance"] as const)(
       await made[2]!.ready();
       await tap("Try again");
       expect(open.mock.calls[0]![0]).toContain(encodeURIComponent(made[2]!.uri));
+    });
+
+    it("keeps a dialog when the wallet never answers, and never uses its late approval", async () => {
+      await opened();
+      await wait(60_000);
+      const { toast } = await import("sonner");
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: unanswered }).textContent).toContain(
+        "Nothing was signed",
+      );
+      expect(sessionStorage.getItem("paiflow_pending_wc")).toBeNull();
+      await made[0]!.approve("late-topic");
+      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(localStorage.getItem("paiflow_mobile_wallet:testnet")).toBeNull();
+      await made[1]!.ready();
+      fireEvent.click(tryAgain());
+      expect(open.mock.calls[0]![0]).toContain(encodeURIComponent(made[1]!.uri));
+      await act(async () => {});
+      await made[1]!.approve("second-topic");
+      expect(JSON.parse(localStorage.getItem("paiflow_mobile_wallet:testnet")!).topic).toBe(
+        "second-topic",
+      );
+    });
+
+    it("shows a refusal that arrived while the page was hidden", async () => {
+      await opened();
+      await show("hidden");
+      await made[0]!.refuse();
+      await show("visible");
+      expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+    });
+
+    it.each(["approval", "refusal"])(
+      "lets an %s win that is still on its way after a long stay in the wallet",
+      async (answer) => {
+        await opened();
+        await show("hidden");
+        await wait(90_000);
+        await show("visible");
+        await wait(19_000);
+        expect(screen.queryByRole("dialog", { name: unanswered })).toBeNull();
+        if (answer === "refusal") {
+          await made[0]!.refuse();
+          expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+        } else {
+          await made[0]!.approve("slow-topic");
+          expect(mocks.fetch).toHaveBeenCalled();
+        }
+        await wait(60_000);
+        expect(screen.queryByRole("dialog", { name: unanswered })).toBeNull();
+      },
+    );
+
+    it("stops waiting a short while after the return, and drops a refusal after that", async () => {
+      await opened();
+      await show("hidden");
+      await wait(90_000);
+      await show("visible");
+      await wait(20_000);
+      expect(screen.getByRole("dialog", { name: unanswered })).toBeTruthy();
+      await made[0]!.refuse();
+      expect(screen.getByRole("dialog", { name: unanswered })).toBeTruthy();
+      expect(made).toHaveLength(2);
     });
 
     it("ignores a late approval once the action was abandoned", async () => {
