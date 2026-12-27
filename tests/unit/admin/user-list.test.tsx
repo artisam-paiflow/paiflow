@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/analytics/client", () => ({ track: vi.fn() }));
 
+import { toast } from "sonner";
 import AdminUserList from "@/components/admin/user-list";
 
 type Users = Parameters<typeof AdminUserList>[0]["initial"];
@@ -23,6 +24,9 @@ const users: Users = [
   { ...base, id: "u1", username: "maria.reviewer" },
   { ...base, id: "u2", username: "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", role: "ADMIN" },
   { ...base, id: "u3", username: "inactive-tester", isActive: false },
+  { ...base, id: "me", username: "admin.self", role: "ADMIN" },
+  { ...base, id: "u4", username: "google-only", hasPassword: false },
+  { ...base, id: "u5", username: "sandbox-visitor", role: "SANDBOX", analyticsAudience: "SANDBOX" },
 ];
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -75,7 +79,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 describe("admin user list confirmation", () => {
   it("names the user and both roles, and sends nothing until confirmed", async () => {
     const user = userEvent.setup();
-    const { container } = render(<AdminUserList initial={users} />);
+    const { container } = render(<AdminUserList initial={users} currentUserId="me" />);
     await user.selectOptions(role("maria.reviewer"), "ADMIN");
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -96,7 +100,7 @@ describe("admin user list confirmation", () => {
 
   it("cancelling a role change sends nothing and keeps the original role", async () => {
     const user = userEvent.setup();
-    render(<AdminUserList initial={users} />);
+    render(<AdminUserList initial={users} currentUserId="me" />);
     await user.selectOptions(role("wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"), "USER");
     await user.click(button("Cancel"));
 
@@ -110,7 +114,7 @@ describe("admin user list confirmation", () => {
     let respond: (r: Response) => void = () => {};
     fetchMock.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
     const user = userEvent.setup();
-    render(<AdminUserList initial={users} />);
+    render(<AdminUserList initial={users} currentUserId="me" />);
     await user.click(row("maria.reviewer").getByRole("button", { name: "DEACTIVATE" }));
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -144,7 +148,7 @@ describe("admin user list confirmation", () => {
         ),
     );
     const user = userEvent.setup();
-    render(<AdminUserList initial={users} />);
+    render(<AdminUserList initial={users} currentUserId="me" />);
     await user.click(row("maria.reviewer").getByRole("button", { name: "DEACTIVATE" }));
     await user.click(button("Deactivate"));
 
@@ -159,7 +163,7 @@ describe("admin user list confirmation", () => {
   it("says the outcome is unknown when the connection drops", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const user = userEvent.setup();
-    render(<AdminUserList initial={users} />);
+    render(<AdminUserList initial={users} currentUserId="me" />);
     await user.selectOptions(role("maria.reviewer"), "ADMIN");
     await user.click(button("Change role"));
 
@@ -174,7 +178,7 @@ describe("admin user list confirmation", () => {
   ])("does not claim a proxy 502 with %s was or wasn't saved", async (_, body) => {
     fetchMock.mockResolvedValueOnce(new Response(body, { status: 502 }));
     const user = userEvent.setup();
-    render(<AdminUserList initial={users} />);
+    render(<AdminUserList initial={users} currentUserId="me" />);
     await user.click(row("maria.reviewer").getByRole("button", { name: "DEACTIVATE" }));
     await user.click(button("Deactivate"));
 
@@ -186,10 +190,153 @@ describe("admin user list confirmation", () => {
 
   it("reactivates without asking", async () => {
     const user = userEvent.setup();
-    render(<AdminUserList initial={users} />);
+    render(<AdminUserList initial={users} currentUserId="me" />);
     await user.click(row("inactive-tester").getByRole("button", { name: "ACTIVATE" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(sent()).toEqual([["/api/admin/users/u3", { isActive: true }]]);
+  });
+});
+
+describe("admin password reset", () => {
+  // 13 characters, with the edge spaces a trim would remove.
+  const PASSWORD = " made-up pw1 ";
+  const field = () =>
+    screen.getByLabelText("New password", { selector: "input" }) as HTMLInputElement;
+  const open = async (username = "maria.reviewer") => {
+    const user = userEvent.setup();
+    const view = render(<AdminUserList initial={users} currentUserId="me" />);
+    await user.click(row(username).getByRole("button", { name: "RESET PW" }));
+    return { user, ...view };
+  };
+
+  it("names the user, hides the password, and sends exactly what was typed once confirmed", async () => {
+    const { user, container } = await open();
+    const dialog = screen.getByRole("dialog", { name: "Reset this user’s password?" });
+    expect(dialog.textContent).toContain("maria.reviewer will be signed out everywhere");
+    expect(document.activeElement).toBe(field());
+    expect(field().type).toBe("password");
+    expect(field().autocomplete).toBe("new-password");
+    const { violations } = await axe.run(container, { runOnly: ["wcag2a", "wcag2aa"] });
+    expect(violations.map((v) => v.id)).toEqual([]);
+
+    await user.type(field(), PASSWORD);
+    await user.click(button("Show password"));
+    expect(field().type).toBe("text");
+    await user.click(button("Hide password"));
+    expect(field().type).toBe("password");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.type(field(), "{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent()).toEqual([["/api/admin/users/u1", { resetPassword: PASSWORD }]]);
+    expect(JSON.stringify(vi.mocked(toast.success).mock.calls)).not.toContain(PASSWORD.trim());
+    const trigger = row("maria.reviewer").getByRole("button", { name: "RESET PW" });
+    expect(document.activeElement).toBe(trigger);
+
+    await user.click(trigger);
+    expect(field().value).toBe("");
+  });
+
+  it.each([
+    ["empty", 0, "Use at least 12 characters."],
+    ["too short", 11, "Use at least 12 characters."],
+    ["too long", 257, "Use at most 256 characters."],
+  ])("explains %s at the field and sends nothing", async (_, length, message) => {
+    const { user } = await open();
+    fireEvent.change(field(), { target: { value: "x".repeat(length) } });
+    await user.click(button("Reset password"));
+
+    expect(screen.getByRole("alert").textContent).toBe(message);
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+    expect(field().getAttribute("aria-describedby")).toContain(screen.getByRole("alert").id);
+    expect(document.activeElement).toBe(field());
+    expect(field().value).toHaveLength(length);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(field(), { target: { value: "x".repeat(length ? 256 : 12) } });
+    expect(field().getAttribute("aria-invalid")).toBe("false");
+    await user.click(button("Reset password"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("cancelling sends nothing and forgets what was typed", async () => {
+    const { user } = await open();
+    await user.type(field(), PASSWORD);
+    await user.click(button("Cancel"));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(row("maria.reviewer").getByRole("button", { name: "RESET PW" }));
+    expect(field().value).toBe("");
+  });
+
+  it("sends one request however often it is submitted, and can't close while saving", async () => {
+    let respond: (r: Response) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
+    const { user } = await open();
+    await user.type(field(), PASSWORD);
+    const confirm = button("Reset password");
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
+    await user.type(field(), "more{Enter}");
+    await user.click(button("Cancel"));
+    expect(fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }))).toBe(
+      false,
+    );
+    expect(fireEvent.keyDown(field(), { key: "Escape" })).toBe(false);
+    expect(field().value).toBe(PASSWORD);
+    expect(sent()).toEqual([["/api/admin/users/u1", { resetPassword: PASSWORD }]]);
+
+    await act(async () => respond(ok()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    [
+      "the API's refusal",
+      async () =>
+        new Response(JSON.stringify({ error: { code: "RATE_LIMITED", message: "Slow down" } }), {
+          status: 429,
+        }),
+      "Slow down",
+    ],
+    [
+      "an unknown outcome after a proxy error",
+      async () => new Response("<html>504</html>", { status: 504 }),
+      "The reset could not be confirmed, so the password may or may not have changed. It is safe to try again with the same password.",
+    ],
+    [
+      "an unknown outcome after a dropped connection",
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+      "The reset could not be confirmed, so the password may or may not have changed. It is safe to try again with the same password.",
+    ],
+  ])("shows %s, keeps the typed password, and allows a retry", async (_, respond, message) => {
+    fetchMock.mockImplementationOnce(respond);
+    const { user } = await open();
+    await user.type(field(), PASSWORD);
+    await user.click(button("Reset password"));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(field().value).toBe(PASSWORD);
+    await user.click(button("Reset password"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent()[1]).toEqual(["/api/admin/users/u1", { resetPassword: PASSWORD }]);
+  });
+
+  it("tells admins resetting their own password that they are signed out here too", async () => {
+    await open("admin.self");
+    const dialog = screen.getByRole("dialog", { name: "Reset your own password?" });
+    expect(dialog.textContent).toContain("admin.self");
+    expect(dialog.textContent).toContain("signed out everywhere, including here");
+  });
+
+  it.each(["google-only", "sandbox-visitor"])("offers no reset for %s", (username) => {
+    render(<AdminUserList initial={users} currentUserId="me" />);
+    expect(row(username).queryByRole("button", { name: "RESET PW" })).toBeNull();
   });
 });

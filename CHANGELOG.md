@@ -5,6 +5,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Admin users: **Reset PW** now opens a dialog instead of a browser prompt (#1381). It
+  names the user, says they will be signed out everywhere, hides the password unless
+  shown, and says so when it is under 12 or over 256 characters instead of doing nothing.
+
 - The wallet list on the payment and subscription allowance pages is readable on
   iPhones again (#1373). It had no background, and in Safari it was drawn over the
   page's own text. It now covers the whole screen on a solid card, keeps the page behind
