@@ -188,6 +188,28 @@ describe("a connection that ended while the form held it (#1370)", () => {
     expect(readHostedRecovery(key)?.phase).toBe("prepared");
   });
 });
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and pays after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, payer.publicKey(), (xdr) => wallet.sign(xdr));
+      wallet.connect.mockImplementation(f.connect);
+      render(form());
+      await enter();
+      f.signTransaction.mockClear();
+      f.extension.address = bob;
+      fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(readHostedRecovery(key)?.phase).toBe("prepared");
+      f.extension.address = payer.publicKey();
+      fireEvent.click(screen.getByRole("button", { name: "Sign and pay" }));
+      await screen.findByText(/^Payment submitted/);
+      expect(submissions).toHaveLength(1);
+      expect(f.signTransaction).toHaveBeenCalledOnce();
+    },
+  );
+});
 describe("wallet-only hosted execution fixture", () => {
   // #1370
   it("stops at the next step when its wallet was forgotten in another tab", async () => {

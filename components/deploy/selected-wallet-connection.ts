@@ -1,5 +1,9 @@
 import { toast } from "sonner";
-import { LanternWalletError } from "@/lib/stellar/lantern-wallet-error";
+import {
+  LanternWalletError,
+  lanternFailureBeforeRequest,
+} from "@/lib/stellar/lantern-wallet-error";
+import { isExplicitSigningRejection, walletNeverAsked } from "@/lib/wallet-signing-recovery";
 import type { WalletKit } from "./wallet-kit";
 import { selectWallet } from "./select-wallet";
 import { hasApprovedWalletConnectSession } from "./mobile-wallet-session";
@@ -28,7 +32,10 @@ import {
 } from "./mobile-wallet-picker";
 
 type Network = "testnet" | "mainnet";
-type SelectedConnection = ReturnType<typeof walletConnectConnection>;
+type SelectedConnection = ReturnType<typeof walletConnectConnection> & {
+  /** Extensions only: their account can change without ending the connection. */
+  confirmAccount?: () => Promise<void>;
+};
 
 export const WALLET_CONNECTION_ENDED = "Your wallet connection ended. Connect again to continue.";
 export const WALLET_CHANGED_IN_ANOTHER_TAB =
@@ -88,6 +95,35 @@ async function connectMobileWallet(shared: WalletKit, network: Network, signal: 
   });
 }
 
+const ACCOUNT_CHANGED = "Wallet account changed. Connect again to continue.";
+// Freighter gives up after two 2-second waits of its own. Lantern has no limit.
+const ACCOUNT_READ_TIMEOUT_MS = 5_000;
+
+/** Before a signing request only: ask, without a prompt, whether the extension still uses it. */
+async function assertCurrentAccount(shared: WalletKit, walletId: string, address: string) {
+  shared.kit.setWallet(walletId);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let current: { address: string };
+  try {
+    current = await Promise.race([
+      shared.kit.getAddress({ skipRequestAccess: true }),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("No answer")), ACCOUNT_READ_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (error) {
+    if (walletId === "lantern") throw lanternFailureBeforeRequest(error);
+    throw new Error(
+      `${walletName(walletId)} didn’t confirm its account. Unlock it and try again, or connect ` +
+        "again. No signature was requested.",
+      { cause: error },
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (current.address !== address) throw new Error(ACCOUNT_CHANGED);
+}
+
 /** Pin an extension's current account; every signature checks that it is still the one in use. */
 function extensionConnection(
   shared: WalletKit,
@@ -95,32 +131,50 @@ function extensionConnection(
   address: string,
   check: () => void,
 ): SelectedConnection {
+  const assertUsable = usableCheck(check);
   return {
     address,
     walletId,
-    assertUsable: usableCheck(check),
+    assertUsable,
+    confirmAccount: async () => {
+      assertUsable();
+      await assertCurrentAccount(shared, walletId, address);
+      assertUsable();
+    },
     signTransaction: async (xdr, options) => {
-      check();
-      shared.kit.setWallet(walletId);
-      const current = await shared.kit.getAddress({ skipRequestAccess: true });
-      check();
-      if (current.address !== address || options.address !== address)
-        throw new Error("Wallet account changed. Connect again to continue.");
-      // SDK methods capture their module synchronously. Re-select after the
-      // account await so another surface cannot change the signer in that gap.
-      shared.kit.setWallet(walletId);
+      try {
+        check();
+        await assertCurrentAccount(shared, walletId, address);
+        check();
+        if (options.address !== address) throw new Error(ACCOUNT_CHANGED);
+        // SDK methods capture their module synchronously. Re-select after the
+        // account await so another surface cannot change the signer in that gap.
+        shared.kit.setWallet(walletId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : ACCOUNT_CHANGED;
+        throw walletNeverAsked(new Error(message, { cause: error }));
+      }
       const result = await shared.kit.signTransaction(xdr, options);
-      check();
-      shared.kit.setWallet(walletId);
-      const after = await shared.kit.getAddress({ skipRequestAccess: true });
-      check();
-      if (after.address !== address)
-        throw new Error("Wallet account changed. Connect again to continue.");
-      shared.kit.setWallet(walletId);
-      const walletNetwork = await shared.kit.getNetwork();
-      check();
-      if (walletNetwork.networkPassphrase !== options.networkPassphrase)
-        throw new Error("Wallet network changed. Connect again to continue.");
+      try {
+        check();
+        shared.kit.setWallet(walletId);
+        const after = await shared.kit.getAddress({ skipRequestAccess: true });
+        check();
+        if (after.address !== address) throw new Error(ACCOUNT_CHANGED);
+        shared.kit.setWallet(walletId);
+        const walletNetwork = await shared.kit.getNetwork();
+        check();
+        if (walletNetwork.networkPassphrase !== options.networkPassphrase)
+          throw new Error("Wallet network changed. Connect again to continue.");
+      } catch (error) {
+        // Refusing these reads is not refusing to sign: the wallet has already answered that.
+        if (isExplicitSigningRejection(error))
+          throw new Error(
+            "The wallet stopped answering after it was asked to sign. Check the transaction status.",
+            { cause: error },
+          );
+        throw error;
+      }
       return result;
     },
   };

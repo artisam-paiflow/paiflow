@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import {
   signWithRecovery,
+  walletNeverAsked,
   isExplicitSigningRejection,
   isSigningAttempt,
   readSigningRecovery,
@@ -44,6 +45,7 @@ function fixture() {
     address: wallet.publicKey(),
     networkPassphrase: Networks.TESTNET,
     check: vi.fn(),
+    confirmAccount: undefined as (() => Promise<void>) | undefined,
     save: vi.fn((attempt: SigningAttempt) => {
       stored = { ...attempt };
     }),
@@ -218,6 +220,70 @@ describe("public identity before a sign-only wallet request", () => {
         Networks.TESTNET,
       ),
     ).toBe(f.hash);
+  });
+});
+
+describe("a request that never reached the wallet (#1384)", () => {
+  it("saves nothing when the account can't be confirmed first", async () => {
+    const f = fixture();
+    const changed = new Error("Wallet account changed.");
+    f.options.confirmAccount = vi.fn().mockRejectedValueOnce(changed).mockResolvedValue(undefined);
+    await expect(signWithRecovery(f.options)).rejects.toBe(changed);
+    expect(f.options.save).not.toHaveBeenCalled();
+    expect(f.options.sign).not.toHaveBeenCalled();
+    await signWithRecovery(f.options);
+    expect(f.options.sign).toHaveBeenCalledOnce();
+  });
+  it.each(["confirmed", "refused"])(
+    "saves nothing if the attempt ended while the account was %s",
+    async (outcome) => {
+      const f = fixture();
+      const controller = new AbortController();
+      f.options.check.mockImplementation(() => controller.signal.throwIfAborted());
+      f.options.confirmAccount = async () => {
+        controller.abort(new Error("left the page"));
+        if (outcome === "refused") throw new Error("Wallet account changed.");
+      };
+      await expect(signWithRecovery(f.options)).rejects.toThrow("left the page");
+      expect(f.options.save).not.toHaveBeenCalled();
+      expect(f.options.sign).not.toHaveBeenCalled();
+    },
+  );
+  it("releases its record when the wallet was certainly never asked", async () => {
+    const f = fixture();
+    const error = walletNeverAsked(new Error("Wallet account changed."));
+    f.options.sign.mockRejectedValue(error);
+    await expect(signWithRecovery(f.options)).rejects.toBe(error);
+    expect(f.options.clearRejected).toHaveBeenCalledOnce();
+    expect(f.stored()).toBeNull();
+  });
+  it.each([
+    new Error("Wallet account changed."),
+    { ...walletNeverAsked(new Error("Wallet account changed.")), neverAsked: true },
+    Object.assign(new Error("never asked"), { name: "WalletNeverAsked", code: "never_asked" }),
+    new Error("wrapped", { cause: walletNeverAsked(new Error("Wallet account changed.")) }),
+    new LanternWalletError("LANTERN_WRONG_ACCOUNT"),
+    "never asked",
+    undefined,
+  ])("keeps the record for an unmarked or imitated error %#", async (error) => {
+    const f = fixture();
+    f.options.sign.mockRejectedValue(error);
+    await expect(signWithRecovery(f.options)).rejects.toBe(error);
+    expect(f.stored()).toMatchObject({ txHash: f.hash, phase: "signing" });
+    expect(f.options.clearRejected).not.toHaveBeenCalled();
+  });
+  it.each(["aborted", "replaced"])("a marked error can't change an %s attempt", async (mode) => {
+    const f = fixture();
+    const controller = new AbortController();
+    f.options.check.mockImplementation(() => controller.signal.throwIfAborted());
+    f.options.sign.mockImplementation(async () => {
+      if (mode === "aborted") controller.abort();
+      else f.replace({ txHash: f.hash, phase: "signing", attemptId: crypto.randomUUID() });
+      throw walletNeverAsked(new Error("Wallet account changed."));
+    });
+    await expect(signWithRecovery(f.options)).rejects.toThrow();
+    expect(f.stored()).toMatchObject({ txHash: f.hash, phase: "signing" });
+    expect(f.options.clearRejected).not.toHaveBeenCalled();
   });
 });
 

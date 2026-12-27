@@ -447,6 +447,7 @@ export default function HostedPaymentForm({
         xdr: prepared.prepared.xdr,
         networkPassphrase: prepared.prepared.networkPassphrase,
         check,
+        confirmAccount: selected.confirmAccount,
         save: (attempt) => {
           selected.assertUsable();
           save(protocol.parseRecord({ ...saved, ...attempt }), saved);

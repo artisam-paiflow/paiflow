@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Keypair, Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import axe from "axe-core";
+import { toast } from "sonner";
 import { FlowGraphSchema } from "@/lib/flows/schema";
 import { flowToPipeline } from "@/lib/flows/to-params";
 import { InstanceCompiledTermsSchema } from "@/lib/flow-instances/compiled-review-schema";
@@ -216,6 +217,31 @@ describe("a connection that ended while the form held it (#1370)", () => {
     expect(f.signTransaction).not.toHaveBeenCalled();
     expect(readInstanceRecovery(key)?.phase).toBe("prepared");
   });
+});
+describe("the extension's account was switched before signing (#1384)", () => {
+  it.each(["freighter", "lantern"] as const)(
+    "asks %s for nothing, records nothing, and signs after switching back",
+    async (walletId) => {
+      const f = extensionFixture(walletId, payer.publicKey(), (xdr) => wallet.sign(xdr));
+      wallet.connect.mockImplementation(f.connect);
+      writeInstanceRecovery(key, marker());
+      show();
+      await click("Load authoritative initial review");
+      await click("Connect developer wallet");
+      await screen.findByText(/Connected source/);
+      f.extension.address = recipient;
+      await click("Sign and submit reviewed instance");
+      await screen.findByText(/Wallet account changed/);
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(readInstanceRecovery(key)?.phase).toBe("prepared");
+      f.extension.address = payer.publicKey();
+      await click("Sign and submit reviewed instance");
+      // Let the submission finish, or its last save reaches the next test.
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(readInstanceRecovery(key)?.phase).toBe("submitted");
+      expect(f.signTransaction).toHaveBeenCalledOnce();
+    },
+  );
 });
 describe("private instance review, signing and recovery", () => {
   // #1370

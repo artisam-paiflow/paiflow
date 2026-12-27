@@ -282,6 +282,7 @@ export default function ContractCallButton({
             address,
             networkPassphrase,
             check,
+            confirmAccount: connection.confirmAccount,
             save: (attempt) => {
               connection.assertUsable();
               assertNoPendingDeploymentRequest(deploymentId, network);

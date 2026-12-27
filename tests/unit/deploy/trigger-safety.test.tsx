@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TriggerButton } from "@/components/deploy/trigger-button";
 import { contractCallPendingKey } from "@/lib/contract-call-pending";
+import { extensionFixture } from "./extension-fixture";
 const mocks = vi.hoisted(() => ({
   kit: vi.fn(),
   connect: vi.fn(),
@@ -113,6 +114,46 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the extension's account was switched before signing (#1384)", () => {
+  const other = "GAUF2ILE2UGAAFJZBUSICBTRMOL5TDGBZRXHYO4O5P5RMAPJ24YCV2XQ";
+  it.each([
+    ["payment", "freighter", {}],
+    ["payment", "lantern", {}],
+    ["allowance", "freighter", { mode: "allowance", templateKind: "SUBSCRIPTION" }],
+    ["allowance", "lantern", { mode: "allowance", templateKind: "SUBSCRIPTION" }],
+  ] as const)(
+    "%s asks %s for nothing, records nothing, and can retry",
+    async (_name, id, props) => {
+      const f = extensionFixture(id, address, mocks.sign);
+      mocks.connect.mockImplementation(f.connect);
+      const original = mocks.fetch.getMockImplementation()!;
+      mocks.fetch.mockImplementationOnce(async (url: string) => {
+        f.extension.address = other;
+        return original(url);
+      });
+      await mount(props);
+      await click();
+      await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+      expect(mocks.error.mock.calls[0]![0].message).toContain("Wallet account changed");
+      expect(f.signTransaction).not.toHaveBeenCalled();
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(localStorage.getItem(allowanceKey)).toBeNull();
+      // Each try prepares again, so the other account may go on from here.
+      expect(button().disabled).toBe(false);
+      localStorage.clear();
+      await click();
+      await waitFor(() => {
+        expect(mocks.hash).toHaveBeenCalledOnce();
+        expect(button().disabled).toBe(false);
+      });
+      expect(f.signTransaction).toHaveBeenCalledExactlyOnceWith(
+        "unsigned",
+        expect.objectContaining({ address: other }),
+      );
+    },
+  );
 });
 
 describe("trigger dispatch admission and read-only recovery", () => {
