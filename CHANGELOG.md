@@ -7,7 +7,24 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 - The deploy page no longer gets wider than a phone screen (#1374). Contract addresses,
   transaction hashes and other long text now wrap and stay readable in full, so the
-  "Approve in Freighter" dialog is centred instead of partly off the right edge.
+  "Approve in Freighter" dialog is centred instead of partly off the right edge. Error
+  messages with long values also wrap, on every page, instead of being cut off.
+
+- The wallet list on the payment and subscription allowance pages is readable on
+  iPhones again (#1373). It had no background, and in Safari it was drawn over the
+  page's own text. It now covers the whole screen on a solid card, keeps the page behind
+  it still, and closes with Escape. The new-flow and validation-issues dialogs had the
+  same missing background.
+- Fix the password reset form, which did nothing when submitted (#1371). The page
+  was built ahead of time, so its scripts had no nonce and the Content Security
+  Policy blocked them all. Every page, including the 404 page, now renders per
+  request, and a test fails if a page could be prerendered again.
+
+- The payment and subscription allowance pages no longer rewrite the amount someone
+  types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
+  decimals were dropped. The field now keeps the text, says why it can't be read,
+  and blocks the payment until it is corrected. An `?amount=` link follows the
+  same rules. Valid amounts convert to the same stroops as before.
 
 - Admin users on a phone (#1375): each user is now a card, so the username and every
   column and action are visible without sideways scrolling. On every screen size,

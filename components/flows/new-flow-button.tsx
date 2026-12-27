@@ -102,7 +102,7 @@ export default function NewFlowButton({
             role="dialog"
             aria-modal="true"
             aria-label="Create a new flow"
-            className="bg-background-1 relative flex w-full max-w-md flex-col rounded-2xl shadow-2xl"
+            className="bg-surface-container relative flex w-full max-w-md flex-col rounded-2xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">

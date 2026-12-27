@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { toastError } from "@/lib/friendly-toast";
 import { usePollTxStatus } from "@/lib/hooks/use-poll-tx-status";
@@ -41,6 +42,7 @@ import { approvedMobileSession, type MobileWalletSession } from "./mobile-wallet
 import { connectSelectedWallet } from "./selected-wallet-connection";
 import { walletConnectConnection, walletConnectIdentity } from "./wallet-connect-connection";
 import { PENDING_WALLET_RETURN_KEY, pendingWalletReturn } from "./trigger-wallet-return";
+import { WalletDialog } from "./wallet-dialog";
 import { getCachedWalletKit, getWalletKit, type WalletConnectClient } from "./wallet-kit";
 import {
   isPairingFresh,
@@ -114,6 +116,7 @@ export function TriggerButton({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [storageReady, setStorageReady] = useState(false);
   const [storageBlocked, setStorageBlocked] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const activeAttemptRef = useRef<Attempt | null>(null);
   const selectedWalletRef = useRef<string | null>(null);
   const readyRef = useRef<Pairing | null>(null);
@@ -1029,98 +1032,106 @@ export function TriggerButton({
   }
   return (
     <>
-      {showPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-background-1 relative w-full max-w-xs rounded-2xl p-6 shadow-2xl">
-            {busy && (
-              <div className="bg-background-1/90 absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl backdrop-blur-sm">
-                <span className="material-symbols-outlined text-primary animate-spin text-2xl">
-                  progress_activity
-                </span>
-                <p className="text-label-sm text-on-background mt-2 font-medium">
-                  {pendingWallet ? `Waiting for ${pendingWallet}…` : "Connecting…"}
-                </p>
-                <p className="text-body-sm text-on-background/60 mt-2 px-4 text-center">
-                  Approve the connection in your wallet, then return here to continue.
-                </p>
-              </div>
-            )}
-            <h3 className="text-label-lg text-on-background mb-1 text-center font-bold">
-              {connectedWallet
+      {showPicker &&
+        createPortal(
+          <WalletDialog
+            title={
+              connectedWallet
                 ? mode === "allowance"
                   ? "Confirm Approval"
                   : "Confirm Payment"
-                : "Select Wallet"}
-            </h3>
-            <p className="text-body-sm text-on-background/60 mb-5 text-center">
-              {connectedWallet ? "Review and sign in your wallet" : "Choose a wallet to connect"}
-            </p>
+                : "Select Wallet"
+            }
+            detail={
+              connectedWallet ? "Review and sign in your wallet" : "Choose a wallet to connect"
+            }
+            onDismiss={() => {
+              if (busy) return;
+              setShowPicker(false);
+              // The pairing is deliberately kept: it was created on load, is
+              // good for five minutes, and a cancel here is usually a change
+              // of mind rather than a failure. An in-flight connect() cannot
+              // be cancelled either way.
+              activeAttemptRef.current?.controller.abort();
+              activeAttemptRef.current = null;
+            }}
+            dismissLabel="Cancel"
+            dismissDisabled={busy}
+            returnFocusRef={triggerRef}
+            cover={
+              busy && (
+                <div
+                  role="status"
+                  className="bg-surface-container absolute inset-0 z-10 flex flex-col items-center justify-center"
+                >
+                  <span
+                    className="material-symbols-outlined text-primary animate-spin text-2xl motion-reduce:animate-none"
+                    aria-hidden="true"
+                  >
+                    progress_activity
+                  </span>
+                  <p className="text-label-sm text-on-background mt-2 font-medium">
+                    {pendingWallet ? `Waiting for ${pendingWallet}…` : "Connecting…"}
+                  </p>
+                  <p className="text-body-sm text-on-background/60 mt-2 px-4 text-center">
+                    Approve the connection in your wallet, then return here to continue.
+                  </p>
+                </div>
+              )
+            }
+          >
             {connectedWallet ? (
-              <div className="space-y-3">
+              <>
                 <button
+                  type="button"
                   onClick={() => void continueMobileSession()}
                   disabled={busy}
                   title={connectedWallet.address}
-                  className="bg-primary text-on-primary w-full rounded-xl p-3 font-medium disabled:opacity-50"
+                  className="bg-primary text-on-primary min-h-11 w-full rounded-xl p-3 font-medium disabled:opacity-50"
                 >
                   {mode === "allowance" ? "Approve" : "Send"} with{" "}
                   {connectedWallet.address.slice(0, 6)}…{connectedWallet.address.slice(-4)}
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setConnectedWallet(null);
                     void beginPairing();
                   }}
                   disabled={busy}
-                  className="text-on-background w-full rounded-xl p-3 font-medium disabled:opacity-50"
+                  className="text-on-background min-h-11 w-full rounded-xl p-3 font-medium disabled:opacity-50"
                 >
                   Reconnect wallet
                 </button>
-              </div>
+              </>
             ) : (
-              <div className="space-y-3">
-                {mobilePickerWallets().map((wallet) => (
-                  <button
-                    key={wallet.id}
-                    onClick={() => openMobileWallet(wallet.id)}
-                    disabled={busy || pairingState !== "ready"}
-                    className="bg-background-2 hover:bg-background-3 disabled:hover:bg-background-2 flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
-                  >
-                    <img src={wallet.icon} alt="" className="h-10 w-10 rounded-lg" />
-                    <span className="text-label-sm text-on-background font-medium">
-                      {wallet.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              mobilePickerWallets().map((wallet) => (
+                <button
+                  key={wallet.id}
+                  type="button"
+                  onClick={() => openMobileWallet(wallet.id)}
+                  disabled={busy || pairingState !== "ready"}
+                  className="bg-surface-container-high hover:bg-surface-container-highest disabled:hover:bg-surface-container-high flex w-full items-center gap-3 rounded-xl p-3 transition-colors disabled:opacity-50"
+                >
+                  <img src={wallet.icon} alt="" className="h-10 w-10 rounded-lg" />
+                  <span className="text-label-sm text-on-background font-medium">
+                    {wallet.name}
+                  </span>
+                </button>
+              ))
             )}
             {!connectedWallet && pairingState !== "ready" && !busy && (
-              <p className="text-body-sm text-on-background/60 mt-4 text-center">
+              <p role="status" className="text-body-sm text-on-background/60 text-center">
                 {pairingState === "failed"
                   ? "Could not reach the wallet network. Close this and try again."
                   : "Preparing connection…"}
               </p>
             )}
-            <button
-              onClick={() => {
-                if (busy) return;
-                setShowPicker(false);
-                // The pairing is deliberately kept: it was created on load, is
-                // good for five minutes, and a cancel here is usually a change
-                // of mind rather than a failure. An in-flight connect() cannot
-                // be cancelled either way.
-                activeAttemptRef.current?.controller.abort();
-                activeAttemptRef.current = null;
-              }}
-              disabled={busy}
-              className="hover:bg-background-2 text-label-sm text-on-background/80 mt-4 w-full rounded-xl py-3 font-medium transition-colors disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
+          </WalletDialog>,
+          document.body,
+        )}
       <button
+        ref={triggerRef}
         onClick={onTrigger}
         disabled={
           disabled ||
