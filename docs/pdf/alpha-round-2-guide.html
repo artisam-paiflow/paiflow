@@ -402,8 +402,8 @@ pre.template {
   <p>Some cards convert XLM into <strong>USDC</strong> (a testnet dollar token). A wallet has to add a token — a <strong>trustline</strong> — before it can receive it.</p>
   <ol class="steps">
     <li>Switch to <strong>Recipient A</strong> and click <strong>Add token</strong>.</li>
-    <li>Many tokens are called USDC, so search by the issuer instead: paste<br><code class="copy">GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code><br>and pick the row named exactly <strong>USDC</strong> (not USD or usdc).</li>
-    <li>Click <strong>Add</strong>. Open <strong>Transaction details</strong> and check <strong>Token Issuer</strong> starts <code>GBBD</code> and ends <code>FLA5</code>, then click <strong>Confirm</strong>.</li>
+    <li>Type <code>USDC</code> in the search and pick the <strong>top result</strong>.</li>
+    <li>Click <strong>Add</strong>. Many tokens are called USDC, so check you have the right one: open <strong>Transaction details</strong> and make sure <strong>Token Issuer</strong> starts <code>GBBD</code> and ends <code>FLA5</code>. Then click <strong>Confirm</strong>.<br>If it’s a different issuer, go back and search for this address instead:<br><code class="copy">GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code></li>
     <li>Repeat for <strong>Recipient B</strong>, then switch back to <strong>Main</strong>.</li>
   </ol>
   <div class="checks-block"><span class="label">Check</span><ul class="checks"><li>Recipient A and Recipient B both show <strong>USDC 0</strong>.</li></ul></div>
@@ -504,7 +504,7 @@ pre.template {
     <div class="item"><div class="see"><span class="k">You see</span><span class="ui">Complete your signup</span> after clicking Continue with Google</div><div class="try"><span class="k">Try</span>Normal for a new account. Choose a username, tick the terms box and click <span class="ui">Create account</span>. You pick your Google account only once.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Google sign-in fails or brings you back to the start</div><div class="try"><span class="k">Try</span>Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails or the balance stays empty</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.</div></div>
-    <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search by the issuer address in 1.5.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search <code>USDC</code> again, or paste the issuer address in 1.5.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Live events stay empty</div><div class="try"><span class="k">Try</span>Wait a minute and reload; the feed can lag behind the network.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The wallet picker offers other wallets</div><div class="try"><span class="k">Try</span>Use <strong>Freighter</strong> for this round.</div></div>

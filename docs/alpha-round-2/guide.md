@@ -122,11 +122,13 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 **trustline** — before it can receive it.
 
 1. Switch to **Recipient A** and click **Add token**.
-2. Many tokens are called USDC, so search by the issuer instead: paste
-   `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` and pick the row named exactly
-   **USDC** (not USD or usdc).
-3. Click **Add**. Open **Transaction details** and check **Token Issuer** starts `GBBD` and ends
-   `FLA5`, then click **Confirm**.
+2. Type `USDC` in the search and pick the **top result**.
+3. Click **Add**. Many tokens are called USDC, so check you have the right one: open **Transaction details** and
+   make sure **Token Issuer** starts `GBBD` and ends `FLA5`. Then click **Confirm**.
+
+   If it's a different issuer, go back and search for this address instead:
+   `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`
+
 4. Repeat for **Recipient B**, then switch back to **Main**.
 
 - [ ] Recipient A and Recipient B both show **USDC 0**.
@@ -247,7 +249,7 @@ them to put **your full name** under **Who referred you?** That's how we know to
 | **Complete your signup** after Continue with Google      | Normal for a new account. Choose a username, tick the terms box and click **Create account**. You pick your Google account only once. |
 | Google sign-in fails or brings you back to the start     | Try once more, making sure you pick the right Google account. If it keeps failing, say so on the recording and in the survey.         |
 | **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                                  |
-| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search by the issuer address in 1.5.                                                          |
+| USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search `USDC` again, or paste the issuer address in 1.5.                                      |
 | The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                                |
 | Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                        |
 | The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                                     |
