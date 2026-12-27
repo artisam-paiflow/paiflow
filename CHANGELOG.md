@@ -5,6 +5,12 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment and subscription allowance pages no longer rewrite the amount someone
+  types (#1372). `1,5` used to become `15`, `-5` became `5`, and digits past 7
+  decimals were dropped. The field now keeps the text, says why it can't be read,
+  and blocks the payment until it is corrected. An `?amount=` link follows the
+  same rules. Valid amounts convert to the same stroops as before.
+
 - Admin users on a phone (#1375): each user is now a card, so the username and every
   column and action are visible without sideways scrolling. On every screen size,
   changing a role or deactivating a user first asks for confirmation and names the user.
