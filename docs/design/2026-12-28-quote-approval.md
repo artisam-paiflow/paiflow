@@ -79,7 +79,9 @@ are (`:52`). The live contracts are checked by prepare, whose refusal the screen
 - **`components/deploy/swap-payment-form.tsx`**: the new screen's state and actions.
 - **`components/deploy/swap-quote-preview.tsx`**: draws the terms. No fetching. It shows all seven SOW
   §4.1 items: XLM amount, USDC recipient, estimated USDC output, approved minimum, expiry countdown,
-  network and contract IDs. The recipient's own minimum comes first (owner decision 4).
+  network and contract IDs. The recipient's own minimum comes first (owner decision 4), then what stays
+  in the Pay contract and the recipient. On a phone the sign button stays in view, so those three must be
+  visible with it. The trustline warning is above the terms.
 - **`trigger-button.tsx` is not changed.** It connects, prepares and signs in one run, and all five of
   its wallet entry points end in `submitTrigger()` (`:544`). Stopping it halfway for approval would touch
   every flow. The review-then-sign screen for policy payments already has the right shape: it holds
@@ -275,7 +277,7 @@ remaining = expiresAt − serverTime − elapsed
 | `SWAP_EXPIRING_SECONDS`                 | 15    | The preview turns to `expiring`. Enough for a desktop signature, and a warning on a phone.                  |
 | `SWAP_SIGN_CUTOFF_SECONDS`              | 5     | `expired` starts here and signing is blocked. It covers the last account read, below, and about one ledger. |
 
-**The cut-off is checked three times:**
+**The clock is checked four times:**
 
 1. on every tick and when the page becomes visible, to change the state;
 2. when "Approve and sign" is pressed;
@@ -284,17 +286,28 @@ remaining = expiresAt − serverTime − elapsed
    (`lib/wallet-signing-recovery.ts:70-84`). Throwing in `save` leaves no record, and the wallet is not
    asked. It must not go in `check`, which also runs after the wallet has answered.
 
+4. **in `beforeRequest`**, an optional hook that every connection calls after its last account read,
+   in the same task that hands over the request. Here the limit is `maxTime`, not the cut-off. The
+   abort at `maxTime` (next section) is not enough: it depends on a timer or on `visibilitychange`,
+   and a read answered as a paused page resumes can come first. The hook throws through
+   `walletNeverAsked()`, so the record is released. No other screen passes it.
+
 After `save`, the wallet's account is read once more before it is asked to sign:
 
-- **Browser extension:** at most 5 s (`selected-wallet-connection.ts:115`, `:162`). The cut-off is no
-  shorter than that read. If either number changes, the cut-off must stay the larger.
+- **Browser extension:** at most 5 s (`ACCOUNT_READ_TIMEOUT_MS` in `selected-wallet-connection.ts`).
+  The cut-off is no shorter than that read. If either number changes, the cut-off must stay the larger.
+  Lantern's extension module then reads the account again, and calls the hook after that read.
 - **Lantern's frame:** no fixed limit, because Lantern may wait for the user to unlock it
   (`lantern-wallet.ts:119-125`).
-- **Both** check the attempt's signal after that read, so the abort at `maxTime` (next section) stops the
-  request if the read is still running. Aborting Lantern during a read can require a page reload
-  (`lantern-wallet.ts:98-99`), and the page shows Lantern's own message for it.
-- **Phone wallet:** there is no second read. The request leaves the page before `maxTime`, but the relay
-  may deliver it later.
+- **Both** also check the attempt's signal, so the abort at `maxTime` stops the request if the read is
+  still running. Aborting Lantern during a read can require a page reload (`lantern-wallet.ts:98-99`),
+  and the page shows Lantern's own message for it.
+- **Phone wallet:** there is no second read. The hook runs just before the request goes to
+  WalletConnect, but the relay may deliver it later.
+- **What the hook cannot see:** after it, the wallet kit's Freighter module checks once more that the
+  extension is there. That is immediate when `window.freighter` is set, and a message to the extension
+  otherwise. Paiflow has no way in there, so a page paused in that short exchange could still pass on
+  an expired quote. Its signature is never submitted, and the server and the network refuse the payment.
 
 The countdown is announced to screen readers at `expiring` and `expired`, not every second. #1397's
 phone timing may change these values, and `SWAP_VALIDITY_SECONDS` with them (owner decision 2).
@@ -361,7 +374,8 @@ this deployment and network, and action `swap.execute`:
 
 ### Submission answers
 
-The page posts to `protected-swap/submit` without `wait` and reads the answer. The old screen ignores
+The page posts to `protected-swap/submit?wait=false` and reads the answer. The route waits for the
+result by default, and the page follows `tx-status` itself. The old screen ignores
 it (`trigger-button.tsx:733-737`). The record is already marked `submitted`. `SUCCESS`, `FAILED` and
 `EXPIRED` are final and release it. Every other row then follows `tx-status`.
 
@@ -445,6 +459,7 @@ The issue that adds a rule also tests it.
 | Nothing is signed before approval                                                | #1397                          |
 | Time is counted from before prepare is sent, including a response handled late   | #1397                          |
 | The cut-off is checked at the press and in `save`                                | #1397                          |
+| The time limit is checked in `beforeRequest`, just before the wallet is asked    | #1397                          |
 | The attempt is aborted at `maxTime`, and a late signature is never submitted     | #1397                          |
 | One connection for each attempt, and the same payer for the same quote           | #1397                          |
 | The record is released only by the one rule above                                | #1397                          |
@@ -474,7 +489,8 @@ None for the owner. The phone timing check (owner decision 2) may change the con
 - **#1397:** the wallet is not called before approval; previewed values equal the transaction given to
   the wallet, against the real prepare route with RPC mocked (SOW §6.3, 100%). An expired quote is never
   given to the wallet (SOW §6.3, 0 signable): a press after the cut-off, a slow account check after the
-  press, a prepare response handled minutes late, a resumed page, and a clock wrong in either direction.
+  press, a page paused during the last account read, a prepare response handled minutes late, a
+  resumed page, and a clock wrong in either direction.
   At `maxTime` the dialog closes and a late signature is not submitted. After an expiry in the wallet and
   after a Lantern refusal, the next attempt reconnects and can sign. Each submission answer; each release
   case; reload in each state; the trustline warning; other flows unchanged.

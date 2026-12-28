@@ -360,6 +360,43 @@ describe("quote and approval", () => {
     expect(screen.getByRole("alert").textContent).toBe("Not enough liquidity");
     expect(field().value).toBe("3");
   });
+  it.each([
+    [{ "retry-after": "37" }, "Too many requests. Try again in 37 seconds."],
+    [{ "retry-after": "1" }, "Too many requests. Try again in 1 second."],
+    [{}, "Too many requests"],
+    [{ "retry-after": "soon" }, "Too many requests"],
+  ])("says how long to wait only if the server does: %j", async (headers, message) => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json(
+        { error: { code: "RATE_LIMITED", message: "Too many requests" } },
+        { status: 429, headers: headers as Record<string, string> },
+      ),
+    );
+    await open();
+    type("3");
+    await press(/GET QUOTE/);
+    expect(screen.getByRole("alert").textContent).toBe(message);
+  });
+  it("asks for one quote and one signature however often a button is pressed", async () => {
+    await open();
+    type("3");
+    await act(async () => {
+      fireEvent.click(button(/GET QUOTE/));
+      fireEvent.click(button(/GET QUOTE/));
+    });
+    await pass();
+    expect(calls("prepare")).toHaveLength(1);
+    holdSignature();
+    const approve = button("APPROVE AND SIGN");
+    await act(async () => {
+      fireEvent.click(approve);
+      fireEvent.click(approve);
+    });
+    await pass();
+    expect(state()).toBe("signing");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(wallet.kit.signTransaction).toHaveBeenCalledTimes(1);
+  });
   it("refuses a quote for another amount than the one asked for", async () => {
     vi.mocked(fetch).mockImplementationOnce(async (url, init) => {
       const { data } = await (await serve(url as string, init)).json();
@@ -414,8 +451,29 @@ describe("an expired quote is never given to the wallet", () => {
     neverSigned();
     expect(record()).toBeNull();
   });
-  it("a slow second account read: the cut-off is no shorter than that read", () => {
+  it("the cut-off is no shorter than an extension's last account read", () => {
     expect(SWAP_SIGN_CUTOFF_SECONDS * 1000).toBeGreaterThanOrEqual(ACCOUNT_READ_TIMEOUT_MS);
+  });
+  it("a page paused during the extension's last account read, answered on resume", async () => {
+    await quoted();
+    let answer!: () => void;
+    // The first read confirms the account before anything is saved; the second is the last one.
+    wallet.kit.getAddress
+      .mockResolvedValueOnce({ address: payer.publicKey() })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ address: payer.publicKey() });
+          }),
+      );
+    await press("APPROVE AND SIGN");
+    expect(record()).toMatchObject({ phase: "signing" });
+    vi.setSystemTime(Date.now() + 120_000);
+    await act(async () => answer());
+    neverSigned();
+    // The wallet was never asked, so the payer can go on at once.
+    expect(record()).toBeNull();
+    expect(state()).toBe("expired");
   });
   it("a prepare response handled minutes late", async () => {
     onPrepare = () => {
@@ -618,6 +676,20 @@ describe("when the payer may pay again", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/Another tab/);
     neverSigned();
   });
+  it("points at the other tab's payment, not at this quote, when that tab holds the lock", async () => {
+    await quoted();
+    const other = "b".repeat(64);
+    await act(async () => {
+      void navigator.locks.request(KEY, { ifAvailable: true }, () => new Promise(() => {}));
+    });
+    localStorage.setItem(KEY, JSON.stringify({ txHash: other }));
+    await press("APPROVE AND SIGN");
+    neverSigned();
+    expect(state()).toBe("unknown");
+    expect(screen.getByTestId("payment-hash").textContent).toBe(other);
+    expect(screen.queryByText("100 XLM")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/Another tab/);
+  });
   it("not when stored status can't be read", async () => {
     localStorage.setItem(KEY, "{");
     await open();
@@ -625,6 +697,47 @@ describe("when the payer may pay again", () => {
     await press(/GET QUOTE/);
     expect(requests).toEqual([]);
     expect(screen.getByRole("alert")).toBeTruthy();
+  });
+  const allowance = () =>
+    localStorage.setItem(
+      `paiflow_allowance_pending:${DEPLOYMENT}:testnet`,
+      JSON.stringify({ txHash: "a".repeat(64), intent: "x" }),
+    );
+  it("not while an approval on this deployment is unresolved: before the quote", async () => {
+    allowance();
+    await open();
+    type("1");
+    await press(/GET QUOTE/);
+    expect(requests).toEqual([]);
+    expect(wallet.kit.getAddress).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toMatch(/unresolved/);
+  });
+  it("not while an approval on this deployment is unresolved: before the signature", async () => {
+    await quoted();
+    allowance();
+    await press("APPROVE AND SIGN");
+    neverSigned();
+    expect(record()).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/unresolved/);
+  });
+  it("not when stored status became unreadable after the wallet was asked", async () => {
+    await quoted();
+    wallet.kit.signTransaction.mockImplementationOnce(async () => {
+      localStorage.setItem(KEY, "{");
+      throw REFUSAL;
+    });
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("unknown");
+    expect(screen.getByRole("alert").textContent).toMatch(/record .* can’t be read/);
+    expect(screen.queryByRole("button", { name: /QUOTE|SIGN/ })).toBeNull();
+    expect(calls("submit")).toEqual([]);
+  });
+  it("connects again when the wallet was forgotten without this page noticing", async () => {
+    await quoted();
+    expect(wallet.kit.openModal).toHaveBeenCalledTimes(1);
+    localStorage.removeItem("paiflow_mobile_wallet:testnet");
+    await press("APPROVE AND SIGN");
+    expect(wallet.kit.openModal).toHaveBeenCalledTimes(2);
   });
   it("gives up the quote when its wallet is forgotten", async () => {
     await quoted();
@@ -691,12 +804,30 @@ describe("submission answers", () => {
   it("a payment nobody can vouch for stays unknown until it is checked", async () => {
     txStatus = () => "PENDING";
     await sign();
-    await pass(85_000);
+    // The quote had 50 seconds left, and the proof needs a little longer than that.
+    await pass(70_000);
+    expect(state()).toBe("confirming");
+    await pass(15_000);
     expect(state()).toBe("unknown");
     expect(record()).toMatchObject({ phase: "submitted" });
     expect(text()).toContain("Don’t pay again");
     txStatus = () => "SUCCESS";
     await press("CHECK STATUS");
+    await pass(2_000);
+    expect(state()).toBe("paid");
+  });
+  it("checks again by itself when the payer returns to the page", async () => {
+    txStatus = () => "PENDING";
+    await sign();
+    await pass(85_000);
+    expect(state()).toBe("unknown");
+    txStatus = () => "SUCCESS";
+    visibility = "hidden";
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    await pass(5_000);
+    expect(state()).toBe("unknown");
+    visibility = "visible";
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
     await pass(2_000);
     expect(state()).toBe("paid");
   });
@@ -776,6 +907,24 @@ describe("reload", () => {
     expect(screen.getByTestId("payment-hash").textContent).toBe("d".repeat(64));
     expect(screen.queryByText(RECIPIENT)).toBeNull();
   });
+  it("keeps a final result that arrives after the payer left the page", async () => {
+    let answer!: () => void;
+    submitAnswer = () =>
+      new Promise((resolve) => {
+        answer = () => resolve(reply({ txHash: lastHash(), status: "SUCCESS" }));
+      });
+    const page = await open();
+    type("12");
+    await press(/GET QUOTE/);
+    await press("APPROVE AND SIGN");
+    page.unmount();
+    await act(async () => answer());
+    await pass();
+    await open();
+    expect(record()).toBeNull();
+    expect(state()).toBe("paid");
+    expect(screen.queryByRole("button", { name: /QUOTE/ })).toBeNull();
+  });
   it("stores no transaction, signed or not", async () => {
     await quoted();
     await press("APPROVE AND SIGN");
@@ -788,8 +937,14 @@ describe("Lantern's own frame", () => {
   const origin = "https://android.golantern.xyz";
   let signReply: "sign" | "reject";
   let sent: string[];
+  let account: string;
+  /** Replaces the frame's own answer to an account read. */
+  let onRead: ((answer: () => void) => void) | null;
+  let working: () => void;
   beforeEach(() => {
     signReply = "sign";
+    account = payer.publicKey();
+    onRead = null;
     sent = [];
     const listeners = new Set<(event: MessageEvent) => void>();
     const parent = {
@@ -797,12 +952,12 @@ describe("Lantern's own frame", () => {
         sent.push(message.type!);
         const answer = (data: object) =>
           listeners.forEach((fn) => fn({ data, source: parent, origin } as never));
-        if (message.type === "lantern:getPublicKey")
-          return answer({
-            type: "lantern:publicKey",
-            publicKey: payer.publicKey(),
-            network: "TESTNET",
-          });
+        if (message.type === "lantern:getPublicKey") {
+          const identity = () =>
+            answer({ type: "lantern:publicKey", publicKey: account, network: "TESTNET" });
+          working = () => answer({ type: "lantern:connecting" });
+          return onRead ? onRead(identity) : identity();
+        }
         answer({ type: "lantern:signing", id: message.id });
         answer(
           signReply === "reject"
@@ -842,6 +997,45 @@ describe("Lantern's own frame", () => {
     expect(state()).toBe("paid");
     expect(mocks.kit).not.toHaveBeenCalled();
   });
+  it("is not asked to sign after a slow account read, such as while it waits to be unlocked", async () => {
+    await quoted();
+    await pass(44_300);
+    onRead = (answer) => {
+      working();
+      setTimeout(answer, 5_750);
+    };
+    await press("APPROVE AND SIGN");
+    expect(record()).toMatchObject({ phase: "signing" });
+    await pass(5_750);
+    expect(sent).not.toContain("lantern:signXdr");
+    expect(record()).toBeNull();
+    expect(state()).toBe("expired");
+  });
+  it("is not asked to sign when the page was paused during the read, answered on resume", async () => {
+    await quoted();
+    let answer!: () => void;
+    onRead = (identity) => {
+      working();
+      answer = identity;
+    };
+    await press("APPROVE AND SIGN");
+    vi.setSystemTime(Date.now() + 120_000);
+    await act(async () => answer());
+    expect(sent).not.toContain("lantern:signXdr");
+    expect(record()).toBeNull();
+    expect(state()).toBe("expired");
+  });
+  it("does not sign with another account for the same quote", async () => {
+    await quoted();
+    signReply = "reject";
+    await press("APPROVE AND SIGN");
+    account = Keypair.random().publicKey();
+    sent = [];
+    await press("APPROVE AND SIGN");
+    expect(sent).toEqual(["lantern:getPublicKey"]);
+    expect(screen.getByRole("alert").textContent).toMatch(/This quote is for/);
+    expect(record()).toBeNull();
+  });
   it("passes the attempt's abort signal to the wallet", async () => {
     const getAddress = vi.spyOn(LanternWallet.prototype, "getAddress");
     const signTransaction = vi.spyOn(LanternWallet.prototype, "signTransaction");
@@ -849,6 +1043,131 @@ describe("Lantern's own frame", () => {
     await press("APPROVE AND SIGN");
     expect(getAddress.mock.calls[0]![0]!.signal).toBeInstanceOf(AbortSignal);
     expect(signTransaction.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe("a phone wallet over WalletConnect", () => {
+  const TOPIC = "phone-topic";
+  let ask: ReturnType<typeof vi.fn<(request: PhoneRequest) => Promise<{ signedXDR: string }>>>;
+  type PhoneRequest = { topic: string; request: { params: { xdr: string } } };
+  let sessions: object[];
+  const dialog = () => screen.queryByRole("dialog");
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    ask = vi.fn(async ({ request }) => ({ signedXDR: signedBy(request.params.xdr).signedTxXdr }));
+    sessions = [
+      {
+        topic: TOPIC,
+        expiry: NOW / 1000 + 86_400,
+        namespaces: {
+          stellar: {
+            accounts: [`stellar:testnet:${payer.publicKey()}`],
+            methods: ["stellar_signXDR"],
+          },
+        },
+      },
+    ];
+    mocks.kit.mockReturnValue({
+      kit: {},
+      client: { session: { values: sessions }, request: ask },
+      modal: {},
+      module: {},
+      mobile: true,
+    });
+    saveWallet("testnet", {
+      walletId: "freighter",
+      address: payer.publicKey(),
+      topic: TOPIC,
+    });
+  });
+  it("shows the quote first, then asks the approved session and pays", async () => {
+    await quoted();
+    expect(dialog()).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+    await press("APPROVE AND SIGN");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0]![0]).toMatchObject({
+      topic: TOPIC,
+      request: { params: { xdr: prepared[0] } },
+    });
+    await pass(2_000);
+    expect(state()).toBe("paid");
+    expect(dialog()).toBeNull();
+  });
+  it("closes its dialog at the time limit, and never submits a late signature", async () => {
+    txStatus = () => "PENDING";
+    let answer!: () => void;
+    ask.mockImplementationOnce(
+      ({ request }) =>
+        new Promise((resolve) => {
+          answer = () => resolve({ signedXDR: signedBy(request.params.xdr).signedTxXdr });
+        }),
+    );
+    await quoted();
+    await press("APPROVE AND SIGN");
+    expect(within(dialog()!).getByRole("button", { name: /TO SIGN/ })).toBeTruthy();
+    await pass(49_000);
+    expect(dialog()).not.toBeNull();
+    await pass(1_500);
+    expect(dialog()).toBeNull();
+    expect(state()).toBe("resolving");
+    await act(async () => answer());
+    await pass();
+    expect(calls("submit")).toEqual([]);
+    expect(record()).toMatchObject({ phase: "signing" });
+  });
+  it("lets the payer go on at once after a refusal in the app", async () => {
+    ask.mockRejectedValueOnce({ code: 5000, message: "User rejected" });
+    await quoted();
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("quoted");
+    expect(record()).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+  it("records nothing when the session ended while the quote was shown", async () => {
+    await quoted();
+    sessions.length = 0;
+    await press("APPROVE AND SIGN");
+    expect(ask).not.toHaveBeenCalled();
+    expect(record()).toBeNull();
+    expect(state()).toBe("quoted");
+  });
+});
+
+describe("layout", () => {
+  const follows = (first: Element, second: Element) =>
+    Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+  it("puts the recipient straight after the guaranteed minimum and its note", async () => {
+    terms.recipient = {
+      ...terms.recipient,
+      setting: { mode: "percentage", percentageBps: 5_000 },
+      minimumStroops: "49500000",
+      remainder: "always",
+    };
+    await quoted();
+    const order = [...screen.getByTestId("swap-quote-preview").querySelectorAll("[data-testid]")]
+      .map((element) => (element as HTMLElement).dataset.testid)
+      .slice(0, 3);
+    expect(order).toEqual(["recipient-minimum", "quote-remainder", "quote-recipient"]);
+  });
+  it("puts the trustline warning before the terms", async () => {
+    await open(
+      Promise.resolve([
+        {
+          nodeId: "pay",
+          address: RECIPIENT,
+          status: "no_trustline",
+          assetCode: "USDC",
+          assetIssuer: RECIPIENT,
+          otherIssuers: [],
+        },
+      ]) as unknown as Parameters<typeof open>[0],
+    );
+    type("1");
+    await press(/GET QUOTE/);
+    expect(
+      follows(screen.getByTestId("trustline-warnings"), screen.getByTestId("swap-quote-preview")),
+    ).toBe(true);
   });
 });
 

@@ -3,7 +3,11 @@ import {
   LanternWalletError,
   lanternFailureBeforeRequest,
 } from "@/lib/stellar/lantern-wallet-error";
-import { isExplicitSigningRejection, walletNeverAsked } from "@/lib/wallet-signing-recovery";
+import {
+  isExplicitSigningRejection,
+  walletNeverAsked,
+  type BeforeWalletRequest,
+} from "@/lib/wallet-signing-recovery";
 import type { WalletKit } from "./wallet-kit";
 import { selectWallet } from "./select-wallet";
 import { hasApprovedWalletConnectSession } from "./mobile-wallet-session";
@@ -38,7 +42,15 @@ import {
 } from "./mobile-wallet-picker";
 
 type Network = "testnet" | "mainnet";
-type SelectedConnection = ReturnType<typeof walletConnectConnection> & {
+type SelectedConnection = Omit<ReturnType<typeof walletConnectConnection>, "signTransaction"> & {
+  signTransaction: (
+    xdr: string,
+    options: {
+      address: string;
+      networkPassphrase: string;
+      beforeRequest?: BeforeWalletRequest;
+    },
+  ) => Promise<{ signedTxXdr: string }>;
   /** Extensions only: their account can change without ending the connection. */
   confirmAccount?: () => Promise<void>;
 };
@@ -165,10 +177,13 @@ function extensionConnection(
         // SDK methods capture their module synchronously. Re-select after the
         // account await so another surface cannot change the signer in that gap.
         shared.kit.setWallet(walletId);
+        options.beforeRequest?.();
       } catch (error) {
         const message = error instanceof Error ? error.message : ACCOUNT_CHANGED;
         throw walletNeverAsked(new Error(message, { cause: error }));
       }
+      // The kit hands `options` to its module: Lantern's reads the account once more, and then
+      // calls `beforeRequest` again itself.
       const result = await shared.kit.signTransaction(xdr, options);
       try {
         check();

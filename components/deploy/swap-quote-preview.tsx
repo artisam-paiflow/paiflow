@@ -69,32 +69,30 @@ export default function SwapQuotePreview({
   const sameMinimum = recipient.minimumStroops === terms.minOutStroops;
   return (
     <div data-testid="swap-quote-preview">
-      <div className="pb-3">
-        <p className="text-label-sm text-on-surface-variant font-mono">
-          {sameMinimum ? "Recipient gets at least (approved minimum)" : "Recipient gets at least"}
-        </p>
-        <p
-          className={`font-display mt-1 text-2xl font-semibold break-all ${expired ? "text-on-surface-variant line-through" : "text-primary"}`}
-          data-testid="recipient-minimum"
-        >
-          {usdc(recipient.minimumStroops)}
-        </p>
-        {!expired && (
-          <p className="text-body-sm text-on-surface-variant mt-1">
-            If the swap returns less than the approved minimum, the payment fails and no XLM is
-            swapped.
-          </p>
-        )}
-      </div>
+      <p className="text-label-sm text-on-surface-variant font-mono">
+        {sameMinimum ? "Recipient gets at least (approved minimum)" : "Recipient gets at least"}
+      </p>
+      <p
+        className={`font-display mt-1 text-2xl font-semibold break-all ${expired ? "text-on-surface-variant line-through" : "text-primary"}`}
+        data-testid="recipient-minimum"
+      >
+        {usdc(recipient.minimumStroops)}
+      </p>
       {note && (
         <p
-          className="border-tertiary/40 text-tertiary text-body-sm mb-3 rounded-lg border px-3 py-2"
+          className="border-tertiary/40 text-tertiary text-body-sm mt-2 rounded-lg border px-3 py-2"
           data-testid="quote-remainder"
         >
           {note}
         </p>
       )}
-      <dl>
+      <dl className="mt-3">
+        <Row label="Recipient">
+          <span data-testid="quote-recipient">{recipient.address}</span>
+          <span className="text-body-sm text-on-surface-variant font-body mt-1 block break-normal">
+            {setting(recipient)}
+          </span>
+        </Row>
         <Row label="Quote expires">{expiry}</Row>
         <Row label="You pay">
           <span data-testid="quote-amount">{xlm(terms.amountStroops)}</span>
@@ -107,15 +105,15 @@ export default function SwapQuotePreview({
             <span data-testid="quote-min-out">{usdc(terms.minOutStroops)}</span>
           </Row>
         )}
-        <Row label="Recipient">
-          <span data-testid="quote-recipient">{recipient.address}</span>
-          <span className="text-on-surface-variant text-body-sm font-body mt-1 block break-normal">
-            {setting(recipient)}
-          </span>
-        </Row>
         {payer && <Row label="Paying wallet">{payer}</Row>}
         <Row label="Network">{network.toUpperCase()}</Row>
       </dl>
+      {!expired && (
+        <p className="border-outline-variant/30 text-body-sm text-on-surface-variant border-t py-2.5">
+          If the swap returns less than the approved minimum, the payment fails and no XLM is
+          swapped.
+        </p>
+      )}
       <h3 className="border-outline-variant/30 text-label-sm text-on-surface-variant border-t pt-2.5 font-mono">
         Contracts
       </h3>

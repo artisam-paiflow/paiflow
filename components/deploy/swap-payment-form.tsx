@@ -28,7 +28,11 @@ import {
 } from "@/lib/swap-payments/schema";
 import { SWAP_SIGN_CUTOFF_SECONDS, SWAP_VALIDITY_SECONDS } from "@/lib/swap-payments/terms";
 import { pollTxStatus, TX_POLL_BUDGET_MS } from "@/lib/tx-status-poll";
-import { signWithRecovery } from "@/lib/wallet-signing-recovery";
+import {
+  signWithRecovery,
+  walletNeverAsked,
+  type BeforeWalletRequest,
+} from "@/lib/wallet-signing-recovery";
 import { trackWalletConnection } from "@/lib/wallet-tracking";
 import { selectLanternWallet, trustedLanternOrigin, type LanternWallet } from "./lantern-wallet";
 import { readPaymentAmount } from "./payment-amount.utils";
@@ -54,7 +58,7 @@ type Connection = {
   walletId: string;
   signTransaction: (
     xdr: string,
-    options: { address: string; networkPassphrase: string },
+    options: { address: string; networkPassphrase: string; beforeRequest: BeforeWalletRequest },
   ) => Promise<{ signedTxXdr: string }>;
   assertUsable?: () => void;
   confirmAccount?: () => Promise<void>;
@@ -360,8 +364,10 @@ export default function SwapPaymentForm({
   function readRecord(): PendingContractCall | null | undefined {
     try {
       return readPendingContractCall(recordKey);
-    } catch (error) {
-      setProblem(friendlyError(error).message);
+    } catch {
+      setProblem(
+        "This browser’s record of the last payment can’t be read, so Paiflow can’t tell whether it is finished. Check your wallet’s history before paying again.",
+      );
       return undefined;
     }
   }
@@ -435,7 +441,13 @@ export default function SwapPaymentForm({
       signal,
     });
     const body: unknown = await response.json();
-    if (!response.ok) throw apiError(body, "Couldn’t get a quote. Try again.");
+    if (!response.ok) {
+      const refusal = apiError(body, "Couldn’t get a quote. Try again.");
+      const wait = response.status === 429 ? response.headers.get("retry-after") : null;
+      if (wait && /^[1-9]\d{0,4}$/.test(wait))
+        refusal.message = `${refusal.message.replace(/\.$/, "")}. Try again in ${wait} ${wait === "1" ? "second" : "seconds"}.`;
+      throw refusal;
+    }
     const parsed = SwapPrepareResponseSchema.safeParse((body as { data?: unknown } | null)?.data);
     if (
       !parsed.success ||
@@ -537,8 +549,10 @@ export default function SwapPaymentForm({
     } catch (error) {
       if (closed()) return;
       // Without a record nothing was given to the wallet, such as when another tab has the lock.
-      if (readRecord() === null) reopen(quote);
-      else setView({ kind: "unknown", hash: quote.hash });
+      // With one it may be the other tab's payment, so point at that and not at this quote.
+      const record = readRecord();
+      if (record === null) reopen(quote);
+      else setView({ kind: "unknown", hash: record?.txHash ?? quote.hash });
       setProblem(friendlyError(error).message);
     } finally {
       acting.current = false;
@@ -593,7 +607,18 @@ export default function SwapPaymentForm({
           },
           read: () => readPendingContractCall(recordKey),
           clearRejected: (attempt) => rejectPendingContractCallSigning(recordKey, attempt),
-          sign: () => wallet.signTransaction(xdr, { address: quote.payer, networkPassphrase }),
+          sign: () =>
+            wallet.signTransaction(xdr, {
+              address: quote.payer,
+              networkPassphrase,
+              // The account was read again after `save`, and the page may have been paused.
+              beforeRequest: () => {
+                if (timeLeftMs(quote) <= 0)
+                  throw walletNeverAsked(
+                    new Error("This quote expired before your wallet was asked to sign."),
+                  );
+              },
+            }),
         });
       });
       signal.throwIfAborted();
@@ -687,17 +712,18 @@ export default function SwapPaymentForm({
     status: "SUCCESS" | "FAILED" | "EXPIRED",
     clearProblem = status !== "EXPIRED",
   ) {
+    const result = { SUCCESS: "paid", FAILED: "failed", EXPIRED: "expired" }[status] as
+      | "paid"
+      | "failed"
+      | "expired";
+    // Kept before the record goes, and even if the payer has left: on return the page must not
+    // look as if nothing had been paid.
+    const summary = readSwapPaymentSummary(deploymentId, network);
+    if (result !== "expired" && summary?.quote?.hash === settled)
+      saveSwapPaymentSummary(deploymentId, network, { ...summary, result });
     clearPendingContractCall(recordKey, settled);
     if (closed()) return;
     if (clearProblem || status === "SUCCESS") setProblem(null);
-    const summary = readSwapPaymentSummary(deploymentId, network);
-    const quote = summary?.quote?.hash === settled ? summary.quote : undefined;
-    if (status === "EXPIRED") {
-      setView({ kind: "expired", hash: settled });
-      return;
-    }
-    const result = status === "SUCCESS" ? "paid" : "failed";
-    if (summary && quote) saveSwapPaymentSummary(deploymentId, network, { ...summary, result });
     const own = signed.current?.hash === settled ? signed.current : null;
     if (own && result === "paid")
       track("trigger_succeeded", {
@@ -879,6 +905,13 @@ export default function SwapPaymentForm({
         </p>
       )}
 
+      {/* Above the terms, so that nobody approves without passing it. */}
+      {(showAmount || view.kind === "quoted") && trustlineCheck && (
+        <Suspense fallback={null}>
+          <TrustlineWarnings check={trustlineCheck} network={network} context="trigger" />
+        </Suspense>
+      )}
+
       {terms && (view.kind === "quoted" || view.kind === "signing" || view.kind === "expired") && (
         <SwapQuotePreview
           terms={terms}
@@ -890,12 +923,6 @@ export default function SwapPaymentForm({
       )}
       {hash && !quote && view.kind !== "expired" && (
         <PaymentSummary hash={hash} terms={terms} network={network} paid={view.kind === "paid"} />
-      )}
-
-      {(showAmount || view.kind === "quoted") && trustlineCheck && (
-        <Suspense fallback={null}>
-          <TrustlineWarnings check={trustlineCheck} network={network} context="trigger" />
-        </Suspense>
       )}
 
       {view.kind === "quoted" && (

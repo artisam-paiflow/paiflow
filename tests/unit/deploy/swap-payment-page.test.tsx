@@ -40,6 +40,7 @@ import {
 import { ctx, request } from "@/tests/unit/api/v1/execute-fixtures";
 import { scratchDatabase } from "@/tests/helpers/scratch-database";
 import { formatStroops } from "@/lib/utils";
+import { SwapIntentSchema } from "@/lib/swap-payments/schema";
 
 const mock = vi.hoisted(() => {
   // jsdom and the SDK's Node Buffer have different Uint8Array realms.
@@ -212,7 +213,7 @@ describe("a protected swap deployment", () => {
     ["a fixed amount below the minimum", { mode: "fixed", amountStroops: "5000000" }, "5000000"],
     ["a fixed amount above it", { mode: "fixed", amountStroops: "60000000" }, MIN_OUT],
   ])(
-    "every previewed value is in the transaction the wallet is given: Pay %s",
+    "the previewed values match the transaction the wallet is given and the stored payment: Pay %s",
     async (_name, config, recipientMinimum) => {
       const fixture = await build(swapGraph(config));
       const id = await deploy(fixture);
@@ -255,6 +256,12 @@ describe("a protected swap deployment", () => {
       const [from, asset, amount, , , assetOut, minOut] = call
         .args()
         .map((arg) => scValToNative(arg));
+      // The rest is not in the call: the quote behind it, and what was fixed at deployment. The
+      // server stored them with this very transaction, after checking the live contracts.
+      const row = await db.walletControlIntent.findUniqueOrThrow({
+        where: { txHash: tx.hash().toString("hex") },
+      });
+      const stored = SwapIntentSchema.parse(row.executionIntent);
       expect(preview).toEqual({
         amount: `${formatStroops(amount)} XLM`,
         minOut: `${formatStroops(minOut)} USDC`,
@@ -263,14 +270,18 @@ describe("a protected swap deployment", () => {
           trigger: scValToNative(xdr.ScVal.scvAddress(call.contractAddress())),
           asset,
           assetOut,
-          // Not arguments of the call: fixed when the flow was deployed, and read back from the
-          // live contracts before the payment is prepared.
-          swapper: fixture.contracts.swapper,
-          pay: fixture.contracts.payer,
+          swapper: stored.swapper.contract,
+          pay: stored.pay.contract,
         },
-        recipient: RECIPIENT,
+        recipient: stored.pay.recipient,
         recipientMinimum: `${formatStroops(recipientMinimum)} USDC`,
-        estimate: `${formatStroops(ROUTER_OUTPUT)} USDC`,
+        estimate: `${formatStroops(stored.quote.amountOutStroops)} USDC`,
+      });
+      // And that stored payment is this deployment's.
+      expect(stored).toMatchObject({
+        swapper: { contract: fixture.contracts.swapper },
+        pay: { contract: fixture.contracts.payer, recipient: RECIPIENT },
+        quote: { amountOutStroops: String(ROUTER_OUTPUT) },
       });
       expect(payingWallet).toBe(from);
       expect(tx.source).toBe(from);
