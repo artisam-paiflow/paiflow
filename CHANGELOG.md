@@ -5,6 +5,14 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment page of a Receive XLM → Swap → Pay USDC flow now shows a live quote to approve before
+  signing (#1397). It shows what you pay, who gets paid, the least they get, the estimate, when
+  the quote expires, the network and the contracts, and your wallet is asked only after
+  **Approve and sign**. An expired quote is never given to a wallet, and a signature that arrives
+  too late is never sent. If a payment is refused, the page says why. The result stays on the page,
+  and paying again takes a deliberate step. Flows deployed before protected swaps, Swap → Split
+  and all other payment pages work as before.
+
 - Preparing a protected swap payment in the app now also returns the terms the payer approves
   (#1396): the estimated USDC, the signed minimum, what the recipient is guaranteed, whether any
   USDC stays in the Pay contract, and the contracts involved. All of them come from the stored

@@ -53,6 +53,13 @@ export function walletNeverAsked<T extends Error>(error: T): T {
   return error;
 }
 
+/**
+ * Runs in the same task that hands the request to the wallet, after every account read. A screen
+ * whose request can go stale refuses here, by throwing a `walletNeverAsked()` error: a timer or an
+ * abort signal can lag behind the clock when a phone pauses the page.
+ */
+export type BeforeWalletRequest = () => void;
+
 /** The surface retains its own storage protocol (including scoped allowance intents). */
 export async function signWithRecovery(options: {
   network: "testnet" | "mainnet";

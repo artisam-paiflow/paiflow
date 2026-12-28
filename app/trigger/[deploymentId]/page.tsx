@@ -10,6 +10,8 @@ import { hasExecutionPolicies } from "@/lib/api/v1/execution-schema";
 import { env } from "@/lib/env";
 import { assertConditionalHostedDeployment } from "@/lib/hosted-execution/conditional-service";
 import HostedPaymentForm from "@/components/deploy/hosted-payment-form";
+import SwapPaymentForm, { SwapPaymentUnavailable } from "@/components/deploy/swap-payment-form";
+import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +97,25 @@ export default async function TriggerPage({
     isWebhook || isStreamer || !graph ? { kind: "variable" as const } : inboundRequirement(graph);
 
   const trustlineCheck = graph ? checkPayoutTrustlines(payoutRecipients(graph)) : undefined;
+
+  // A protected swap is paid only by approving a quote, never through the plain deposit below.
+  // docs/design/2026-12-28-quote-approval.md, "Which screen a deployment gets".
+  const swap = recogniseSwapSnapshots(d);
+  if (swap.kind === "candidate" || swap.kind === "refused") {
+    if (d.network !== env().STELLAR_NETWORK) notFound();
+    const network = env().STELLAR_NETWORK;
+    if (swap.kind === "refused")
+      return <SwapPaymentUnavailable flowName={d.flow.name} network={network} />;
+    return (
+      <SwapPaymentForm
+        key={d.id}
+        deploymentId={d.id}
+        flowName={d.flow.name}
+        network={network}
+        trustlineCheck={trustlineCheck}
+      />
+    );
+  }
 
   return (
     <TriggerClient

@@ -1,6 +1,7 @@
 import { isAccountId } from "@/lib/stellar/strkey";
 import { hasApprovedWalletConnectSession } from "./mobile-wallet-session";
 import { stellarChainId } from "./wallet-connect-config";
+import type { BeforeWalletRequest } from "@/lib/wallet-signing-recovery";
 import type { WalletConnectClient } from "./wallet-kit";
 
 export type ApprovedWalletConnection = { topic: string; address: string };
@@ -80,7 +81,7 @@ export function walletConnectConnection(
     assertUsable: usableCheck(check),
     signTransaction: async (
       xdr: string,
-      options: { address: string; networkPassphrase: string },
+      options: { address: string; networkPassphrase: string; beforeRequest?: BeforeWalletRequest },
     ) => {
       check();
       if (options.address !== approved.address) throw new Error("Wallet account changed.");
@@ -88,6 +89,7 @@ export function walletConnectConnection(
         await import("@/lib/stellar/wallet-signature");
       check();
       assertWalletNetwork(network, options.networkPassphrase);
+      options.beforeRequest?.();
       const reportsSending = typeof client.on === "function";
       const sent = (event: { topic: string; request: { params: { xdr?: unknown } } }) => {
         if (event.topic === approved.topic && event.request.params.xdr === xdr) onRequestSent?.();

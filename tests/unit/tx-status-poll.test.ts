@@ -250,4 +250,17 @@ describe("pollTxStatus", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(track).not.toHaveBeenCalled();
   });
+
+  it("takes a longer budget from its caller, and keeps 60 seconds otherwise", async () => {
+    fetchMock.mockImplementation(async () => ok({ status: "PENDING" }));
+    const long = settle(pollTxStatus(DEPLOYMENT_ID, TX_HASH, undefined, undefined, 80_000));
+    const usual = settle(pollTxStatus(DEPLOYMENT_ID, TX_HASH));
+    const done: string[] = [];
+    void long.then(() => done.push("long"));
+    void usual.then(() => done.push("usual"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(done).toEqual(["usual"]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(done).toEqual(["usual", "long"]);
+  });
 });
