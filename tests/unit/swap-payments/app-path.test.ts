@@ -15,6 +15,7 @@ import {
   Operation,
   Transaction,
   TransactionBuilder,
+  scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
 import type { Prisma, PrismaClient } from "@prisma/client";
@@ -23,6 +24,7 @@ import {
   LEDGER,
   OLD_HASHES,
   OWNER,
+  RECIPIENT,
   ROUTER,
   SWAP_AMOUNT,
   address,
@@ -30,6 +32,7 @@ import {
   answerSwapRpc,
   deployRpc,
   edge,
+  invokedCall,
   native,
   otherContract,
   pay,
@@ -90,11 +93,17 @@ import { peekRateLimit, rateLimit } from "@/lib/rate-limit";
 import { buildProtectedSwapTransaction } from "@/lib/stellar/prepare-protected-swap";
 import { recogniseSwapSnapshots } from "@/lib/swap-payments/recognition";
 import { getTransactionStatus } from "@/lib/api/v1/transaction-status";
-import { SwapIntentSchema, type SwapIntent } from "@/lib/swap-payments/schema";
+import {
+  SwapIntentSchema,
+  SwapPrepareResponseSchema,
+  type SwapIntent,
+} from "@/lib/swap-payments/schema";
 import { submitSwapPayment } from "@/lib/swap-payments/service";
+import { swapPaymentTerms } from "@/lib/swap-payments/terms";
 
 const scratch = scratchDatabase();
 const NOW = 1_797_900_022;
+const MIN_OUT = "57307628";
 let PAYER: Keypair;
 let db: PrismaClient;
 let ownerId: string;
@@ -317,7 +326,7 @@ describe("prepare, sign, submit, with no login and no token", () => {
     expect(order(mock.rpc._getLedgerEntries)).toBeLessThan(order(mock.rpc.simulateTransaction));
     expect(order(mock.rpc.simulateTransaction)).toBeLessThan(order(mock.rpc.sendTransaction));
   });
-  it("returns only the unsigned transaction, its network and its expiry", async () => {
+  it("returns the unsigned transaction, its network, its expiry and the stored terms", async () => {
     const { data } = await json(await callPrepare());
     const [row] = await intents();
     expect(data).toEqual({
@@ -325,7 +334,10 @@ describe("prepare, sign, submit, with no login and no token", () => {
       networkPassphrase: Networks.TESTNET,
       network: "testnet",
       expiresAt: new Date((NOW + 50) * 1000).toISOString(),
+      serverTime: new Date(NOW * 1000).toISOString(),
+      terms: swapPaymentTerms(SwapIntentSchema.parse(row!.executionIntent)),
     });
+    expect(SwapPrepareResponseSchema.parse(data)).toEqual(data);
     expect(decode(data.xdr).signatures).toHaveLength(0);
     expect(row).toMatchObject({
       action: "swap.execute",
@@ -335,6 +347,78 @@ describe("prepare, sign, submit, with no login and no token", () => {
       maxTime: String(NOW + 50),
       hostedAccessHash: null,
     });
+  });
+  // SOW §6.3: what the payer is shown is what they sign and what the recipient gets. The router
+  // quotes 57,886,492 stroops, so `min_out` is that less 1%, rounded up.
+  it.each<[string, object, object]>([
+    [
+      "full amount",
+      { fullAmount: true },
+      { setting: { mode: "full" }, minimumStroops: MIN_OUT, remainder: "none" },
+    ],
+    [
+      "a percentage that does not divide evenly",
+      { mode: "percentage", percentage: 12.5 },
+      {
+        setting: { mode: "percentage", percentageBps: 1_250 },
+        // 7,163,453.5
+        minimumStroops: "7163453",
+        remainder: "always",
+      },
+    ],
+    [
+      "a fixed amount below min_out",
+      { mode: "fixed", amountStroops: "5000000" },
+      {
+        setting: { mode: "fixed", amountStroops: "5000000" },
+        minimumStroops: "5000000",
+        remainder: "always",
+      },
+    ],
+    [
+      "a fixed amount above min_out",
+      { mode: "fixed", amountStroops: "60000000" },
+      {
+        setting: { mode: "fixed", amountStroops: "60000000" },
+        minimumStroops: MIN_OUT,
+        remainder: "possible",
+      },
+    ],
+  ])("terms, stored intent and transaction agree: Pay %s", async (_name, payConfig, recipient) => {
+    await use(await build(swapGraph(payConfig)));
+    const { data } = await json(await callPrepare());
+    const intent = SwapIntentSchema.parse((await intents())[0]!.executionIntent);
+    const [payer, asset, amount, , expiry, assetOut, minOut] = invokedCall(decode(data.xdr))
+      .args()
+      .map((arg) => scValToNative(arg));
+    expect(payer).toBe(PAYER.publicKey());
+    expect(data.terms).toEqual({
+      amountStroops: String(amount),
+      estimatedOutStroops: intent.quote.amountOutStroops,
+      minOutStroops: String(minOut),
+      expiresAtLedger: expiry,
+      recipient: { address: RECIPIENT, ...recipient },
+      contracts: {
+        trigger: fixture.contracts.trigger,
+        swapper: fixture.contracts.swapper,
+        pay: fixture.contracts.payer,
+        asset,
+        assetOut,
+      },
+    });
+    expect(data.terms.amountStroops).toBe(SWAP_AMOUNT);
+    expect(data.terms.minOutStroops).toBe(MIN_OUT);
+    expect(decode(data.xdr).timeBounds!.maxTime).toBe(String(Date.parse(data.expiresAt) / 1000));
+  });
+  it("serverTime is read before any work, however long the quote takes", async () => {
+    const answer = mock.rpc._getLedgerEntries.getMockImplementation()!;
+    mock.rpc._getLedgerEntries.mockImplementationOnce(async (...keys: unknown[]) => {
+      vi.setSystemTime((NOW + 7) * 1000);
+      return answer(...keys);
+    });
+    const { data } = await json(await callPrepare());
+    expect(data.serverTime).toBe(new Date(NOW * 1000).toISOString());
+    expect(Date.parse(data.expiresAt)).toBe((NOW + 7 + 50) * 1000);
   });
   it("records the send as a trigger payment with no user and no token", async () => {
     const { row, signed } = await prepared();

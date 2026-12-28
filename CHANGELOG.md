@@ -5,6 +5,13 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Preparing a protected swap payment in the app now also returns the terms the payer approves
+  (#1396): the estimated USDC, the signed minimum, what the recipient is guaranteed, whether any
+  USDC stays in the Pay contract, and the contracts involved. All of them come from the stored
+  payment. A payment that expired unpaid, or whose result the network no longer keeps, now gets
+  a final status instead of staying pending. The payment page starts using this in #1397. The
+  partner API's responses are unchanged.
+
 - **Recent deployments** on the dashboard no longer overlaps on a phone (#1392). On phones and
   tablets each deployment is now a card with labelled fields and the full flow name, and its
   actions are easier to tap. Screen readers now also read the status, network, contract and

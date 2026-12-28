@@ -94,7 +94,7 @@ export const POST = v1Route(
 
       const recognition = recogniseSwapSnapshots(deployment);
       if (recognition.kind === "candidate" || recognition.kind === "refused") {
-        const data = await prepareSwapPayment({
+        const { prepared: data } = await prepareSwapPayment({
           deployment,
           recognition,
           payer: input.from,

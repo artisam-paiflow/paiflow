@@ -11,6 +11,7 @@ import { TOTAL_BPS, stroopsSchema } from "@/lib/flows/primitives";
 export const SWAP_FLOOR_CAP_BPS = 500;
 
 const Hex32Schema = z.string().regex(/^[a-f0-9]{64}$/, "Must be 32 bytes in lowercase hex");
+const AmountSchema = z.union([z.literal("0"), StroopsSchema]);
 const LedgerSchema = z.number().int().positive().max(0xffff_ffff);
 /** Unix seconds. 15 digits stay exact as a JavaScript number and as a Postgres bigint. */
 const UnixSecondsSchema = z.string().regex(/^[1-9]\d{0,14}$/, "Must be a Unix time in seconds");
@@ -39,7 +40,7 @@ export const SwapIntentSchema = z
     swapper: NodeRefSchema,
     pay: NodeRefSchema.extend({
       recipient: WalletAddressSchema,
-      amountStroops: z.union([z.literal("0"), StroopsSchema]),
+      amountStroops: AmountSchema,
       percentageBps: z.number().int().min(0).max(TOTAL_BPS),
     }).refine((pay) => (pay.amountStroops === "0") !== (pay.percentageBps === 0), {
       message: "Pay is either a fixed amount or a percentage",
@@ -72,6 +73,54 @@ export const SwapIntentSchema = z
   })
   .strict();
 export type SwapIntent = z.infer<typeof SwapIntentSchema>;
+
+/** What the payer is shown before signing: `swapPaymentTerms()` of the stored intent.
+ * docs/design/2026-12-28-quote-approval.md, "The app's prepare response". */
+export const SwapPaymentTermsSchema = z.object({
+  amountStroops: StroopsSchema,
+  estimatedOutStroops: StroopsSchema,
+  minOutStroops: StroopsSchema,
+  expiresAtLedger: LedgerSchema,
+  recipient: z.object({
+    address: WalletAddressSchema,
+    setting: z.discriminatedUnion("mode", [
+      z.object({ mode: z.literal("full") }),
+      z.object({
+        mode: z.literal("percentage"),
+        percentageBps: z
+          .number()
+          .int()
+          .min(1)
+          .max(TOTAL_BPS - 1),
+      }),
+      z.object({ mode: z.literal("fixed"), amountStroops: StroopsSchema }),
+    ]),
+    /** The least the recipient gets. A small share can round down to nothing. */
+    minimumStroops: AmountSchema,
+    /** Whether USDC stays in the Pay contract, where only its admin can take it out. */
+    remainder: z.enum(["none", "possible", "always"]),
+  }),
+  contracts: z.object({
+    trigger: ContractAddressSchema,
+    swapper: ContractAddressSchema,
+    pay: ContractAddressSchema,
+    asset: ContractAddressSchema,
+    assetOut: ContractAddressSchema,
+  }),
+});
+export type SwapPaymentTerms = z.infer<typeof SwapPaymentTermsSchema>;
+
+/** `data` of the app route's prepare response. The partner API returns the first four only. */
+export const SwapPrepareResponseSchema = z.object({
+  xdr: z.string().min(1),
+  networkPassphrase: z.string().min(1),
+  network: z.enum(["testnet", "mainnet"]),
+  expiresAt: z.iso.datetime(),
+  /** When the server took the request. The page counts down from it, not from its own clock. */
+  serverTime: z.iso.datetime(),
+  terms: SwapPaymentTermsSchema,
+});
+export type SwapPrepareResponse = z.infer<typeof SwapPrepareResponseSchema>;
 
 /** Bodies of the public app routes, with the trigger page's field names. */
 export const SwapPrepareRequestSchema = z
