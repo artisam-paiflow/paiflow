@@ -13,7 +13,7 @@ Files:
 - [`guide-mobile.md`](guide-mobile.md) and
   [`../pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) — the Android phone
   version (see [Android phone testers](#android-phone-testers)).
-- [`scenario-cards.md`](scenario-cards.md) — 50 cards, one for each tester; a card can be given out again;
+- [`scenario-cards.md`](scenario-cards.md) — 50 cards; a card can be given out again;
   [`scenario-cards.json`](scenario-cards.json) — answer key.
 - [`survey.md`](survey.md) — the Google Form spec;
   [`create-survey-form.gs`](create-survey-form.gs) — Apps Script that builds it.
@@ -93,6 +93,8 @@ Phone testers can get any released card, **C01–C28**.
 1. **Sign-up form.** You or a referrer share the alpha sign-up form (a Google Form; responses land
    in a spreadsheet in the team's Drive).
 2. **WhatsApp group.** After submitting the form, the tester sees the group's invite link and joins.
+   Some people can't join the group. The form gives them the guide links too, so compare the sign-up sheet
+   with the group and send a card to anyone missing.
 3. **Guide.** The group's pinned welcome message carries both PDF guides, laptop and Android phone, so
    every tester gets them there.
 4. **Scenario card.** You send each tester their own card privately (see below).
