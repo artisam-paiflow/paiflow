@@ -5,8 +5,8 @@
 > `pnpm docs:pdf docs/pdf/alpha-round-2-guide.html`. This Markdown carries the same content for
 > reading in the repo; the two are kept in sync by hand.
 
-Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
-**15-minute recording** of you using the app, and a short survey. You don't need to know how to
+Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, an
+**18-minute recording** of you using the app, and a short survey. You don't need to know how to
 code. The reward is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
 
@@ -145,7 +145,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 
 ---
 
-## Part 2 — Record (about 15 minutes)
+## Part 2 — Record (about 18 minutes)
 
 **Start recording now**, and keep it running until the end of step 4.
 
@@ -164,13 +164,16 @@ doesn't affect your reward.
    signup**, keep or change the **username**, tick the box to accept the **Terms of Service and
    Privacy Policy**, and click **Create account**. You land on your dashboard.
 
-### Step 2 — Build the flow on your card (7 minutes)
+### Step 2 — Build the flow on your card (10 minutes)
+
+**Watch this first:** [Build your first payment flow](https://youtu.be/RbLD_BHoq1A) (3 minutes). It builds, deploys
+and pays a small example. **Keep recording while you watch.** The voice is AI-generated.
 
 1. Read your scenario card **out loud**.
 2. On your dashboard, click **NEW FLOW**, name the flow after your card number (for example
    `C08`), and click **CREATE FLOW**. The builder opens with an example flow on the canvas.
-3. Change it so it does what your card says. There are no step-by-step instructions on purpose:
-   do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
+3. Change it so it does what your card says. The video shows an example, not your card, so
+   there are no exact steps to copy: do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
    round). Use your Freighter accounts as the people on your card.
 
 **You're done when** the sentence in the **English Preview** describes your card: who gets what, in

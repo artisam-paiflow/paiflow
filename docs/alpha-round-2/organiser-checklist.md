@@ -55,6 +55,9 @@ Files:
 - [x] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
+- [ ] **Tutorial question in the live survey.** Add "Did you watch the tutorial video?" (question 9
+      in [`survey.md`](survey.md)) to the live form by hand, after "How far did you get?". The
+      script only creates new forms; it can't change the live one.
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
       PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
       can be counted. #808 itself is still open.

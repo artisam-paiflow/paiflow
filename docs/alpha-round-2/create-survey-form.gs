@@ -116,6 +116,11 @@ function createAlphaSurvey() {
     ],
     { required: true },
   );
+  multipleChoice(form, "Did you watch the tutorial video?", [
+    "Yes, all of it",
+    "Part of it",
+    "No",
+  ]);
 
   // ---- Section 3 — Ratings (1 = very hard, 5 = very easy) ----
   form
