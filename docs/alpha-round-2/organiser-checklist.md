@@ -12,7 +12,7 @@ Files:
   [`../pdf/alpha-round-2-guide.html`](../pdf/alpha-round-2-guide.html) — what testers follow.
 - [`guide-mobile.md`](guide-mobile.md) and
   [`../pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) — the Android phone
-  version. **Draft: not for testers yet** (see [Android phone testers](#android-phone-testers)).
+  version (see [Android phone testers](#android-phone-testers)).
 - [`scenario-cards.md`](scenario-cards.md) — 50 cards, one per tester;
   [`scenario-cards.json`](scenario-cards.json) — answer key.
 - [`survey.md`](survey.md) — the Google Form spec;
@@ -55,13 +55,20 @@ Files:
 - [x] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
+- [ ] **Tutorial question in the live survey.** Add "Did you watch the tutorial video?" (question 9
+      in [`survey.md`](survey.md)) to the live form by hand, after "How far did you get?". The
+      script only creates new forms; it can't change the live one.
+- [ ] **Both PDFs pinned.** Replace the laptop PDF on Drive and in the group's pinned welcome message, and add
+      the Android phone PDF, labelled "Laptop" and "Android phone".
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
       PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
       can be counted. #808 itself is still open.
 
 ## Android phone testers
 
-Phones aren't open to testers until every box here is ticked. iPhones aren't part of this round.
+**Open to testers since 28 December 2026.** The owner released the phone guide with the last two boxes still
+open. Setup isn't recorded, so ask the first phone testers directly how installing the app and creating the wallet
+went; their recordings show whether they finish without help. iPhones aren't part of this round.
 
 - [x] **XLM-only card C09 on a phone** (done 27 December 2026, staging `761a38d`, Android 16, Chrome 159,
       Freighter 1.33.30): built, deployed and paid on the phone. Deployment
@@ -86,8 +93,8 @@ Phone testers can get any released card, **C01–C28**.
 1. **Sign-up form.** You or a referrer share the alpha sign-up form (a Google Form; responses land
    in a spreadsheet in the team's Drive).
 2. **WhatsApp group.** After submitting the form, the tester sees the group's invite link and joins.
-3. **Guide.** The group's pinned welcome message carries the PDF guide, so every tester gets it
-   there.
+3. **Guide.** The group's pinned welcome message carries both PDF guides, laptop and Android phone, so
+   every tester gets them there.
 4. **Scenario card.** You send each tester their own card privately (see below).
 5. **Account.** Testers create their own account with Google from Create account on
    `beta.app.paiflow.xyz`, so there is no login to send.
@@ -101,8 +108,8 @@ testers need it.
 
 1. **Pick the next unused card** and note it, with the tester's name and a pseudonym
    (`tester-NN`), in your **private** list. Don't reuse a card.
-2. **Send privately** (one message to that tester only): their card's text. The PDF is already
-   pinned in the group.
+2. **Send privately** (one message to that tester only): their card's text. Tell them which
+   pinned guide to use: laptop or Android phone. Phone testers get cards C01–C28 only.
 3. **Follow up** after a few days if no survey has arrived.
 
 ## After each submission
