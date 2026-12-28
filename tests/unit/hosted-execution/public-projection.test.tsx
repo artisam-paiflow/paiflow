@@ -8,6 +8,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/deploy/hosted-payment-form", () => ({ default: () => null }));
 vi.mock("@/app/trigger/[deploymentId]/trigger-client", () => ({ default: () => null }));
+vi.mock("@/components/deploy/swap-payment-form", () => ({
+  default: () => null,
+  SwapPaymentUnavailable: () => null,
+}));
 import TriggerPage from "@/app/trigger/[deploymentId]/page";
 import { publicPayment } from "@/lib/deployments/public-embed";
 import { deploymentId, root } from "./fixtures";

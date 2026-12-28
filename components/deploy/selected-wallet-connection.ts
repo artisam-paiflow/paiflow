@@ -112,7 +112,7 @@ async function connectMobileWallet(shared: WalletKit, network: Network, signal: 
 
 const ACCOUNT_CHANGED = "Wallet account changed. Connect again to continue.";
 // Freighter gives up after two 2-second waits of its own. Lantern has no limit.
-const ACCOUNT_READ_TIMEOUT_MS = 5_000;
+export const ACCOUNT_READ_TIMEOUT_MS = 5_000;
 
 /** Before a signing request only: ask, without a prompt, whether the extension still uses it. */
 async function assertCurrentAccount(shared: WalletKit, walletId: string, address: string) {

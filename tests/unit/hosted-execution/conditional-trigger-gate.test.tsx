@@ -20,6 +20,10 @@ vi.mock("@/components/deploy/hosted-payment-form", () => ({
     return <div>V1 form</div>;
   },
 }));
+vi.mock("@/components/deploy/swap-payment-form", () => ({
+  default: () => null,
+  SwapPaymentUnavailable: () => null,
+}));
 import TriggerPage from "@/app/trigger/[deploymentId]/page";
 const id = "12271227-1227-4227-8227-122712271227";
 const address = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";

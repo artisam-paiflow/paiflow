@@ -82,7 +82,7 @@ export default function TriggerClient({
     <div className="bg-surface text-on-surface p-md flex min-h-screen flex-col items-center justify-center">
       <div className="space-y-md w-full max-w-sm">
         <div className="space-y-1 text-center">
-          <p className="text-label-sm text-primary font-mono">
+          <p data-testid="network-chip" className="text-label-sm text-primary font-mono">
             / {isDeposit ? "DEPOSIT" : "TRIGGER"} · {network.toUpperCase()}
           </p>
           <h1 className="font-display text-[32px] leading-[1.1] font-semibold tracking-[-0.02em]">
