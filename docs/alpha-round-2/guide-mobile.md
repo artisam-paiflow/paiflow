@@ -1,7 +1,6 @@
 # Paiflow alpha test on an Android phone — round 2
 
-> **Draft: don't send this to testers yet.** What's left is in the
-> [organiser checklist](organiser-checklist.md#android-phone-testers). The designed PDF is rendered from
+> For Android phones only; iPhones aren't part of this round. The designed PDF is rendered from
 > [`docs/pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) with
 > `pnpm docs:pdf docs/pdf/alpha-round-2-guide-mobile.html`. The two are kept in sync by hand. On a
 > laptop, use [`guide.md`](guide.md) instead.

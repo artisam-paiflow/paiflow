@@ -41,7 +41,8 @@ Every tester has a different one. You'll build a flow that does what your card s
 ## What you need
 
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
-  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones.)
+  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones. Only have an Android
+  phone? Use the Android phone guide in the WhatsApp group instead.)
 - A **Google account** to sign in with.
 - Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
@@ -259,5 +260,5 @@ them to put **your full name** under **Who referred you?** That's how we know to
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 
-**Not part of this round:** Ask AI, phones, other blocks than the ones your card needs, and the
+**Not part of this round:** Ask AI, iPhones, other blocks than the ones your card needs, and the
 Profile page. You're welcome to look, but please do your card first.
