@@ -1539,7 +1539,9 @@ describe("the same service without a token, for the app routes (#1334)", () => {
   }
   it("prepares and sends as a trigger payment", async () => {
     const input = await deployment();
-    const { xdr: unsigned } = await prepareSwapPayment({
+    const {
+      prepared: { xdr: unsigned },
+    } = await prepareSwapPayment({
       ...input,
       payer: PAYER.publicKey(),
       amountStroops: SWAP_AMOUNT,
