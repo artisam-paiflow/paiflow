@@ -5,8 +5,8 @@
 > `pnpm docs:pdf docs/pdf/alpha-round-2-guide.html`. This Markdown carries the same content for
 > reading in the repo; the two are kept in sync by hand.
 
-Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, an
-**18-minute recording** of you using the app, and a short survey. You don't need to know how to
+Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
+**19-minute recording** of you using the app, and a short survey. You don't need to know how to
 code. The reward is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
 
@@ -146,7 +146,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 
 ---
 
-## Part 2 — Record (about 18 minutes)
+## Part 2 — Record (about 19 minutes)
 
 **Start recording now**, and keep it running until the end of step 4.
 
@@ -168,7 +168,8 @@ doesn't affect your reward.
 ### Step 2 — Build the flow on your card (10 minutes)
 
 **Watch this first:** [Build your first payment flow](https://youtu.be/RbLD_BHoq1A) (3 minutes). It builds, deploys
-and pays a small example. **Keep recording while you watch.** The voice is AI-generated.
+and pays a small example. **Keep recording while you watch**; you don't need to talk over it. Close the video
+when it ends. The voice is AI-generated.
 
 1. Read your scenario card **out loud**.
 2. On your dashboard, click **NEW FLOW**, name the flow after your card number (for example
@@ -242,7 +243,7 @@ mean you're done.
 To refer someone, send them the sign-up form you used (ask us if you need the link again) and tell
 them to put **your full name** under **Who referred you?** That's how we know to pay you.
 
-**Thank you.** Fifteen minutes of somebody thinking out loud is the most useful thing we get.
+**Thank you.** Hearing you think out loud is the most useful thing we get.
 
 ---
 

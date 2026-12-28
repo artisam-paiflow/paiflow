@@ -58,6 +58,8 @@ Files:
 - [ ] **Tutorial question in the live survey.** Add "Did you watch the tutorial video?" (question 9
       in [`survey.md`](survey.md)) to the live form by hand, after "How far did you get?". The
       script only creates new forms; it can't change the live one.
+- [ ] **Both PDFs pinned.** Replace the laptop PDF on Drive and in the group's pinned welcome message, and add
+      the Android phone PDF, labelled "Laptop" and "Android phone".
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
       PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
       can be counted. #808 itself is still open.
@@ -65,7 +67,8 @@ Files:
 ## Android phone testers
 
 **Open to testers since 28 December 2026.** The owner released the phone guide with the last two boxes still
-open, so watch the first phone recordings for them. iPhones aren't part of this round.
+open. Setup isn't recorded, so ask the first phone testers directly how installing the app and creating the wallet
+went; their recordings show whether they finish without help. iPhones aren't part of this round.
 
 - [x] **XLM-only card C09 on a phone** (done 27 December 2026, staging `761a38d`, Android 16, Chrome 159,
       Freighter 1.33.30): built, deployed and paid on the phone. Deployment
@@ -105,8 +108,8 @@ testers need it.
 
 1. **Pick the next unused card** and note it, with the tester's name and a pseudonym
    (`tester-NN`), in your **private** list. Don't reuse a card.
-2. **Send privately** (one message to that tester only): their card's text. The PDF is already
-   pinned in the group.
+2. **Send privately** (one message to that tester only): their card's text. Tell them which
+   pinned guide to use: laptop or Android phone. Phone testers get cards C01–C28 only.
 3. **Follow up** after a few days if no survey has arrived.
 
 ## After each submission

@@ -5,7 +5,7 @@
 > `pnpm docs:pdf docs/pdf/alpha-round-2-guide-mobile.html`. The two are kept in sync by hand. On a
 > laptop, use [`guide.md`](guide.md) instead.
 
-Thanks for helping test Paiflow. This takes **about 35 minutes**: 10 minutes of setup, an **18-minute
+Thanks for helping test Paiflow. This takes **about 35 minutes**: 10 minutes of setup, a **19-minute
 recording** of you using the app, and a short survey. You don't need to know how to code. The reward
 is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
@@ -111,7 +111,7 @@ The people on your card — a partner, a supplier, a driver — are played by wa
 
 ---
 
-## Part 2 — Record (about 18 minutes)
+## Part 2 — Record (about 19 minutes)
 
 **Start recording now**, and keep it running until the end of step 4.
 
@@ -135,8 +135,9 @@ result, and it doesn't affect your reward.
 ### Step 2 — Build the flow on your card (10 minutes)
 
 **Watch this first:** [Build your first payment flow](https://youtu.be/RbLD_BHoq1A) (3 minutes). It builds, deploys and pays
-a small example. It was recorded on a laptop, so your screens look different, but the steps are the same. **Keep
-recording while you watch.** The voice is AI-generated.
+a small example. It was recorded on a laptop. The order is the same on a phone, but the taps and the wallet approvals
+are different, so **follow this guide for those**. **Keep recording while you watch**; you don't need to talk over it.
+Close the video when it ends. The voice is AI-generated.
 
 1. Read your scenario card **out loud**.
 2. Tap **NEW FLOW**, name it after your card number (for example `C08`), and tap **CREATE FLOW**. The builder
@@ -232,7 +233,7 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
 To refer someone, send them the sign-up form you used and tell them to put **your full name** under **Who
 referred you?** That's how we know to pay you.
 
-**Thank you.** Fifteen minutes of somebody thinking out loud is the most useful thing we get.
+**Thank you.** Hearing you think out loud is the most useful thing we get.
 
 ---
 

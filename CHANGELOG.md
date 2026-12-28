@@ -163,8 +163,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   closes expired swap intents. No migration.
 
 - Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
-  leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
-  recording, a short survey), its designed PDF, 50 unique scenario cards whose
+  leaner, recorded test (setup off-camera, a 19-minute screen-and-voice
+  recording that includes watching a short tutorial video, a short survey), designed
+  PDF guides for laptops and Android phones, 50 unique scenario cards whose
   flows pass `validateFlow`, the survey spec with an Apps Script that builds the
   Google Form (`create-survey-form.gs`), and an organiser checklist. The
   September guides stay, marked superseded, because Sprint 1 evidence links to
