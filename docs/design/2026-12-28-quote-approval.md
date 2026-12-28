@@ -77,29 +77,32 @@ are (`:52`). The live contracts are checked by prepare, whose refusal the screen
 ### Components
 
 - **`components/deploy/swap-payment-form.tsx`**: the new screen's state and actions.
-- **`components/deploy/swap-quote-preview.tsx`**: draws the terms. No fetching.
-- **`trigger-button.tsx` is not changed.** It connects, prepares and signs in one run, and each of its
-  three wallet paths ends in `submitTrigger()` (`:544`). Stopping it halfway for approval would touch
+- **`components/deploy/swap-quote-preview.tsx`**: draws the terms. No fetching. It shows all seven SOW
+  §4.1 items: XLM amount, USDC recipient, estimated USDC output, approved minimum, expiry countdown,
+  network and contract IDs. The recipient's own minimum comes first (owner decision 4).
+- **`trigger-button.tsx` is not changed.** It connects, prepares and signs in one run, and all five of
+  its wallet entry points end in `submitTrigger()` (`:544`). Stopping it halfway for approval would touch
   every flow. The review-then-sign screen for policy payments already has the right shape: it holds
   one connection between two steps (`components/deploy/hosted-payment-form.tsx:276-296`, `:419-487`).
 
 The new screen reuses these shared pieces as they are:
 
-| Need                                                   | Existing code                                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Connect: extensions, saved wallet, phone picker, retry | `connectSelectedWallet()` (`selected-wallet-connection.ts:346`)                                  |
-| Drop a wallet forgotten in another tab                 | `useDropForgottenConnection()`, `wasForgotten()` (`saved-wallet.ts`)                             |
-| "Approve in Freighter" dialog on a phone               | Built into that connection (`promptedWalletConnect`, `:57`)                                      |
-| Record before signing, release after a refusal         | `signWithRecovery()` (`lib/wallet-signing-recovery.ts:57`)                                       |
-| Pending record and lock                                | `lib/contract-call-pending.ts`, with the same key as the old screen                              |
-| End a wallet request that can no longer land           | `useSigningExpiry()` (`lib/hooks/use-signing-expiry.ts:19`)                                      |
-| Follow a sent payment                                  | `pollTxStatus()` (`lib/tx-status-poll.ts`)                                                       |
-| Other unresolved actions on this deployment            | `assertNoPendingDeploymentRequest()`, `readAllowancePendingHash()`, as `trigger-button.tsx` does |
+| Need                                                   | Existing code                                                                                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Connect: extensions, saved wallet, phone picker, retry | `connectSelectedWallet()` (`selected-wallet-connection.ts:346`)                                                                            |
+| Drop a wallet forgotten in another tab                 | `useDropForgottenConnection()`, `wasForgotten()` (`saved-wallet.ts`)                                                                       |
+| "Approve in Freighter" dialog on a phone               | Built into that connection (`promptedWalletConnect`, `:57`)                                                                                |
+| Record before signing, release after a refusal         | `signWithRecovery()` (`lib/wallet-signing-recovery.ts:57`)                                                                                 |
+| Pending record and lock                                | `lib/contract-call-pending.ts`, with the same key as the old screen                                                                        |
+| Follow a sent payment                                  | `pollTxStatus()` (`lib/tx-status-poll.ts`)                                                                                                 |
+| Other unresolved actions on this deployment            | `assertNoPendingDeploymentRequest()`, `readAllowancePendingHash()`, as `trigger-button.tsx` does                                           |
+| Recipient without a USDC trustline                     | `TrustlineWarnings` with the page's `checkPayoutTrustlines()` result, as `TriggerClient` does. Without that trustline the payment reverts. |
 
 **Lantern's own frame** is the one path `connectSelectedWallet()` does not have. When
 `selectLanternWallet(network)` returns a wallet (`components/deploy/lantern-wallet.ts:307`), the screen
-uses its `getAddress()` and `signTransaction()` as the connection, and calls `disconnect()` on unmount.
-The Lantern browser extension on desktop goes through `connectSelectedWallet()`.
+uses its `getAddress()` and `signTransaction()` as the connection, passes both the attempt's abort
+signal, and calls `disconnect()` on unmount. The Lantern browser extension on desktop goes through
+`connectSelectedWallet()`.
 
 `TriggerClient` keeps the old screen. Its header gets the network chip
 (`data-testid="network-chip"`), and so do the new screen and the refused message.
@@ -107,33 +110,43 @@ The Lantern browser extension on desktop goes through `connectSelectedWallet()`.
 ### States
 
 ```
-amount ──Get quote──▶ connecting ──▶ quoting ──▶ quoted ──time──▶ expired
-  ▲                       │             │          │ ▲               │
-  └──cancelled or failed──┴─────────────┘   Approve│ │refused in     │Get a new quote
-                                            and sign▼ │the wallet     ▼
-                                                 signing          quoting
-                                                    │
-             ┌──────────────signed in time──────────┤
-             ▼                                      │expired, or no clear answer
-         submitting ──▶ confirming ──▶ paid         ▼
-             │              │     └──▶ failed    resolving ──proof──▶ expired
-             └─▶ refused ───┴──no final answer──▶ unknown ──Check status──▶ confirming
+amount ──▶ connecting ──▶ quoting ──▶ quoted ──5 s left──▶ expired ──Get a new quote──▶ connecting
+                                       │  ▲
+                       Approve and sign│  │wallet refused, or was never asked
+                                       ▼  │
+                                      signing ──maxTime, or no clear answer──▶ resolving
+                                       │                                          │
+                                 signed│in time                                   │final answer
+                                       ▼                                          ▼
+                                   submitting ──▶ confirming or refused ──▶ paid, failed or expired
+                                                          │
+                                          no final answer └──▶ unknown ──Check status──▶ confirming
 ```
 
-| State                   | What the payer sees                                                        | Leaves when                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `amount`                | Amount field, saved wallet notice, one button                              | A valid amount and a press                                                                                                          |
-| `connecting`, `quoting` | Progress, amount locked                                                    | Prepared → `quoted`. Cancelled or failed → `amount`, with the reason                                                                |
-| `quoted`                | Preview, countdown, "Approve and sign". `fresh`, then `expiring`           | Press → `signing`. Signing cut-off reached → `expired`. "Change amount" → `amount`                                                  |
-| `expired`               | Old preview marked expired, no sign button, "Get a new quote"              | Press → `quoting`                                                                                                                   |
-| `signing`               | "Waiting for Freighter", preview still visible                             | Signed before `maxTime` → `submitting`. Explicit refusal, or the wallet was never asked → `quoted` or `expired`. Else → `resolving` |
-| `resolving`             | "This quote expired. Nothing was sent. Making sure it can't be paid…"      | Proof → `expired`. Found on-chain → `paid` or `failed`                                                                              |
-| `submitting`            | "Sending payment"                                                          | The answer, see "Submission answers"                                                                                                |
-| `confirming`            | "Waiting for the network"                                                  | `SUCCESS` → `paid`. `FAILED` → `failed`. `EXPIRED` → `expired`. No answer in 60 s → `unknown`                                       |
-| `refused`               | The reason at once, then "Making sure it can't be paid…"                   | As `confirming`; the reason stays on the page                                                                                       |
-| `unknown`               | Hash, explorer link, "Check status", "Don't pay again until this is known" | "Check status" → `confirming`                                                                                                       |
-| `paid`                  | Amount, recipient, hash, explorer link                                     | "Make another payment" → `amount`, field empty                                                                                      |
-| `failed`                | "The payment failed. No XLM was swapped and no USDC was paid.", hash       | "Get a new quote" → `quoting`                                                                                                       |
+| State                   | What the payer sees                                                        | Leaves when                                                                                                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amount`                | Amount field, saved wallet notice, one button                              | A valid amount and a press → `connecting`                                                                                                                                              |
+| `connecting`, `quoting` | Progress, amount locked                                                    | Prepared → `quoted`. Cancelled or failed → `amount`, with the reason                                                                                                                   |
+| `quoted`                | Preview, countdown, "Approve and sign". `fresh`, then `expiring`           | Press → `signing`. Cut-off reached → `expired`. "Change amount" → `amount`                                                                                                             |
+| `expired`               | Old preview marked expired, no sign button, "Get a new quote"              | Press → `connecting`                                                                                                                                                                   |
+| `signing`               | "Waiting for Freighter", preview still visible                             | Signed before `maxTime` → `submitting`. Explicit refusal, or the wallet was never asked → `quoted`, or `expired` past the cut-off. `maxTime`, or an unclear wallet error → `resolving` |
+| `resolving`             | One of the messages below                                                  | A final answer → `expired`, `paid` or `failed`. None → `unknown`                                                                                                                       |
+| `submitting`            | "Sending payment"                                                          | The answer, see "Submission answers"                                                                                                                                                   |
+| `confirming`            | "Waiting for the network"                                                  | `SUCCESS` → `paid`. `FAILED` → `failed`. `EXPIRED` → `expired`. None → `unknown`                                                                                                       |
+| `refused`               | The reason at once, then "Making sure it can't be paid…"                   | As `confirming`; the reason stays on the page                                                                                                                                          |
+| `unknown`               | Hash, explorer link, "Check status", "Don't pay again until this is known" | "Check status" → `confirming`                                                                                                                                                          |
+| `paid`                  | Amount, recipient, hash, explorer link                                     | "Make another payment" → `amount`, field empty                                                                                                                                         |
+| `failed`                | "The payment failed. No XLM was swapped and no USDC was paid.", hash       | "Get a new quote" → `connecting`                                                                                                                                                       |
+
+`resolving` says only what is known:
+
+| Entered because                                  | Message                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `maxTime` passed while the wallet was open       | "This quote expired. Paiflow sent nothing. Making sure it can't be paid…"      |
+| The wallet gave no clear answer before `maxTime` | "We couldn't tell whether your wallet signed. Paiflow sent nothing. Checking…" |
+| A reload found a record still in `signing`       | The same as the row above                                                      |
+
+A reload that finds a `submitted` record goes to `confirming`, because that payment may have been sent.
 
 - One button starts a quote. It says "Get quote" when a wallet is saved, and "Connect wallet and get
   quote" when none is.
@@ -141,6 +154,30 @@ amount ──Get quote──▶ connecting ──▶ quoting ──▶ quoted �
   amount" cannot occur here. An invalid amount shows its own message. `?amount=` fills the field and
   never starts a quote.
 - Messages that matter stay on the page. A toast can vanish while the payer is in the wallet app.
+
+### Connection and lock
+
+**A connection serves one signing attempt.** Ending a wallet wait aborts the signal the connection was
+built with, and the connection is dead after that (`wallet-connect-connection.ts:71-75`,
+`selected-wallet-connection.ts:202-205`). Lantern also ends its own after a refusal
+(`lantern-wallet.ts:292-294`). So:
+
+- the first attempt uses the connection made for the quote;
+- after any attempt, the screen drops the connection. The next press connects again before anything is
+  saved, normally through the saved wallet with no choice to make;
+- when the quote is still valid, that connection must be the quote's payer:
+  `connectSelectedWallet(…, { required: payer })`, or the same comparison after Lantern's
+  `getAddress()`. Another account gets a message and no signing request.
+
+**The deployment's lock** (`withContractCallLock()`) is held only while something can change the record:
+
+| State                                                                               | Lock                                                     |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `amount`, `connecting`, `quoting`, `quoted`, `expired`, `unknown`, `paid`, `failed` | Not held                                                 |
+| `signing` to the end of `confirming` or `refused`                                   | Held by that attempt. The abort at `maxTime` releases it |
+| `resolving`, and `confirming` after a reload or "Check status"                      | Taken again for the check                                |
+
+If another tab holds the lock, the page says so and asks for nothing.
 
 ### The app's prepare response
 
@@ -153,7 +190,7 @@ amount ──Get quote──▶ connecting ──▶ quoting ──▶ quoted �
     "networkPassphrase": "Test SDF Network ; September 2015",
     "network": "testnet",
     "expiresAt": "2026-12-28T09:00:50.000Z", // maxTime
-    "serverTime": "2026-12-28T09:00:03.412Z", // when this response was built
+    "serverTime": "2026-12-28T08:59:59.412Z", // when this request arrived
     "terms": {
       "amountStroops": "1000000000", // intent.amountStroops
       "estimatedOutStroops": "100000000", // intent.quote.amountOutStroops
@@ -180,6 +217,7 @@ amount ──Get quote──▶ connecting ──▶ quoting ──▶ quoted �
 `setting` is one of `{ mode: "full" }`, `{ mode: "percentage", percentageBps }` or
 `{ mode: "fixed", amountStroops }`. "Full" is stored as 10,000 bps.
 
+- `serverTime` is read first thing in the route handler, before any work.
 - `swapPaymentTerms(intent: SwapIntent)` in `lib/swap-payments/terms.ts` builds `terms` from the
   stored intent, and nothing is quoted again. The body gets a Zod schema in
   `lib/swap-payments/schema.ts`, which the page uses to parse it.
@@ -218,74 +256,114 @@ The countdown runs to `maxTime` (`expiresAt`). That is the earlier of the two li
 before the ledger in which the contract would refuse the payment.
 
 ```
-elapsed   = max(performance.now() − perfAtReceipt, Date.now() − dateAtReceipt)
+before sending prepare: perfAtSend = performance.now(), dateAtSend = Date.now()
+
+elapsed   = max(performance.now() − perfAtSend, Date.now() − dateAtSend)
 remaining = expiresAt − serverTime − elapsed
 ```
 
-`serverTime` removes the phone clock's error. Two clocks are needed after that: `performance.now()`
-can pause while a phone sleeps, and `Date.now()` can be changed by the user. Taking the larger can only
-end a quote early, never late. The server still refuses a late first send by its own clock.
+- **Both clocks are read before prepare is sent.** The request leaves the page before the server reads
+  `serverTime`, so the countdown can only run early, by the time the request took to arrive. A response
+  handled minutes late, on a page the phone had suspended, shows as expired.
+- **Two clocks,** because `performance.now()` can pause while a phone sleeps and the user can change
+  `Date.now()`. The larger one wins. Only setting the clock back during such a pause could fool both,
+  and then the server and the network still refuse the payment.
+- `remaining ≤ 0` counts as expired, as on the server (`lib/api/v1/control-submission.ts:63`).
 
-| Constant (`lib/swap-payments/terms.ts`) | Value | Why                                                                                                                                 |
-| --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `SWAP_EXPIRING_SECONDS`                 | 15    | The preview turns to `expiring`. Enough for a desktop signature, and a warning on a phone.                                          |
-| `SWAP_SIGN_CUTOFF_SECONDS`              | 5     | `expired` starts here and signing is blocked. Ledgers close about every 5 s, so later approvals may have no ledger left to land in. |
+| Constant (`lib/swap-payments/terms.ts`) | Value | Why                                                                                                         |
+| --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| `SWAP_EXPIRING_SECONDS`                 | 15    | The preview turns to `expiring`. Enough for a desktop signature, and a warning on a phone.                  |
+| `SWAP_SIGN_CUTOFF_SECONDS`              | 5     | `expired` starts here and signing is blocked. It covers the last account read, below, and about one ledger. |
 
-- The check runs on every tick, when the page becomes visible, and again when the button is pressed. A
-  paused phone page cannot offer a stale quote.
-- A signature is submitted if any time is left before `maxTime`, not only before the cut-off.
-- The countdown is announced to screen readers at `expiring` and `expired`, not every second.
-- #1397's phone timing may change both values, and `SWAP_VALIDITY_SECONDS` with them (owner
-  decision 2).
+**The cut-off is checked three times:**
 
-### Expiry while the wallet is open
+1. on every tick and when the page becomes visible, to change the state;
+2. when "Approve and sign" is pressed;
+3. **in the `save` step of `signWithRecovery()`**, just before the record is written. The press is not
+   enough: a reconnect, an import and `confirmAccount()` run after it
+   (`lib/wallet-signing-recovery.ts:70-84`). Throwing in `save` leaves no record, and the wallet is not
+   asked. It must not go in `check`, which also runs after the wallet has answered.
 
-Paiflow cannot withdraw a request that a wallet already shows. The payer may still approve it there.
-Then:
+After `save`, the wallet's account is read once more before it is asked to sign:
 
-- the page does not submit a signature that arrives at or after `maxTime`;
-- the server refuses it too (`lib/api/v1/control-submission.ts:63-67`), and the network never accepts
-  a transaction past its time bounds;
-- the page goes to `resolving`, because the wallet was asked and the record is still there.
+- **Browser extension:** at most 5 s (`selected-wallet-connection.ts:115`, `:162`). The cut-off is no
+  shorter than that read. If either number changes, the cut-off must stay the larger.
+- **Lantern's frame:** no fixed limit, because Lantern may wait for the user to unlock it
+  (`lantern-wallet.ts:119-125`).
+- **Both** check the attempt's signal after that read, so the abort at `maxTime` (next section) stops the
+  request if the read is still running. Aborting Lantern during a read can require a page reload
+  (`lantern-wallet.ts:98-99`), and the page shows Lantern's own message for it.
+- **Phone wallet:** there is no second read. The request leaves the page before `maxTime`, but the relay
+  may deliver it later.
+
+The countdown is announced to screen readers at `expiring` and `expired`, not every second. #1397's
+phone timing may change these values, and `SWAP_VALIDITY_SECONDS` with them (owner decision 2).
+
+### At `maxTime` with the wallet open
+
+Paiflow cannot withdraw a request that a wallet already shows, and the payer may still approve it there.
+At `maxTime`, or on the first tick or return to the page after it:
+
+1. the page aborts the attempt. This closes the phone dialog, so it no longer offers to open the wallet;
+2. the record stays, the lock is released, and the state is `resolving`;
+3. a signature that arrives later is never submitted: `signWithRecovery()` checks the signal before it
+   returns one, and a late refusal can no longer touch the record
+   (`lib/wallet-signing-recovery.ts:90-100`).
+
+Waiting on the wallet is raced against the abort, as `withAttempt()` does in `trigger-button.tsx`,
+because an extension may never answer. A signature that arrives before `maxTime` is submitted, even
+after the cut-off; `remaining` is read again just before sending. Behind the page, the server refuses a
+late first send and the network never accepts a transaction past its time bounds.
 
 ### When the payer may pay again
 
-The pending record is written just before the wallet is asked and holds only a hash. It is released in
-three cases, which are today's rules:
+The pending record is written just before the wallet is asked and holds only a hash. **One rule: it is
+released by a final answer about its own hash, or when the wallet certainly did not sign.**
 
-1. the server's proof: `SUCCESS`, `FAILED` or `EXPIRED` from `tx-status`;
-2. the wallet's explicit refusal (`isExplicitSigningRejection()`);
-3. the wallet was never asked (`walletNeverAsked()`).
+- **Final answer:** `SUCCESS`, `FAILED` or `EXPIRED`, from `tx-status` or from `submit` (where an expired
+  payment is `REJECTED` with code `EXPIRED`). Both routes give these only on proof from the ledger.
+- **Certainly not signed:** the wallet's explicit refusal (`isExplicitSigningRejection()`), or the
+  wallet was never asked (`walletNeverAsked()`).
 
-Never by the countdown, a refusal from our server, or a timeout. While a record exists, "Get a new
-quote" is disabled, so a new quote does not run down behind it. A quote that never reached the wallet
-has no record, and can be replaced at once.
+Nothing else releases it: not the countdown, a refusal from our server, `RPC_REJECTED` or a timeout.
+While a record exists, "Get a new quote" is disabled, so a new quote does not run down behind it. A
+quote that never reached the wallet has no record, and can be replaced at once.
 
-The proof needs a ledger that closed after `maxTime`, and an open wallet request is checked every 15 s.
-A payer who lets a quote expire in the wallet therefore waits up to about 20 s after expiry. This is
-accepted for now and is part of the phone timing check.
+In `resolving` and `confirming` the page asks `tx-status` every 2 s. The proof needs a ledger that closed
+after `maxTime`, so it normally comes within about 10 s of it.
+
+`pollTxStatus()` gives up after 60 s (`lib/tx-status-poll.ts:5`), which is close to the 50 s validity
+plus that wait. It gets an optional time budget, with today's value as the default, and this screen
+passes the time left until `maxTime` plus 30 s, and never less than 60 s. A longer validity then needs no
+second change.
 
 ### `tx-status` for swap payments
 
-`walletSubmissionHasExpired(deploymentId, txHash)` also looks for a `WalletControlIntent` with this
-`txHash` (unique), this deployment and network, and action `swap.execute`:
+When RPC says `NOT_FOUND`, the route also looks for a `WalletControlIntent` with this `txHash` (unique),
+this deployment and network, and action `swap.execute`:
 
-| Intent state                | Answer when RPC says `NOT_FOUND`                                                                                                        |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPIRED` (set by the cron) | `EXPIRED`, with no further RPC call. The cron already had the proof.                                                                    |
-| `PREPARED`                  | `EXPIRED` only if `lookUpExpiry()` proves it from the intent's `maxTime` and `preparationLedger` (`lib/stellar/allowance-status.ts:65`) |
-| `SUBMITTING` (sent)         | The same proof. A closed ledger past `maxTime` with full history rules out a sent payment too.                                          |
-| `SUCCESS` or `FAILED`       | `PENDING`. A missing record never overrides a stored result.                                                                            |
+| Intent state          | Answer                                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUCCESS` or `FAILED` | The stored result, when it has a valid ledger (`retainedControlFinality()`, `lib/deployments/control-finality.ts:9`)                    |
+| `EXPIRED`             | `EXPIRED`, with no further RPC call                                                                                                     |
+| `PREPARED`            | `EXPIRED` only if `lookUpExpiry()` proves it from the intent's `maxTime` and `preparationLedger` (`lib/stellar/allowance-status.ts:65`) |
+| `SUBMITTING` (sent)   | The same proof. A closed ledger past `maxTime` with full history rules out a sent payment too                                           |
 
-`SUBMITTING` is included on purpose. RPC can refuse a payment after our claim (`RPC_REJECTED`), which
-is not proof by itself, and without this the payer would stay blocked. The route stays read-only: the
-expiry cron still closes the intent. A failed or partial lookup answers `PENDING`, as today.
+- **Stored states can be trusted.** `SUCCESS` and `FAILED` are written only by `projectControlFinality()`
+  (`lib/deployments/control-finality.ts:105-168`), which refuses a result without a valid ledger and any
+  conflicting evidence. `EXPIRED` is written only after the proof (`lib/api/v1/control-intent.ts:342-353`).
+  Without this, a payer who returns after RPC's history has moved on would stay blocked.
+- `SUBMITTING` is included on purpose. RPC can refuse a payment after our claim (`RPC_REJECTED`), which
+  is not proof by itself, and without this the payer would stay blocked.
+- These lookups write nothing: the expiry cron still closes the intent. The route's existing bookkeeping
+  for a result found on RPC does not change.
+- A failed or partial lookup answers `PENDING`, as today.
 
 ### Submission answers
 
 The page posts to `protected-swap/submit` without `wait` and reads the answer. The old screen ignores
-it (`trigger-button.tsx:733-737`). The record is already marked `submitted`, and every row except the
-first two then follows `tx-status`.
+it (`trigger-button.tsx:733-737`). The record is already marked `submitted`. `SUCCESS`, `FAILED` and
+`EXPIRED` are final and release it. Every other row then follows `tx-status`.
 
 | Answer                                              | State        | Message                                                                                            |
 | --------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------- |
@@ -294,12 +372,12 @@ first two then follows `tx-status`.
 | `PENDING`                                           | `confirming` | "Waiting for the network"                                                                          |
 | `UNKNOWN`                                           | `confirming` | "We couldn't tell whether the network received this payment. Don't pay again until this is known." |
 | `REJECTED`, `RPC_REJECTED`                          | `refused`    | "The network didn't accept this payment." Not proof, so the record stays.                          |
-| `REJECTED`, `EXPIRED`                               | `refused`    | "This quote expired before it was paid." `tx-status` confirms it at once.                          |
+| `REJECTED`, `EXPIRED`                               | `expired`    | "This quote expired before it was paid."                                                           |
 | 422 or 409                                          | `refused`    | The server's message, which names the failed check                                                 |
 | 429, 5xx, an unreadable answer, or no answer at all | `confirming` | "We couldn't confirm that the payment was sent. Checking the network."                             |
 
 The page never sends the same signature twice. If a payment was not sent, its proof of expiry arrives
-within about a minute and the payer starts again.
+shortly after `maxTime` and the payer starts again.
 
 ### Reload and return on a phone
 
@@ -313,9 +391,9 @@ within about a minute and the payer starts again.
 
 A record has no amounts, so the page keeps a display-only summary in `sessionStorage`, under
 `paiflow_swap_payment:<deploymentId>:<network>`: the typed amount, and once there is a quote its hash,
-`terms` and last final result. It is parsed with Zod, used for a payment only when its hash matches, and never decides whether the payer may pay. Without
-it the page shows the hash alone. It also keeps `paid` on the page after a reload, until "Make another
-payment". No signed or unsigned transaction is ever stored.
+`terms` and last final result. It is parsed with Zod, used for a payment only when its hash matches,
+and never decides whether the payer may pay. Without it the page shows the hash alone. It also keeps
+`paid` on the page after a reload, until "Make another payment". No signed or unsigned transaction is ever stored.
 
 ### Re-quote and price change
 
@@ -349,12 +427,30 @@ proven. That message is true, but the refusal itself is not shown.
 
 `develop` stays usable after each merge, and staging gets #1397, #1398 and #1399 together.
 
-| After | `develop` does this                                                                                                                                                                                                   |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1396 | Nothing changes on the page. The response has more fields, and `tx-status` can answer `EXPIRED` for swaps.                                                                                                            |
-| #1397 | The page uses the protected path. **It already blocks signing after the cut-off when the button is pressed**, and never submits a late signature. It shows the expiry time, and "Get a new quote" with no comparison. |
-| #1398 | Adds the countdown, the `expiring` and `expired` looks, and the price comparison.                                                                                                                                     |
-| #1399 | Closes the old routes for these deployments. Before this they still work, but no Paiflow page calls them for a protected flow.                                                                                        |
+| After | `develop` does this                                                                                                                                 |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1396 | Nothing changes on the page. The response has more fields, and `tx-status` can answer `EXPIRED` for swaps.                                          |
+| #1397 | The page uses the protected path **with every safety rule in the table below**. It shows the expiry time, and "Get a new quote" with no comparison. |
+| #1398 | Adds the countdown, the `expiring` and `expired` looks, and the price comparison.                                                                   |
+| #1399 | Closes the old routes for these deployments. Before this they still work, but no Paiflow page calls them for a protected flow.                      |
+
+### Which issue owns each safety rule
+
+The issue that adds a rule also tests it.
+
+| Rule                                                                             | Issue                          |
+| -------------------------------------------------------------------------------- | ------------------------------ |
+| `serverTime` is read when the request arrives; `terms` equal the stored intent   | #1396                          |
+| `tx-status` answers a swap payment only from a stored result or the ledger proof | #1396                          |
+| Nothing is signed before approval                                                | #1397                          |
+| Time is counted from before prepare is sent, including a response handled late   | #1397                          |
+| The cut-off is checked at the press and in `save`                                | #1397                          |
+| The attempt is aborted at `maxTime`, and a late signature is never submitted     | #1397                          |
+| One connection for each attempt, and the same payer for the same quote           | #1397                          |
+| The record is released only by the one rule above                                | #1397                          |
+| The state changes by itself at the cut-off: countdown, `expiring`, `expired`     | #1398                          |
+| A re-quote replaces the old transaction and needs a new approval                 | #1397; the comparison is #1398 |
+| The old routes refuse a plain `deposit`                                          | #1399                          |
 
 ### What D4 inherits
 
@@ -373,13 +469,17 @@ None for the owner. The phone timing check (owner decision 2) may change the con
 ## Verification
 
 - **#1396:** terms, stored intent and decoded transaction agree for full, percentage and fixed Pay;
-  rounding cases; the partner response has the same four fields; each row of the `tx-status` table.
+  rounding cases; `serverTime` is read before the quote; the partner response has the same four
+  fields; each row of the `tx-status` table.
 - **#1397:** the wallet is not called before approval; previewed values equal the transaction given to
-  the wallet, against the real prepare route with RPC mocked (SOW §6.3, 100%); each submission answer;
-  reload in each state; other flows unchanged.
-- **#1398:** no path asks the wallet to sign after the cut-off, with the button, the keyboard, a resumed
-  page and a clock wrong in either direction (SOW §6.3, 0 signable); a late signature is not submitted;
-  price up, down and unchanged.
+  the wallet, against the real prepare route with RPC mocked (SOW §6.3, 100%). An expired quote is never
+  given to the wallet (SOW §6.3, 0 signable): a press after the cut-off, a slow account check after the
+  press, a prepare response handled minutes late, a resumed page, and a clock wrong in either direction.
+  At `maxTime` the dialog closes and a late signature is not submitted. After an expiry in the wallet and
+  after a Lantern refusal, the next attempt reconnects and can sign. Each submission answer; each release
+  case; reload in each state; the trustline warning; other flows unchanged.
+- **#1398:** the state changes at the cut-off with no press, for the button and the keyboard; price up,
+  down and unchanged; the old quote cannot be signed after a re-quote.
 - **#1399:** both old routes refuse, `sendTransaction` is never called, and an earlier `deposit` still
   reports its result.
 - **On testnet (#1400):** two payments through the page, and a screenshot of each SOW state.
