@@ -9,7 +9,10 @@ import { deploymentServiceRoute } from "@/lib/deployments/service-route";
 import { recordTransactionOutcome } from "@/lib/analytics/outcomes";
 import { sorobanRpc } from "@/lib/stellar/client";
 import { AppError, withErrorHandler } from "@/lib/errors";
-import { walletSubmissionHasExpired } from "@/lib/stellar/wallet-submission-expiry";
+import {
+  swapPaymentOutcome,
+  walletSubmissionHasExpired,
+} from "@/lib/stellar/wallet-submission-expiry";
 import { invalidateDashboardBalances } from "@/lib/stellar/dashboard-balance-cache";
 import { audit, wasTxSubmittedFor } from "@/lib/audit";
 import { enforceRateLimit, clientIp } from "@/lib/rate-limit";
@@ -167,6 +170,11 @@ async function captureTriggerOutcome(
     log.warn({ err, deploymentId, txHash }, "tx-status: analytics capture failed");
   }
 }
+
+const failed = (txHash: string) =>
+  NextResponse.json({
+    data: { status: "FAILED", txHash, errorMessage: "Transaction failed on the network" },
+  });
 
 async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandler(async () => {
@@ -337,15 +345,19 @@ async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
         );
         if (submittedHere) void captureTriggerOutcome(id, txHash, "failed");
       }
-      return NextResponse.json({
-        data: { status: "FAILED", txHash, errorMessage: "Transaction failed on the network" },
-      });
+      return failed(txHash);
     }
 
     // Absence alone proves nothing. Only a closed ledger past the prepared time limit,
     // with history covering the whole window, lets a payer or deployer safely start again.
-    if (got.status === "NOT_FOUND" && (await walletSubmissionHasExpired(id, txHash)))
-      return NextResponse.json({ data: { status: "EXPIRED", txHash } });
+    if (got.status === "NOT_FOUND") {
+      // A swap payment's stored result also outlives RPC's history.
+      const swap = await swapPaymentOutcome(id, txHash);
+      if (swap === "FAILED") return failed(txHash);
+      if (swap) return NextResponse.json({ data: { status: swap, txHash } });
+      if (await walletSubmissionHasExpired(id, txHash))
+        return NextResponse.json({ data: { status: "EXPIRED", txHash } });
+    }
 
     // NOT_FOUND or other intermediate states → still pending
     return NextResponse.json({ data: { status: "PENDING", txHash } });

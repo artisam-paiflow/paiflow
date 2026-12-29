@@ -6,7 +6,7 @@
 > reading in the repo; the two are kept in sync by hand.
 
 Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
-**15-minute recording** of you using the app, and a short survey. You don't need to know how to
+**19-minute recording** of you using the app, and a short survey. You don't need to know how to
 code. The reward is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
 
@@ -41,7 +41,8 @@ Every tester has a different one. You'll build a flow that does what your card s
 ## What you need
 
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
-  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones.)
+  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones. Only have an Android
+  phone? Use the Android phone guide in the WhatsApp group instead.)
 - A **Google account** to sign in with.
 - Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
@@ -145,7 +146,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 
 ---
 
-## Part 2 — Record (about 15 minutes)
+## Part 2 — Record (about 19 minutes)
 
 **Start recording now**, and keep it running until the end of step 4.
 
@@ -164,13 +165,17 @@ doesn't affect your reward.
    signup**, keep or change the **username**, tick the box to accept the **Terms of Service and
    Privacy Policy**, and click **Create account**. You land on your dashboard.
 
-### Step 2 — Build the flow on your card (7 minutes)
+### Step 2 — Build the flow on your card (10 minutes)
+
+**Watch this first:** [Build your first payment flow](https://youtu.be/RbLD_BHoq1A) (3 minutes). It builds, deploys
+and pays a small example. **Keep recording while you watch**; you don't need to talk over it. Close the video
+when it ends. The voice is AI-generated.
 
 1. Read your scenario card **out loud**.
 2. On your dashboard, click **NEW FLOW**, name the flow after your card number (for example
    `C08`), and click **CREATE FLOW**. The builder opens with an example flow on the canvas.
-3. Change it so it does what your card says. There are no step-by-step instructions on purpose:
-   do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
+3. Change it so it does what your card says. The video shows an example, not your card, so
+   there are no exact steps to copy: do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
    round). Use your Freighter accounts as the people on your card.
 
 **You're done when** the sentence in the **English Preview** describes your card: who gets what, in
@@ -238,7 +243,7 @@ mean you're done.
 To refer someone, send them the sign-up form you used (ask us if you need the link again) and tell
 them to put **your full name** under **Who referred you?** That's how we know to pay you.
 
-**Thank you.** Fifteen minutes of somebody thinking out loud is the most useful thing we get.
+**Thank you.** Hearing you think out loud is the most useful thing we get.
 
 ---
 
@@ -256,5 +261,5 @@ them to put **your full name** under **Who referred you?** That's how we know to
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 
-**Not part of this round:** Ask AI, phones, other blocks than the ones your card needs, and the
+**Not part of this round:** Ask AI, iPhones, other blocks than the ones your card needs, and the
 Profile page. You're welcome to look, but please do your card first.

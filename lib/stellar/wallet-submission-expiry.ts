@@ -2,7 +2,9 @@ import "server-only";
 import { Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { db } from "@/lib/db";
 import { env, stellarPassphrase } from "@/lib/env";
+import { retainedControlFinality } from "@/lib/deployments/control-finality";
 import { log } from "@/lib/log";
+import { SWAP_ACTION } from "@/lib/swap-payments/persistence";
 import { lookUpExpiry, readBackLatestLedger } from "./allowance-status";
 
 // Retained history must start this long before the recorded preparation, so a difference between
@@ -10,6 +12,10 @@ import { lookUpExpiry, readBackLatestLedger } from "./allowance-status";
 const CLOCK_MARGIN_SECONDS = 300n;
 
 type Prepared = { network: string; maxTime: string; createdAt: Date };
+
+/** A bounded time limit behind the local clock. It only avoids needless RPC reads. */
+const timeLimitPassed = (maxTime: string) =>
+  /^[1-9][0-9]*$/.test(maxTime) && BigInt(maxTime) < BigInt(Math.floor(Date.now() / 1000));
 
 /**
  * The deploy transaction itself has no preparation row: only payments and controls write one.
@@ -53,8 +59,7 @@ export async function walletSubmissionHasExpired(
     if (
       !prepared ||
       prepared.network !== env().STELLAR_NETWORK ||
-      !/^[1-9][0-9]*$/.test(prepared.maxTime) ||
-      BigInt(prepared.maxTime) >= BigInt(Math.floor(Date.now() / 1000))
+      !timeLimitPassed(prepared.maxTime)
     )
       return false;
     const preparedAt =
@@ -67,5 +72,42 @@ export async function walletSubmissionHasExpired(
   } catch (err) {
     log.warn({ err, deploymentId, txHash }, "Expiry not proven; transaction outcome stays unknown");
     return false;
+  }
+}
+
+/**
+ * The final result of a protected swap payment that RPC no longer, or never, finds. A stored
+ * result or expiry was written only on proof from the ledger. An open intent, sent or not, needs
+ * that same proof here: RPC can refuse a payment after Paiflow claimed it, which proves nothing.
+ * Anything less is `null`. Writes nothing: the expiry cron closes the intent.
+ * docs/design/2026-12-28-quote-approval.md, "`tx-status` for swap payments".
+ */
+export async function swapPaymentOutcome(
+  deploymentId: string,
+  txHash: string,
+): Promise<"SUCCESS" | "FAILED" | "EXPIRED" | null> {
+  try {
+    const intent = await db.walletControlIntent.findFirst({
+      where: { txHash, deploymentId, network: env().STELLAR_NETWORK, action: SWAP_ACTION },
+      select: {
+        txHash: true,
+        network: true,
+        state: true,
+        ledger: true,
+        maxTime: true,
+        preparationLedger: true,
+      },
+    });
+    if (!intent) return null;
+    if (intent.state === "EXPIRED") return "EXPIRED";
+    if (intent.state !== "PREPARED" && intent.state !== "SUBMITTING")
+      return retainedControlFinality(intent)?.state ?? null;
+    if (!timeLimitPassed(intent.maxTime)) return null;
+    const lookup = await lookUpExpiry(intent, await readBackLatestLedger());
+    // One that landed meanwhile is reported, with its bookkeeping, by the next status check.
+    return lookup.state === "EXPIRED" ? "EXPIRED" : null;
+  } catch (err) {
+    log.warn({ err, deploymentId, txHash }, "Swap payment result not proven; it stays unknown");
+    return null;
   }
 }

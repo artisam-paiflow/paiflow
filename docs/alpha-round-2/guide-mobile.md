@@ -1,12 +1,11 @@
 # Paiflow alpha test on an Android phone — round 2
 
-> **Draft: don't send this to testers yet.** What's left is in the
-> [organiser checklist](organiser-checklist.md#android-phone-testers). The designed PDF is rendered from
+> For Android phones only; iPhones aren't part of this round. The designed PDF is rendered from
 > [`docs/pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) with
 > `pnpm docs:pdf docs/pdf/alpha-round-2-guide-mobile.html`. The two are kept in sync by hand. On a
 > laptop, use [`guide.md`](guide.md) instead.
 
-Thanks for helping test Paiflow. This takes **about 30 minutes**: 10 minutes of setup, a **15-minute
+Thanks for helping test Paiflow. This takes **about 35 minutes**: 10 minutes of setup, a **19-minute
 recording** of you using the app, and a short survey. You don't need to know how to code. The reward
 is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
@@ -112,7 +111,7 @@ The people on your card — a partner, a supplier, a driver — are played by wa
 
 ---
 
-## Part 2 — Record (about 15 minutes)
+## Part 2 — Record (about 19 minutes)
 
 **Start recording now**, and keep it running until the end of step 4.
 
@@ -133,7 +132,12 @@ result, and it doesn't affect your reward.
    **username**, tick the box to accept the **Terms of Service and Privacy Policy**, and tap **Create
    account**. You land on your dashboard.
 
-### Step 2 — Build the flow on your card (7 minutes)
+### Step 2 — Build the flow on your card (10 minutes)
+
+**Watch this first:** [Build your first payment flow](https://youtu.be/RbLD_BHoq1A) (3 minutes). It builds, deploys and pays
+a small example. It was recorded on a laptop. The order is the same on a phone, but the taps and the wallet approvals
+are different, so **follow this guide for those**. **Keep recording while you watch**; you don't need to talk over it.
+Close the video when it ends. The voice is AI-generated.
 
 1. Read your scenario card **out loud**.
 2. Tap **NEW FLOW**, name it after your card number (for example `C08`), and tap **CREATE FLOW**. The builder
@@ -143,8 +147,8 @@ result, and it doesn't affect your reward.
 
 3. **To keep your email out of the English Preview**, tap the **envelope** button under **DEPLOY**, set **Notify me** to
    **Off**, and tap **Done**. Your email still shows briefly in that window and when you sign in with Google.
-4. Change the flow so it does what your card says. There are no step-by-step instructions on purpose: do it
-   the way that makes sense to you, **by hand** (**Ask AI** isn't part of this round).
+4. Change the flow so it does what your card says. The video shows an example, not your card, so there
+   are no exact steps to copy: do it the way that makes sense to you, **by hand** (**Ask AI** isn't part of this round).
 
 **You're done when** the sentence in the **English Preview** describes your card: who gets what, in which
 asset. Tap the small arrow in its bar to open it. The example flow can already be deployed, so a pink
@@ -229,7 +233,7 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
 To refer someone, send them the sign-up form you used and tell them to put **your full name** under **Who
 referred you?** That's how we know to pay you.
 
-**Thank you.** Fifteen minutes of somebody thinking out loud is the most useful thing we get.
+**Thank you.** Hearing you think out loud is the most useful thing we get.
 
 ---
 

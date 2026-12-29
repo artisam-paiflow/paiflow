@@ -56,6 +56,8 @@ vi.mock("@/lib/stellar/events", () => ({
 }));
 vi.mock("@/lib/stellar/wallet-submission-expiry", () => ({
   walletSubmissionHasExpired: mockExpired,
+  // Swap payments: tests/unit/swap-payments/tx-status.test.ts.
+  swapPaymentOutcome: vi.fn(async () => null),
 }));
 import { GET } from "@/app/api/deployments/[id]/tx-status/route";
 import { pollEventsFor, recordAllowanceEvent } from "@/lib/stellar/events";

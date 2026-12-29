@@ -5,6 +5,21 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment page of a Receive XLM → Swap → Pay USDC flow now shows a live quote to approve before
+  signing (#1397). It shows what you pay, who gets paid, the least they get, the estimate, when
+  the quote expires, the network and the contracts, and your wallet is asked only after
+  **Approve and sign**. An expired quote is never given to a wallet, and a signature that arrives
+  too late is never sent. If a payment is refused, the page says why. The result stays on the page,
+  and paying again takes a deliberate step. Flows deployed before protected swaps, Swap → Split
+  and all other payment pages work as before.
+
+- Preparing a protected swap payment in the app now also returns the terms the payer approves
+  (#1396): the estimated USDC, the signed minimum, what the recipient is guaranteed, whether any
+  USDC stays in the Pay contract, and the contracts involved. All of them come from the stored
+  payment. A payment that expired unpaid, or whose result the network no longer keeps, now gets
+  a final status instead of staying pending. The payment page starts using this in #1397. The
+  partner API's responses are unchanged.
+
 - **Recent deployments** on the dashboard no longer overlaps on a phone (#1392). On phones and
   tablets each deployment is now a card with labelled fields and the full flow name, and its
   actions are easier to tap. Screen readers now also read the status, network, contract and
@@ -148,8 +163,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   closes expired swap intents. No migration.
 
 - Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
-  leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
-  recording, a short survey), its designed PDF, 50 unique scenario cards whose
+  leaner, recorded test (setup off-camera, a 19-minute screen-and-voice
+  recording that includes watching a short tutorial video, a short survey), designed
+  PDF guides for laptops and Android phones, 50 unique scenario cards whose
   flows pass `validateFlow`, the survey spec with an Apps Script that builds the
   Google Form (`create-survey-form.gs`), and an organiser checklist. The
   September guides stay, marked superseded, because Sprint 1 evidence links to

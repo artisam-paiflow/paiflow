@@ -35,36 +35,37 @@ spreadsheet, and answer checks on question 2 (an email), question 3 (C and two d
    answer.
 8. **How far did you get?** **(required)** — multiple choice: signed in · built the flow (DEPLOY no
    longer grey) · deployed it · paid it and saw the money arrive.
+9. **Did you watch the tutorial video?** — multiple choice: yes, all of it · part of it · no.
 
 ## Section 3 — Ratings (1 = very hard, 5 = very easy)
 
-9. Understanding what Paiflow does from the first page.
-10. Turning your card's situation into a flow.
-11. Understanding what Freighter asked you to approve.
-12. Checking that the money went to the right people.
+10. Understanding what Paiflow does from the first page.
+11. Turning your card's situation into a flow.
+12. Understanding what Freighter asked you to approve.
+13. Checking that the money went to the right people.
 
 ## Section 4 — What happened
 
-13. **Where did you get stuck or slow down the most?** **(required)** — paragraph.
-14. **Was there a moment you weren't sure whether money had moved?** What would have made it
+14. **Where did you get stuck or slow down the most?** **(required)** — paragraph.
+15. **Was there a moment you weren't sure whether money had moved?** What would have made it
     clear? — paragraph.
-15. **How did you feel when your payment went through, or when it didn't?** — paragraph.
+16. **How did you feel when your payment went through, or when it didn't?** — paragraph.
 
 ## Section 5 — Your thoughts on Paiflow
 
-16. **In one sentence, what does Paiflow do?** **(required)** — paragraph. Help text: "In your own
+17. **In one sentence, what does Paiflow do?** **(required)** — paragraph. Help text: "In your own
     words. There's no wrong answer."
-17. **The flow you built today: when would you, or someone you know, actually use something like
+18. **The flow you built today: when would you, or someone you know, actually use something like
     it?** — paragraph.
-18. **What was the most useful or interesting part?** — paragraph.
-19. **Would you trust a tool like this with real money?** Why or why not? — paragraph.
-20. **How likely are you to recommend Paiflow to a friend or colleague?** **(required)** — linear
+19. **What was the most useful or interesting part?** — paragraph.
+20. **Would you trust a tool like this with real money?** Why or why not? — paragraph.
+21. **How likely are you to recommend Paiflow to a friend or colleague?** **(required)** — linear
     scale 0–10, labels "0 = not at all likely", "10 = extremely likely".
-21. **What would make you use Paiflow again?** — paragraph.
-22. **Is there anything you wanted Paiflow to do that it didn't, or anything else to tell us?** —
+22. **What would make you use Paiflow again?** — paragraph.
+23. **Is there anything you wanted Paiflow to do that it didn't, or anything else to tell us?** —
     paragraph.
 
-Question 20 is the standard Net Promoter Score question. Score it as the percentage of 9–10
+Question 21 is the standard Net Promoter Score question. Score it as the percentage of 9–10
 answers minus the percentage of 0–6 answers (7–8 count toward the total only), so rounds can be
 compared on one number.
 

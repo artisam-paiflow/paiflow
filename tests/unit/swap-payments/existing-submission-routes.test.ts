@@ -140,7 +140,9 @@ beforeEach(async () => {
   });
   const recognition = recogniseSwapSnapshots(deployment);
   if (recognition.kind !== "candidate") throw new Error("Not a candidate");
-  const { xdr } = await prepareSwapPayment({
+  const {
+    prepared: { xdr },
+  } = await prepareSwapPayment({
     deployment,
     recognition,
     payer: PAYER.publicKey(),

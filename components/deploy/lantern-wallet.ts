@@ -7,6 +7,7 @@ import {
   assertWalletNetwork,
   preparedWalletTransactionHash,
 } from "@/lib/stellar/wallet-signature";
+import type { BeforeWalletRequest } from "@/lib/wallet-signing-recovery";
 import { isStellarPublicKey } from "@/lib/stellar/lantern-bridge-validation";
 
 type Network = "testnet" | "mainnet";
@@ -245,7 +246,12 @@ export class LanternWallet {
 
   signTransaction(
     xdr: string,
-    options: { networkPassphrase: string; address?: string; signal?: AbortSignal },
+    options: {
+      networkPassphrase: string;
+      address?: string;
+      signal?: AbortSignal;
+      beforeRequest?: BeforeWalletRequest;
+    },
   ): Promise<{ signedTxXdr: string }> {
     return this.run(async (signal) => {
       const expected = this.identity;
@@ -276,6 +282,7 @@ export class LanternWallet {
       try {
         // Lantern has no change event; revalidate before exposing the envelope.
         await checkIdentity();
+        options.beforeRequest?.();
         const reply = await this.bridge.request(
           { type: "lantern:signXdr", xdr, networkPassphrase: passphrase, id: crypto.randomUUID() },
           signal,
