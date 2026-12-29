@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
 import { classifyError } from "@/lib/analytics/classify-error";
 import { track } from "@/lib/analytics/client";
@@ -17,6 +18,8 @@ import {
 } from "@/lib/contract-call-pending";
 import { assertNoPendingDeploymentRequest } from "@/lib/deployment-request-pending";
 import { apiError, friendlyError } from "@/lib/friendly-error";
+import { useQuoteCountdown } from "@/lib/hooks/use-quote-countdown";
+import { ACCOUNT_UNCONFIRMED, LanternWalletError } from "@/lib/stellar/lantern-wallet-error";
 import { stellarExpertTxUrl } from "@/lib/stellar/explorer";
 import type { TrustlineCheck } from "@/lib/stellar/trustline-check";
 import { readAllowancePendingHash } from "@/lib/subscription/allowance-pending";
@@ -44,10 +47,17 @@ import {
   wasForgotten,
 } from "./saved-wallet";
 import SavedWalletNotice from "./saved-wallet-notice";
-import { connectSelectedWallet } from "./selected-wallet-connection";
+import {
+  ACCOUNT_CHANGED,
+  NETWORK_CHANGED,
+  connectSelectedWallet,
+} from "./selected-wallet-connection";
 import { readSwapPaymentSummary, saveSwapPaymentSummary } from "./swap-payment-summary";
+import SwapQuoteChange from "./swap-quote-change";
+import SwapQuoteCountdown from "./swap-quote-countdown";
 import SwapQuotePreview, { usdc, xlm } from "./swap-quote-preview";
 import TrustlineWarnings from "./trustline-warnings";
+import { CONNECTION_CHANGED } from "./wallet-connect-connection";
 import { getWalletKit } from "./wallet-kit";
 
 type Network = "testnet" | "mainnet";
@@ -62,6 +72,7 @@ type Connection = {
   ) => Promise<{ signedTxXdr: string }>;
   assertUsable?: () => void;
   confirmAccount?: () => Promise<void>;
+  signingNote?: string;
 };
 
 type Quote = {
@@ -71,13 +82,15 @@ type Quote = {
   clock: QuoteClock;
   /** When it expires by this device's clock, for display only. */
   shownExpiry: string;
+  /** The last quote this payer saw for the same amount, for comparison only. */
+  previous: SwapPaymentTerms | null;
 };
 
 /** The states of docs/design/2026-12-28-quote-approval.md, "States". */
 type View =
   | { kind: "amount" | "connecting" | "quoting" }
   | { kind: "quoted" | "submitting"; quote: Quote }
-  | { kind: "signing"; quote: Quote; wallet: string | null }
+  | { kind: "signing"; quote: Quote; wallet: string | null; note?: string }
   | { kind: "resolving"; hash: string; why: "expired" | "unclear" }
   | { kind: "confirming"; hash: string; note?: string }
   | { kind: "refused"; hash: string; reason: string }
@@ -93,6 +106,12 @@ const BUSY: ReadonlySet<View["kind"]> = new Set([
   "refused",
 ]);
 
+/** Its app handles one signing request at a time, and queues later ones without a word. */
+const FREIGHTER_APP_NOTE =
+  "Nothing to approve in Freighter? Close it completely, open it again, then get a new quote.";
+const signingNote = (walletId: string) =>
+  walletId === "freighter" ? FREIGHTER_APP_NOTE : undefined;
+
 const DEADLINE_CHECK_MS = 500;
 /** Longer than the server's own limit for one request. */
 const SUBMIT_ANSWER_TIMEOUT_MS = 30_000;
@@ -103,6 +122,9 @@ const PRIMARY =
   "bg-primary px-md text-label-md text-on-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg py-3 text-center font-mono font-bold transition-all duration-200 hover:-translate-y-px hover:shadow-[0_0_24px_rgba(255,177,196,0.55)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none motion-reduce:transition-none";
 const SECONDARY =
   "text-secondary text-label-sm min-h-11 w-full rounded-lg font-mono underline disabled:opacity-50";
+
+/** A direct child of the page's panel, or it can't stay in view while that scrolls. */
+const ACTION_BAR = "bg-surface sticky bottom-0 z-10 space-y-2 py-3";
 
 const SubmitAnswerSchema = z.object({
   data: z.object({
@@ -126,6 +148,29 @@ function untilAborted<T>(signal: AbortSignal, action: () => Promise<T>): Promise
         .then(resolve, reject)
         .finally(() => signal.removeEventListener("abort", abort));
   });
+}
+
+/**
+ * Shared wallet messages that tell the payer to connect again, for this screen: it has no button for
+ * that, and the quote belongs to one account. `asked` means that the wallet had the request.
+ */
+function walletProblem(error: unknown, quote: Quote, asked: boolean, inLantern: boolean): string {
+  const text = error instanceof Error ? error.message : "";
+  const account =
+    text === ACCOUNT_CHANGED ||
+    (error instanceof LanternWalletError && error.code === "LANTERN_WRONG_ACCOUNT");
+  const other = inLantern ? "Change amount to get a new quote" : "Use another wallet";
+  if (asked && (account || text === NETWORK_CHANGED))
+    return `Your wallet changed its ${account ? "account" : "network"} during this payment, so Paiflow didn’t use the signature.`;
+  if (account)
+    return `Your wallet account changed. This quote is for ${shortAddress(quote.payer)}. Switch back to it and approve again, or choose ${other}.`;
+  if (text === CONNECTION_CHANGED)
+    return asked
+      ? "Your wallet connection ended during this payment, so Paiflow didn’t use the signature."
+      : `Your wallet connection ended or changed. Approve again to reconnect, or choose ${other}.`;
+  if (text.includes(ACCOUNT_UNCONFIRMED))
+    return `Your wallet ${ACCOUNT_UNCONFIRMED} No signature was requested. Unlock it and approve again, or choose ${other}.`;
+  return friendlyError(error).message;
 }
 
 /** Calls `onExpired` at the quote's time limit, or at the first chance after it: a phone pauses
@@ -284,6 +329,10 @@ export default function SwapPaymentForm({
   const signed = useRef<{ hash: string; payer: string; startedAt: number } | null>(null);
   const lantern = useRef<LanternWallet | null>(null);
   const link = useRef<string | null>(null);
+  const lastQuote = useRef<{ hash: string; terms: SwapPaymentTerms } | null>(null);
+  /** The payment a wallet app was asked to sign and never answered, with the advice for it. For
+   * display only. */
+  const [unanswered, setUnanswered] = useState<{ hash: string; note: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // One connection serves one signing attempt. `run` ends the connection it was made with.
@@ -293,6 +342,19 @@ export default function SwapPaymentForm({
   const busy = BUSY.has(view.kind);
   const hash = "hash" in view ? view.hash : "quote" in view ? view.quote.hash : null;
   const terms = hash !== null && shown?.hash === hash ? shown.terms : null;
+  const waiting = view.kind === "quoted" || view.kind === "signing" ? view.quote : null;
+  const countdown = useQuoteCountdown(waiting);
+  const cutOff = view.kind === "quoted" && countdown?.phase === "expired";
+  // For the eye only: `approve`, `save` and `beforeRequest` read the clock themselves.
+  useEffect(() => {
+    if (!cutOff) return;
+    setProblem(null);
+    setView((now) =>
+      now.kind === "quoted" && !canStillSign(now.quote)
+        ? { kind: "expired", hash: now.quote.hash }
+        : now,
+    );
+  }, [cutOff]);
 
   function dropConnection() {
     run.current?.abort(new Error("Wallet action ended."));
@@ -333,7 +395,10 @@ export default function SwapPaymentForm({
     async function recover() {
       link.current = new URLSearchParams(window.location.search).get("amount");
       const summary = readSwapPaymentSummary(deploymentId, network);
-      if (summary?.quote) setShown(summary.quote);
+      if (summary?.quote) {
+        setShown(summary.quote);
+        lastQuote.current = summary.quote;
+      }
       setAmount(
         summary && (summary.link === link.current || summary.result)
           ? summary.amount
@@ -354,8 +419,11 @@ export default function SwapPaymentForm({
   useEffect(() => {
     if (previousKind.current === view.kind) return;
     previousKind.current = view.kind;
+    // A quote also expires while the payer is reading it. Then move them only if they lost their place.
+    const place = document.activeElement;
+    if (view.kind === "expired" && place && place !== document.body) return;
     if (view.kind === "amount") field.current?.focus();
-    else heading.current?.focus();
+    else heading.current?.focus({ preventScroll: view.kind === "expired" });
   }, [view.kind]);
 
   const closed = () => life.current.signal.aborted;
@@ -415,7 +483,11 @@ export default function SwapPaymentForm({
       };
     }
     const kit = await getWalletKit(network);
-    return connectSelectedWallet(kit, network, signal, { shown: savedWallet, required });
+    return connectSelectedWallet(kit, network, signal, {
+      shown: savedWallet,
+      required,
+      signingNote,
+    });
   }
   async function openConnection(controller: AbortController, required?: string) {
     const selected = await connect(controller.signal, required);
@@ -443,9 +515,14 @@ export default function SwapPaymentForm({
     const body: unknown = await response.json();
     if (!response.ok) {
       const refusal = apiError(body, "Couldn’t get a quote. Try again.");
-      const wait = response.status === 429 ? response.headers.get("retry-after") : null;
-      if (wait && /^[1-9]\d{0,4}$/.test(wait))
-        refusal.message = `${refusal.message.replace(/\.$/, "")}. Try again in ${wait} ${wait === "1" ? "second" : "seconds"}.`;
+      if (response.status === 429) {
+        const header = response.headers.get("retry-after") ?? "";
+        const wait = /^[1-9]\d{0,4}$/.test(header)
+          ? `${header} ${header === "1" ? "second" : "seconds"}`
+          : "a minute";
+        // The limits are per IP address, so others on the same network count too.
+        refusal.message = `Too many quotes were requested from your network. Try again in ${wait}.`;
+      }
       throw refusal;
     }
     const parsed = SwapPrepareResponseSchema.safeParse((body as { data?: unknown } | null)?.data);
@@ -467,10 +544,15 @@ export default function SwapPaymentForm({
       payer,
       clock,
       shownExpiry: "",
+      previous: baseline(amountStroops)?.terms ?? null,
     };
     quote.shownExpiry = new Date(Date.now() + timeLeftMs(quote)).toLocaleTimeString();
     return quote;
   }
+
+  /** The last quote shown, if it was for this amount. */
+  const baseline = (amountStroops: string) =>
+    lastQuote.current?.terms.amountStroops === amountStroops ? lastQuote.current : undefined;
 
   async function getQuote() {
     if (acting.current || !ready) return;
@@ -501,7 +583,8 @@ export default function SwapPaymentForm({
         mode: "trigger",
         amount_stroops: reading.stroops,
       });
-      remember();
+      // Kept until a new quote replaces it, or a failed attempt and a reload would lose it.
+      remember(baseline(reading.stroops));
       setView({ kind: "connecting" });
       const selected = await untilAborted(controller.signal, () => openConnection(controller));
       if (!selected) {
@@ -515,6 +598,7 @@ export default function SwapPaymentForm({
       );
       const kept = { hash: quote.hash, terms: quote.prepared.terms };
       setShown(kept);
+      lastQuote.current = kept;
       remember(kept);
       reopen(quote);
     } catch (error) {
@@ -573,6 +657,9 @@ export default function SwapPaymentForm({
     run.current = controller;
     const { signal } = controller;
     let timedOut = false;
+    let note: string | undefined;
+    let asked = false;
+    let answered = false;
     const expire = () => {
       timedOut = true;
       controller.abort(new Error("This quote expired."));
@@ -586,7 +673,8 @@ export default function SwapPaymentForm({
         const wallet =
           held && !wasForgotten(held) ? held : await openConnection(controller, quote.payer);
         if (!wallet) throw new Error("Connect your wallet to sign. Nothing was signed.");
-        setView({ kind: "signing", quote, wallet: walletName(wallet.walletId) });
+        note = wallet.signingNote;
+        setView({ kind: "signing", quote, wallet: walletName(wallet.walletId), note });
         return signWithRecovery({
           network,
           xdr,
@@ -608,17 +696,24 @@ export default function SwapPaymentForm({
           read: () => readPendingContractCall(recordKey),
           clearRejected: (attempt) => rejectPendingContractCallSigning(recordKey, attempt),
           sign: () =>
-            wallet.signTransaction(xdr, {
-              address: quote.payer,
-              networkPassphrase,
-              // The account was read again after `save`, and the page may have been paused.
-              beforeRequest: () => {
-                if (timeLeftMs(quote) <= 0)
-                  throw walletNeverAsked(
-                    new Error("This quote expired before your wallet was asked to sign."),
-                  );
-              },
-            }),
+            wallet
+              .signTransaction(xdr, {
+                address: quote.payer,
+                networkPassphrase,
+                // The account was read again after `save`, and the page may have been paused.
+                beforeRequest: () => {
+                  if (timeLeftMs(quote) <= 0)
+                    throw walletNeverAsked(
+                      new Error("This quote expired before your wallet was asked to sign."),
+                    );
+                  asked = true;
+                },
+              })
+              .finally(() => {
+                // Even too late to count, an answer means that the wallet did show the request.
+                answered = true;
+                setUnanswered((now) => (now?.hash === quote.hash ? null : now));
+              }),
         });
       });
       signal.throwIfAborted();
@@ -636,7 +731,7 @@ export default function SwapPaymentForm({
       if (record === null) {
         // The wallet refused, or was never asked: this quote can be signed again or replaced.
         reopen(quote);
-        if (canStillSign(quote)) setProblem(friendlyError(error).message);
+        if (canStillSign(quote)) setProblem(walletProblem(error, quote, false, inLantern));
         return null;
       }
       if (record === undefined) {
@@ -645,7 +740,9 @@ export default function SwapPaymentForm({
         return null;
       }
       if (record.txHash !== quote.hash) return pendingView(record);
-      if (!timedOut) setProblem(friendlyError(error).message);
+      if (!timedOut) setProblem(walletProblem(error, quote, true, inLantern));
+      // Only the time limit ends a wait for an answer.
+      if (asked && !answered && note) setUnanswered({ hash: quote.hash, note });
       return { kind: "resolving", hash: quote.hash, why: timedOut ? "expired" : "unclear" };
     } finally {
       stopWatching();
@@ -725,6 +822,8 @@ export default function SwapPaymentForm({
     if (closed()) return;
     if (clearProblem || status === "SUCCESS") setProblem(null);
     const own = signed.current?.hash === settled ? signed.current : null;
+    // Here and nowhere else, so that a reload of a paid page doesn't show it again.
+    if (result === "paid") toast.success("Payment confirmed", { id: `swap-paid-${settled}` });
     if (own && result === "paid")
       track("trigger_succeeded", {
         deployment_id: deploymentId,
@@ -738,6 +837,7 @@ export default function SwapPaymentForm({
     dropConnection();
     saveSwapPaymentSummary(deploymentId, network, null);
     setShown(null);
+    if (!text) lastQuote.current = null;
     setAmount(text);
     setAmountError(null);
     setProblem(null);
@@ -788,17 +888,54 @@ export default function SwapPaymentForm({
     failed: "Payment failed",
   }[view.kind];
 
+  // The wallet may still answer between the cut-off and the time limit.
+  const phase =
+    view.kind === "signing" && countdown?.phase === "expired" ? "expiring" : countdown?.phase;
+  // It outlives the time limit: a payer stuck in the wallet app often comes back after it.
+  const hint =
+    view.kind === "signing"
+      ? view.note
+      : (view.kind === "resolving" || view.kind === "expired") && unanswered?.hash === view.hash
+        ? unanswered.note
+        : null;
+  const announcement =
+    view.kind === "expired"
+      ? "This quote expired. Get a new quote to continue."
+      : phase === "expiring"
+        ? "This quote expires in less than 15 seconds."
+        : "";
+
   return (
     <PageShell flowName={flowName} network={network}>
+      {view.kind === "paid" && (
+        <div className="text-center" aria-hidden="true">
+          <span
+            className="material-symbols-outlined filled text-secondary text-[72px]!"
+            data-testid="payment-success-icon"
+          >
+            check_circle
+          </span>
+        </div>
+      )}
       <h2
         ref={heading}
         tabIndex={-1}
-        className="font-display text-xl font-semibold outline-none"
+        className={`font-display font-semibold outline-none ${view.kind === "paid" ? "text-center text-2xl" : "text-xl"}`}
         data-testid="swap-payment-state"
         data-state={view.kind}
       >
         {title}
       </h2>
+      <p aria-live="polite" className="sr-only" data-testid="quote-announcement">
+        {announcement}
+      </p>
+      {view.kind === "paid" && (
+        <p className="text-body-md text-center break-words" data-testid="payment-result">
+          {terms
+            ? `You paid ${xlm(terms.amountStroops)}. The recipient got at least ${usdc(terms.recipient.minimumStroops)}.`
+            : "The network confirmed this payment."}
+        </p>
+      )}
 
       {showAmount && (
         <form
@@ -830,8 +967,12 @@ export default function SwapPaymentForm({
               value={amount}
               disabled={busy || !ready}
               onChange={(event) => {
-                setAmount(event.target.value);
+                const next = event.target.value;
+                setAmount(next);
                 setAmountError(null);
+                // Another amount starts a new comparison.
+                if (readPaymentAmount(next).stroops !== lastQuote.current?.terms.amountStroops)
+                  lastQuote.current = null;
               }}
               aria-invalid={fieldError ? true : undefined}
               aria-describedby={fieldError ? "swap-amount-error" : undefined}
@@ -880,6 +1021,9 @@ export default function SwapPaymentForm({
           </>
         )}
       </p>
+      {view.kind === "signing" && phase && countdown && (
+        <SwapQuoteCountdown phase={phase} secondsLeft={countdown.secondsLeft} />
+      )}
       {problem && (
         <p
           role="alert"
@@ -905,6 +1049,12 @@ export default function SwapPaymentForm({
         </p>
       )}
 
+      {hint && (
+        <p className="text-body-sm" data-testid="wallet-app-hint">
+          {hint}
+        </p>
+      )}
+
       {/* Above the terms, so that nobody approves without passing it. */}
       {(showAmount || view.kind === "quoted") && trustlineCheck && (
         <Suspense fallback={null}>
@@ -912,6 +1062,9 @@ export default function SwapPaymentForm({
         </Suspense>
       )}
 
+      {waiting?.previous && (
+        <SwapQuoteChange previous={waiting.previous} terms={waiting.prepared.terms} />
+      )}
       {terms && (view.kind === "quoted" || view.kind === "signing" || view.kind === "expired") && (
         <SwapQuotePreview
           terms={terms}
@@ -929,10 +1082,14 @@ export default function SwapPaymentForm({
         <>
           {!inLantern && <SavedWalletNotice network={network} />}
           {/* In reach on a phone from the start: reading and signing share the quote's 50 seconds. */}
-          <div className="bg-surface sticky bottom-0 z-10 py-3">
-            <button type="button" className={PRIMARY} onClick={() => void approve(view.quote)}>
-              APPROVE AND SIGN
-            </button>
+          <div className={ACTION_BAR}>
+            {countdown && <SwapQuoteCountdown {...countdown} />}
+            {/* Gone in the same frame that says the quote expired. */}
+            {!cutOff && (
+              <button type="button" className={PRIMARY} onClick={() => void approve(view.quote)}>
+                APPROVE AND SIGN
+              </button>
+            )}
           </div>
           <button type="button" className={SECONDARY} onClick={() => startOver(amount)}>
             Change amount
@@ -940,15 +1097,18 @@ export default function SwapPaymentForm({
         </>
       )}
       {(view.kind === "expired" || view.kind === "failed") && (
-        <div className="space-y-md">
+        <>
           {!inLantern && <SavedWalletNotice network={network} />}
-          <button type="button" className={PRIMARY} onClick={() => void getQuote()}>
-            GET A NEW QUOTE
-          </button>
+          <div className={ACTION_BAR}>
+            {view.kind === "expired" && <SwapQuoteCountdown phase="expired" secondsLeft={0} />}
+            <button type="button" className={PRIMARY} onClick={() => void getQuote()}>
+              GET A NEW QUOTE
+            </button>
+          </div>
           <button type="button" className={SECONDARY} onClick={() => startOver(amount)}>
             Change amount
           </button>
-        </div>
+        </>
       )}
       {view.kind === "unknown" && (
         <button type="button" className={PRIMARY} onClick={checkStatus}>
