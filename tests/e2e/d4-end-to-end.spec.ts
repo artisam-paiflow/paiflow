@@ -15,6 +15,9 @@
  * revoked at the end and never written, nor is the depositor seed. Manual;
  * never in CI.
  *
+ * The app leg pays through `protected-swap/{prepare,submit}` since #1399. The committed evidence is
+ * from before that, when a plain `deposit` went through `/trigger`; a new run overwrites it.
+ *
  *   PLAYWRIGHT_NO_SERVER=1 PLAYWRIGHT_BASE_URL=https://paiflow.xyz \
  *   ADMIN_SEED_USERNAME=… ADMIN_SEED_PASSWORD=… \
  *   D4_DEPOSITOR_SECRET=S… D4_RECIPIENT=G… \
@@ -197,13 +200,13 @@ test("one deployment: deploy, trigger in the app, then execute through /api/v1 w
 
   // ── D1: trigger from the app ────────────────────────────────────────────
   const trigger = await ok<{ xdr: string }>(
-    await request.post(`/api/deployments/${deploymentId}/trigger`, {
+    await request.post(`/api/deployments/${deploymentId}/protected-swap/prepare`, {
       data: { amount: AMOUNT, userAddress: depositor!.publicKey() },
     }),
   );
   const triggerSigned = sign(trigger.xdr);
   const triggerSub = await ok<{ txHash: string }>(
-    await request.post(`/api/deployments/${deploymentId}/submit-trigger`, {
+    await request.post(`/api/deployments/${deploymentId}/protected-swap/submit?wait=false`, {
       data: { signedXdr: triggerSigned },
     }),
   );
