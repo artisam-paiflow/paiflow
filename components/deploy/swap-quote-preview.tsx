@@ -124,7 +124,7 @@ export default function SwapQuotePreview({
               href={stellarExpertContractUrl(terms.contracts[key], network)}
               target="_blank"
               rel="noreferrer noopener"
-              className="hover:text-primary flex min-h-11 scroll-mb-24 flex-col justify-center py-1.5 transition-colors"
+              className="hover:text-primary flex min-h-11 scroll-mb-32 flex-col justify-center py-1.5 transition-colors"
             >
               <span className="text-label-sm text-on-surface-variant">
                 {label}

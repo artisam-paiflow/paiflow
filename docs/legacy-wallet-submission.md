@@ -41,6 +41,15 @@ An invalid or unprepared envelope produces a local refusal before any
 deployment-attributed signed journal, analytics outbox, submit audit or RPC send.
 The service-admission wrapper retains its ordinary retirement restrictions.
 
+## Protected swap deployments
+
+`/trigger` and `/submit-trigger` do not take a plain `deposit` for a protected swap
+deployment (#1399): it has no quote and no minimum. Recognition reads the database row
+only (`lib/swap-payments/plain-deposit.ts`). `/trigger` prepares nothing, and
+`/submit-trigger` refuses a first send with no RPC call. A transaction already submitted
+for that deployment reports its status and is never sent again. See
+[the quote approval design](design/2026-12-28-quote-approval.md).
+
 ## Original-transaction recovery
 
 A correctly scoped existing signed journal selects recovery, including for

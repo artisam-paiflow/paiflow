@@ -361,6 +361,10 @@ lookup: SUCCESS does not prove this deployment executed, and NOT_FOUND appears a
 PENDING. It provides no receipt reconciliation or replacement-safety evidence.
 A public submit 502 may be uncertain; never automatically create a replacement.
 Amounts are positive integer stroop strings bounded to i128; never floating point.
+`publicPayment.prepare` and `publicPayment.submit` are refused with `VALIDATION` for a
+protected swap deployment (Receive XLM → Swap → Pay USDC). Use `execute.prepare` and
+`execute.submit` with a deployment token on your server, or send the payer to the
+deployment's hosted payment page. A payment already submitted still reports its result.
 
 ### Parameterized execution (0.3.0)
 

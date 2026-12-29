@@ -246,6 +246,8 @@ describe("desktop post-sign connection admission", () => {
           return { signedTxXdr: "signed" };
         }),
         getNetwork: vi.fn(async () => {
+          // Connecting reads it too, before anything is signed.
+          if (!signed) return { networkPassphrase: Networks.TESTNET };
           if (change === "abort-network") controller.abort();
           if (change === "network-error") throw new Error("Connection lost reading network");
           return { networkPassphrase: change === "network" ? Networks.PUBLIC : Networks.TESTNET };
@@ -265,7 +267,7 @@ describe("desktop post-sign connection admission", () => {
       ).rejects.toThrow();
       expect(kit.signTransaction).toHaveBeenCalledOnce();
       if (change === "account" || change === "abort-account")
-        expect(kit.getNetwork).not.toHaveBeenCalled();
+        expect(kit.getNetwork).toHaveBeenCalledOnce();
     },
   );
 });
@@ -286,7 +288,7 @@ describe("Lantern selected grant binding", () => {
       setWallet: vi.fn(),
       getAddress: vi.fn(async () => ({ address: wallet.publicKey() })),
       signTransaction: vi.fn(),
-      getNetwork: vi.fn(),
+      getNetwork: vi.fn(async () => ({ networkPassphrase: Networks.TESTNET })),
     };
     const connection = await connectSelectedWallet(
       { kit, lantern } as unknown as WalletKit,

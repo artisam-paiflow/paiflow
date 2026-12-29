@@ -5,6 +5,8 @@
 > on 2026-12-28 and are in epic #1266. Everything else is a **design choice** made here, which the
 > implementing issues may correct with a reason. File and line references are to `develop` at
 > `26f3cdf5` and describe the code as it was then. For what the code does later, read the code.
+> **Updated 2026-12-29** with #1398: the owner's decisions after the first desktop and phone tests are
+> in ["After the first tests"](#after-the-first-tests-1398), and the sections they change were updated.
 
 **SOW:** Deliverable 3, [`../instawards/sprint-2/sow.md`](../instawards/sprint-2/sow.md) §3.10,
 §4.1, §5.1 week 3, §6.1, §6.3 · **Date:** 2026-12-28 · **Network:** Stellar testnet only ·
@@ -137,7 +139,7 @@ amount ──▶ connecting ──▶ quoting ──▶ quoted ──5 s left─
 | `confirming`            | "Waiting for the network"                                                  | `SUCCESS` → `paid`. `FAILED` → `failed`. `EXPIRED` → `expired`. None → `unknown`                                                                                                       |
 | `refused`               | The reason at once, then "Making sure it can't be paid…"                   | As `confirming`; the reason stays on the page                                                                                                                                          |
 | `unknown`               | Hash, explorer link, "Check status", "Don't pay again until this is known" | "Check status" → `confirming`                                                                                                                                                          |
-| `paid`                  | Amount, recipient, hash, explorer link                                     | "Make another payment" → `amount`, field empty                                                                                                                                         |
+| `paid`                  | Success icon, one-line result, amount, recipient, hash, explorer link      | "Make another payment" → `amount`, field empty                                                                                                                                         |
 | `failed`                | "The payment failed. No XLM was swapped and no USDC was paid.", hash       | "Get a new quote" → `connecting`                                                                                                                                                       |
 
 `resolving` says only what is known:
@@ -155,7 +157,8 @@ A reload that finds a `submitted` record goes to `confirming`, because that paym
 - **There is no "Confirm amount" step.** The press uses the amount in the field, so an "unconfirmed
   amount" cannot occur here. An invalid amount shows its own message. `?amount=` fills the field and
   never starts a quote.
-- Messages that matter stay on the page. A toast can vanish while the payer is in the wallet app.
+- Messages that matter stay on the page. A toast can vanish while the payer is in the wallet app, so
+  the one for a confirmed payment only repeats what the page says.
 
 ### Connection and lock
 
@@ -309,7 +312,15 @@ After `save`, the wallet's account is read once more before it is asked to sign:
   otherwise. Paiflow has no way in there, so a page paused in that short exchange could still pass on
   an expired quote. Its signature is never submitted, and the server and the network refuse the payment.
 
-The countdown is announced to screen readers at `expiring` and `expired`, not every second. #1397's
+`useQuoteCountdown()` (`lib/hooks/use-quote-countdown.ts`) is for display and changes the state; it
+replaces none of checks 2 to 4. It shows whole seconds that are still left at the end of the second
+they are shown for, so never more than the real time. It looks again when the page becomes visible.
+Between the cut-off and `maxTime` a wallet that already has the request may still answer, so `signing`
+keeps counting as `expiring`. The countdown sits with the main button, which stays in view in `quoted`
+and `expired`. Each state has its own icon and words as well as its color, and nothing is animated.
+
+The countdown is announced to screen readers at `expiring` and `expired`, not every second. When a
+quote expires by itself, focus moves to the heading only if the focused element is gone. #1397's
 phone timing may change these values, and `SWAP_VALIDITY_SECONDS` with them (owner decision 2).
 
 ### At `maxTime` with the wallet open
@@ -413,7 +424,8 @@ and never decides whether the payer may pay. Without it the page shows the hash 
 
 A new quote is a new prepare for the same amount, started by the payer. It is never automatic: every
 prepare stores an intent, and the limits per IP address are 12 a minute per deployment and 30 overall
-(`lib/swap-payments/app-request.ts:15-23`). A `429` says how long to wait.
+(`lib/swap-payments/app-request.ts:15-23`). A `429` says that too many quotes were requested from the
+payer's network, and how long to wait.
 
 The page keeps one prepared transaction. A new quote replaces it, so the old one cannot be signed from
 the page. A new quote always needs a new approval.
@@ -424,8 +436,36 @@ export function compareQuotes(previousStroops: string, nextStroops: string): Quo
 ```
 
 It runs on the estimate and on the recipient's minimum. The baseline is the last quote shown for the
-same amount; changing the amount clears it. Up and down are shown in words and a sign as well as color,
+same amount; changing the amount clears it, and so does "Make another payment". This tab's summary
+keeps it through a reload. Up and down are shown in words and a sign as well as color,
 and an unchanged price says so.
+
+### After the first tests (#1398)
+
+Owner decisions of 2026-12-29, after a desktop test and a phone check of #1397's screen:
+
+- **Can't-pay messages.** Both prepare routes share `prepareFailure()`, whose text is for API
+  developers. The app route uses `payerPrepareFailure()` (`lib/swap-payments/payer-prepare-error.ts`):
+  the same codes, in words for the payer. The partner API's text does not change.
+- **Wrong network.** `connectSelectedWallet()` reads an extension's network on the first connection
+  too, on every screen, and does not save a wallet that is on another one.
+- **Refused connection.** The same function says that the wallet didn't accept the connection, in place
+  of the wallet kit's own text.
+- **Account changed.** The shared message says "Connect again", and this screen has no such button. It
+  names the quote's account instead, and offers only what is on the screen. The same goes for a
+  connection that ended and for an extension that didn't confirm its account.
+- **Confirmed payment.** A large success icon, one line with what was paid and the recipient's
+  guaranteed minimum, and a toast. The toast comes from the final answer itself, so a reload of a paid
+  page does not repeat it.
+- **Freighter shows nothing.** Freighter's app handles one signing request at a time and queues later
+  ones with no message. While its signature is awaited over WalletConnect, the page and the dialog that
+  covers it say to close Freighter completely, open it again and get a new quote. The dialog gets this
+  text from the screen (`signingNote`), so no other screen shows it. If the time limit passes with no
+  answer, the advice stays in `resolving` and in the `expired` that follows, until the payer gets a
+  new quote or changes the amount: someone stuck in the app often comes back after 50 seconds. Any
+  answer removes it, also a late one, and it never shows for a quote the wallet was not asked about. A
+  reload loses it. **It is advice only:** the record
+  is still released only by the one rule in "When the payer may pay again".
 
 ### Old routes (#1399)
 
@@ -495,7 +535,8 @@ None for the owner. The phone timing check (owner decision 2) may change the con
   after a Lantern refusal, the next attempt reconnects and can sign. Each submission answer; each release
   case; reload in each state; the trustline warning; other flows unchanged.
 - **#1398:** the state changes at the cut-off with no press, for the button and the keyboard; price up,
-  down and unchanged; the old quote cannot be signed after a re-quote.
+  down and unchanged; the old quote cannot be signed after a re-quote; each decision in "After the
+  first tests", with the partner API's exact text.
 - **#1399:** both old routes refuse, `sendTransaction` is never called, and an earlier `deposit` still
   reports its result.
 - **On testnet (#1400):** two payments through the page, and a screenshot of each SOW state.

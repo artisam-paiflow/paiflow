@@ -12,6 +12,7 @@ import { inboundRequirement } from "@/lib/flows/inbound-amount";
 import { formatStroops } from "@/lib/utils";
 import { withInteractiveRpcBudget } from "@/lib/stellar/interactive-rpc-budget";
 import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
+import { takesPlainDeposit } from "@/lib/swap-payments/plain-deposit";
 
 const Query = z.object({
   size: z.coerce.number().int().min(64).max(1024).default(256),
@@ -107,6 +108,12 @@ async function GETHandler(req: NextRequest, ctx: { params: Promise<{ id: string 
     }
     if (d.status !== "CONFIRMED") {
       return new Response("Contract not yet confirmed", { status: 400 });
+    }
+    // The link holds a plain deposit, which has no approved quote and no minimum (#1399).
+    if (!takesPlainDeposit(d)) {
+      return new Response("Use the payment page to pay this deployment, not an invoke link", {
+        status: 422,
+      });
     }
     const amount = q.amount ?? d.distributeAmountStroops;
     if (!amount) {

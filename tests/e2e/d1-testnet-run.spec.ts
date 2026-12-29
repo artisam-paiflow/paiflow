@@ -10,6 +10,9 @@
  * trigger transactions are exactly the ones the UI would hand to Freighter.
  * Writes evidence JSON into docs/instawards/evidence/d1/. Manual; never in CI.
  *
+ * Pays through `protected-swap/{prepare,submit}` since #1399. The committed evidence is from before
+ * that, when a plain `deposit` went through `/trigger`; a new run overwrites it.
+ *
  *   PLAYWRIGHT_NO_SERVER=1 ADMIN_SEED_PASSWORD=… D1_DEPOSITOR_SECRET=S… \
  *   D1_RECIPIENT=G… CRON_SECRET=… DATABASE_URL=… pnpm exec playwright test \
  *     tests/e2e/d1-testnet-run.spec.ts --project=chromium-desktop
@@ -161,14 +164,17 @@ test("happy path: deploy, deposit 10 XLM, swap on Soroswap, pay USDC to the reci
   const swapper = deployment.pipelineSnapshot?.find((n) => n.templateKind === "SWAPPER");
   expect(swapper?.contractAddress).toBeTruthy();
 
-  const trig = await request.post(`/api/deployments/${deploymentId}/trigger`, {
+  const trig = await request.post(`/api/deployments/${deploymentId}/protected-swap/prepare`, {
     data: { amount: "100000000", userAddress: depositor!.publicKey() },
   });
   expect(trig.ok(), await trig.text()).toBeTruthy();
   const trigXdr = (await trig.json()).data.xdr as string;
-  const sub = await request.post(`/api/deployments/${deploymentId}/submit-trigger`, {
-    data: { signedXdr: sign(trigXdr) },
-  });
+  const sub = await request.post(
+    `/api/deployments/${deploymentId}/protected-swap/submit?wait=false`,
+    {
+      data: { signedXdr: sign(trigXdr) },
+    },
+  );
   expect(sub.ok(), await sub.text()).toBeTruthy();
   const txHash = (await sub.json()).data.txHash as string;
 

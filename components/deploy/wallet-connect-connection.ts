@@ -4,6 +4,9 @@ import { stellarChainId } from "./wallet-connect-config";
 import type { BeforeWalletRequest } from "@/lib/wallet-signing-recovery";
 import type { WalletConnectClient } from "./wallet-kit";
 
+/** Said by every connection. A screen with no button to connect says it its own way. */
+export const CONNECTION_CHANGED = "Wallet connection ended or changed. Connect again to continue.";
+
 export type ApprovedWalletConnection = { topic: string; address: string };
 
 /** Read an account from one exact approved topic; never search by account or peer name. */
@@ -55,7 +58,7 @@ export function usableCheck(check: () => void): () => void {
     try {
       check();
     } catch {
-      throw new Error("Wallet connection ended or changed. Connect again to continue.");
+      throw new Error(CONNECTION_CHANGED);
     }
   };
 }
@@ -72,7 +75,7 @@ export function walletConnectConnection(
   const check = () => {
     signal.throwIfAborted();
     if (!hasApprovedWalletConnectSession(approved, client.session.values, network))
-      throw new Error("Wallet connection ended or changed. Connect again to continue.");
+      throw new Error(CONNECTION_CHANGED);
   };
   check();
   return {
