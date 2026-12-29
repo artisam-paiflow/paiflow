@@ -3,6 +3,7 @@
  * connection, signing recovery, pending record and status poll run; the wallet and the server are
  * made up. `swap-payment-page.test.tsx` runs the same screen against the real prepare route.
  */
+import { Profiler } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -20,6 +21,7 @@ import { LanternWallet } from "@/components/deploy/lantern-wallet";
 import { saveWallet, readSavedWallet } from "@/components/deploy/saved-wallet";
 import { ACCOUNT_READ_TIMEOUT_MS } from "@/components/deploy/selected-wallet-connection";
 import { contractCallPendingKey } from "@/lib/contract-call-pending";
+import { LanternWalletError } from "@/lib/stellar/lantern-wallet-error";
 import type { SwapPaymentTerms } from "@/lib/swap-payments/schema";
 import { SWAP_SIGN_CUTOFF_SECONDS } from "@/lib/swap-payments/terms";
 // Loaded here so that the code under test never waits for a module while time is faked.
@@ -596,6 +598,31 @@ describe("the countdown", () => {
     expect(wallet.kit.getAddress).toHaveBeenCalledTimes(reads);
     expect(calls("prepare")).toHaveLength(1);
   });
+  it("has no sign button in the very frame that says the quote expired", async () => {
+    const frames: Array<{ state?: string; phase?: string; canSign: boolean }> = [];
+    // Called for each commit, before the effect that changes the state.
+    const capture = () =>
+      frames.push({
+        state: document.querySelector<HTMLElement>("[data-state]")?.dataset.state,
+        phase: document.querySelector<HTMLElement>("[data-phase]")?.dataset.phase,
+        canSign: screen.queryByRole("button", { name: "APPROVE AND SIGN" }) !== null,
+      });
+    await act(async () =>
+      render(
+        <Profiler id="page" onRender={capture}>
+          <SwapPaymentForm deploymentId={DEPLOYMENT} flowName="Coffee" network="testnet" />
+        </Profiler>,
+      ),
+    );
+    await pass();
+    type("100");
+    await press(/GET QUOTE/);
+    await pass(45_000);
+    expect(frames).toContainEqual({ state: "quoted", phase: "fresh", canSign: true });
+    const cutOff = frames.filter(({ state, phase }) => state === "quoted" && phase === "expired");
+    expect(cutOff.length).toBeGreaterThan(0);
+    expect(cutOff.every(({ canSign }) => !canSign)).toBe(true);
+  });
   it("leaves a payer who is reading where they are", async () => {
     await quoted();
     const link = screen.getAllByRole("link")[0]!;
@@ -761,6 +788,36 @@ describe("a new quote", () => {
     await press(/GET QUOTE/);
     expect(directions()[0]![0]).toBe("same");
   });
+  it("still compares after a failed attempt and a reload", async () => {
+    await quoted();
+    await pass(45_000);
+    vi.mocked(fetch).mockResolvedValueOnce(refused("Not enough liquidity"));
+    await press("GET A NEW QUOTE");
+    cleanup();
+    await open();
+    setPrice("98000000", "99000000");
+    await press(/GET QUOTE/);
+    expect(directions()[0]![0]).toBe("down");
+  });
+  it("does not compare with a quote that was cancelled before it was shown", async () => {
+    await open();
+    type("100");
+    vi.mocked(fetch).mockImplementationOnce(async (url, init) => {
+      const body = await (await serve(url as string, init)).json();
+      const response = reply(null);
+      // Cancelled between the answer and the quote.
+      response.json = async () => {
+        fireEvent.click(button("Cancel"));
+        return body;
+      };
+      return response;
+    });
+    await press(/GET QUOTE/);
+    expect(state()).toBe("amount");
+    await press(/GET QUOTE/);
+    expect(state()).toBe("quoted");
+    expect(change()).toBeNull();
+  });
   it("starts no comparison with a payment that was already made", async () => {
     await quoted();
     await press("APPROVE AND SIGN");
@@ -818,6 +875,50 @@ describe("what the wallet reports, in words that fit this screen", () => {
     await press("APPROVE AND SIGN");
     expect(wallet.kit.signTransaction).toHaveBeenCalledTimes(1);
   });
+  it("says how to go on when Lantern's extension ended its connection after the quote", async () => {
+    // Lantern's own module ends its grant when its account changes; the connection sees only that.
+    let generation = 1;
+    Object.assign(wallet, {
+      lantern: {
+        get connectionGeneration() {
+          return generation;
+        },
+        assertConnectionGeneration: (expected: number) => {
+          if (expected !== generation) throw new LanternWalletError("LANTERN_WRONG_ACCOUNT");
+        },
+      },
+    });
+    wallet.kit.openModal.mockImplementation(async (options) =>
+      options.onWalletSelected({ id: "lantern", name: "Lantern" }),
+    );
+    await quoted();
+    generation++;
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("quoted");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Your wallet connection ended or changed. Approve again to reconnect, or choose Use another wallet.",
+    );
+    neverSigned();
+    expect(record()).toBeNull();
+    await press("APPROVE AND SIGN");
+    expect(wallet.kit.signTransaction).toHaveBeenCalledTimes(1);
+  });
+  it.each(["freighter", "lantern"])(
+    "says how to go on when %s doesn't confirm its account",
+    async (id) => {
+      wallet.kit.openModal.mockImplementation(async (options) =>
+        options.onWalletSelected({ id, name: id }),
+      );
+      await quoted();
+      wallet.kit.getAddress.mockRejectedValueOnce(new Error("locked"));
+      await press("APPROVE AND SIGN");
+      expect(state()).toBe("quoted");
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Your wallet didn’t confirm its account. No signature was requested. Unlock it and approve again, or choose Use another wallet.",
+      );
+      neverSigned();
+    },
+  );
   it.each(["account", "network"])(
     "does not say to connect again when the %s changed while it was signing",
     async (what) => {
@@ -1472,10 +1573,141 @@ describe("a phone wallet over WalletConnect", () => {
     expect(record()).toMatchObject({ txHash: lastHash(), phase: "signing" });
     expect(screen.queryByRole("button", { name: /QUOTE|SIGN|amount/ })).toBeNull();
     await pass(20_000);
+    // Someone stuck in the app often comes back only now.
+    expect(state()).toBe("resolving");
+    expect(screen.getByText(HINT)).toBeTruthy();
+    expect(record()).toMatchObject({ phase: "signing" });
+    expect(screen.queryByRole("button", { name: /QUOTE|SIGN|amount/ })).toBeNull();
+    expect(calls("prepare")).toHaveLength(1);
+    txStatus = () => "EXPIRED";
+    await pass(2_000);
+    expect(state()).toBe("expired");
+    expect(screen.getByText(HINT)).toBeTruthy();
+    // A new quote that runs out unsigned is not about that request.
+    await press("GET A NEW QUOTE");
+    expect(text()).not.toContain(HINT);
+    await pass(45_000);
+    expect(state()).toBe("expired");
+    expect(text()).not.toContain(HINT);
+  });
+  it("drops the advice when the payer changes the amount", async () => {
+    txStatus = () => "PENDING";
+    ask.mockImplementationOnce(() => new Promise(() => {}));
+    await quoted();
+    await press("APPROVE AND SIGN");
+    await pass(50_500);
+    txStatus = () => "EXPIRED";
+    await pass(4_000);
+    expect(text()).toContain(HINT);
+    await press("Change amount");
+    expect(text()).not.toContain(HINT);
+  });
+  it("gives no advice once Freighter answered: a refusal in time, or an unclear error", async () => {
+    txStatus = () => "PENDING";
+    ask.mockRejectedValueOnce({ code: 5000, message: "User rejected" });
+    await quoted();
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("quoted");
+    expect(text()).not.toContain(HINT);
+    ask.mockRejectedValueOnce(new Error("Something else"));
+    await press("APPROVE AND SIGN");
     expect(state()).toBe("resolving");
     expect(text()).not.toContain(HINT);
+    txStatus = () => "EXPIRED";
+    await pass(2_000);
+    expect(state()).toBe("expired");
+    expect(text()).not.toContain(HINT);
+  });
+  it.each(["a refusal", "a signature"])(
+    "drops the advice when %s arrives after the limit, and still frees nothing",
+    async (what) => {
+      txStatus = () => "PENDING";
+      let answer!: () => void;
+      ask.mockImplementationOnce(
+        ({ request }) =>
+          new Promise((resolve, reject) => {
+            answer = () =>
+              what === "a refusal"
+                ? reject({ code: 5000, message: "User rejected" })
+                : resolve({ signedXDR: signedBy(request.params.xdr).signedTxXdr });
+          }),
+      );
+      await quoted();
+      await press("APPROVE AND SIGN");
+      await pass(50_500);
+      expect(text()).toContain(HINT);
+      await act(async () => answer());
+      await pass();
+      expect(state()).toBe("resolving");
+      expect(text()).not.toContain(HINT);
+      expect(record()).toMatchObject({ phase: "signing" });
+      expect(calls("submit")).toEqual([]);
+    },
+  );
+  it("gives no advice for an answer that came while the page was paused past the limit", async () => {
+    txStatus = () => "PENDING";
+    let answer!: () => void;
+    ask.mockImplementationOnce(
+      ({ request }) =>
+        new Promise((resolve) => {
+          answer = () => resolve({ signedXDR: signedBy(request.params.xdr).signedTxXdr });
+        }),
+    );
+    await quoted();
+    await press("APPROVE AND SIGN");
+    vi.setSystemTime(Date.now() + 120_000);
+    await act(async () => answer());
+    await pass();
+    expect(state()).toBe("resolving");
+    expect(text()).not.toContain(HINT);
+  });
+  it("gives no advice when the quote expired without Freighter being asked", async () => {
+    await quoted();
+    await pass(45_000);
+    expect(state()).toBe("expired");
+    expect(text()).not.toContain(HINT);
+  });
+  it("gives no advice when the limit passed just before Freighter would have been asked", async () => {
+    txStatus = () => "PENDING";
+    await quoted();
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      setItem.call(this, key, value);
+      if (key !== KEY) return;
+      vi.setSystemTime(Date.now() + 120_000);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("resolving");
+    expect(ask).not.toHaveBeenCalled();
+    expect(text()).not.toContain(HINT);
+  });
+  it("says how to go on when the session ended while the quote was shown", async () => {
+    await quoted();
+    sessions.length = 0;
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("quoted");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Your wallet connection ended or changed. Approve again to reconnect, or choose Use another wallet.",
+    );
+    button("Use another wallet");
+    button("APPROVE AND SIGN");
+    expect(ask).not.toHaveBeenCalled();
+    expect(record()).toBeNull();
+  });
+  it("does not say to connect again when the session ended while it was signing", async () => {
+    txStatus = () => "PENDING";
+    ask.mockImplementationOnce(async ({ request }) => {
+      sessions.length = 0;
+      return { signedXDR: signedBy(request.params.xdr).signedTxXdr };
+    });
+    await quoted();
+    await press("APPROVE AND SIGN");
+    expect(state()).toBe("resolving");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Your wallet connection ended during this payment, so Paiflow didn’t use the signature.",
+    );
     expect(record()).toMatchObject({ phase: "signing" });
-    expect(calls("prepare")).toHaveLength(1);
   });
   it("gives no Freighter advice for another wallet app", async () => {
     saveWallet("testnet", { walletId: "lobstr", address: payer.publicKey(), topic: TOPIC });
@@ -1483,6 +1715,10 @@ describe("a phone wallet over WalletConnect", () => {
     await quoted();
     await press("APPROVE AND SIGN");
     expect(within(dialog()!).getByRole("button", { name: /LOBSTR TO SIGN/ })).toBeTruthy();
+    expect(text()).not.toMatch(/nothing to approve/i);
+    txStatus = () => "PENDING";
+    await pass(50_500);
+    expect(state()).toBe("resolving");
     expect(text()).not.toMatch(/nothing to approve/i);
   });
   it("closes its dialog at the time limit, and never submits a late signature", async () => {

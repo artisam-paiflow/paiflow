@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { WALLET_REJECTION } from "@/lib/friendly-error";
 import {
+  ACCOUNT_UNCONFIRMED,
   LanternWalletError,
   lanternFailureBeforeRequest,
 } from "@/lib/stellar/lantern-wallet-error";
@@ -156,7 +157,7 @@ async function assertCurrentAccount(shared: WalletKit, walletId: string, address
   } catch (error) {
     if (walletId === "lantern") throw lanternFailureBeforeRequest(error);
     throw new Error(
-      `${walletName(walletId)} didn’t confirm its account. Unlock it and try again, or connect ` +
+      `${walletName(walletId)} ${ACCOUNT_UNCONFIRMED} Unlock it and try again, or connect ` +
         "again. No signature was requested.",
       { cause: error },
     );

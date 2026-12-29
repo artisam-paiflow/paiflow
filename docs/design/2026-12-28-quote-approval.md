@@ -452,14 +452,19 @@ Owner decisions of 2026-12-29, after a desktop test and a phone check of #1397's
 - **Refused connection.** The same function says that the wallet didn't accept the connection, in place
   of the wallet kit's own text.
 - **Account changed.** The shared message says "Connect again", and this screen has no such button. It
-  names the quote's account instead, and offers only what is on the screen.
+  names the quote's account instead, and offers only what is on the screen. The same goes for a
+  connection that ended and for an extension that didn't confirm its account.
 - **Confirmed payment.** A large success icon, one line with what was paid and the recipient's
   guaranteed minimum, and a toast. The toast comes from the final answer itself, so a reload of a paid
   page does not repeat it.
 - **Freighter shows nothing.** Freighter's app handles one signing request at a time and queues later
   ones with no message. While its signature is awaited over WalletConnect, the page and the dialog that
   covers it say to close Freighter completely, open it again and get a new quote. The dialog gets this
-  text from the screen (`signingNote`), so no other screen shows it. **It is advice only:** the record
+  text from the screen (`signingNote`), so no other screen shows it. If the time limit passes with no
+  answer, the advice stays in `resolving` and in the `expired` that follows, until the payer gets a
+  new quote or changes the amount: someone stuck in the app often comes back after 50 seconds. Any
+  answer removes it, also a late one, and it never shows for a quote the wallet was not asked about. A
+  reload loses it. **It is advice only:** the record
   is still released only by the one rule in "When the payer may pay again".
 
 ### Old routes (#1399)

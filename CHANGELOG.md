@@ -10,7 +10,8 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   **Get a new quote** 5 seconds before the limit. A new quote shows the previous price beside the new
   one and what changed, and always needs a new approval. A confirmed payment now stands out, with a
   large icon, what was paid and a short notice. While a payment waits in the Freighter app, the page
-  says what to do if Freighter shows nothing to approve. The page also explains in plain words that
+  says what to do if Freighter shows nothing to approve, and still says it if you come back after the
+  quote expired. The page also explains in plain words that
   the balance is too low, the account isn't funded, the wallet's account changed, or too many quotes
   were requested. The partner API's messages are unchanged.
 
