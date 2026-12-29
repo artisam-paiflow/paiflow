@@ -1,0 +1,96 @@
+# A payment's final status, and the old payment requests refusing protected swaps
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 22 test files in README.md>
+# Commit b4e4ec8b (private; its code and tests are those of public 96c5d37f). 30 December 2026, 07:39 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC and the wallets are made up: no network, no transaction.
+# Whole run: 22 test files passed, 765 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 86 tests passed.
+
+## tests/unit/swap-payments/tx-status.test.ts: 50 passed
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a stored result answers when RPC no longer finds the payment > SUCCESS and FAILED, with no further RPC call 123ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a stored result answers when RPC no longer finds the payment > EXPIRED, with no further RPC call 48ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a stored result answers when RPC no longer finds the payment > SUCCESS with ledger null proves nothing 48ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a stored result answers when RPC no longer finds the payment > SUCCESS with ledger 0 proves nothing 54ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a stored result answers when RPC no longer finds the payment > FAILED with ledger null proves nothing 44ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a stored result answers when RPC no longer finds the payment > FAILED with ledger -1 proves nothing 40ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is EXPIRED once the ledger proves it can never land, and nothing is written 48ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > before its time limit is PENDING, with no proof attempted 41ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > with the time limit "0" is PENDING 43ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > with the time limit "soon" is PENDING 41ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > with the time limit "" is PENDING 44ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is PENDING until a ledger closes after the limit 43ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is PENDING when RPC's history starts after the preparation 48ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is PENDING when RPC's history has no start 49ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is PENDING when RPC's history is behind the closed ledger 42ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is PENDING when RPC's history ends at the limit 36ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > without a usable preparation ledger is PENDING 37ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > is PENDING when RPC fails during the proof 76ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > that lands as SUCCESS during the proof is never EXPIRED, and the next check reports it 90ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, PREPARED > that lands as FAILED during the proof is never EXPIRED, and the next check reports it 80ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is EXPIRED once the ledger proves it can never land, and nothing is written 38ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > before its time limit is PENDING, with no proof attempted 40ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > with the time limit "0" is PENDING 39ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > with the time limit "soon" is PENDING 41ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > with the time limit "" is PENDING 46ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is PENDING until a ledger closes after the limit 32ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is PENDING when RPC's history starts after the preparation 37ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is PENDING when RPC's history has no start 36ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is PENDING when RPC's history is behind the closed ledger 37ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is PENDING when RPC's history ends at the limit 40ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > without a usable preparation ledger is PENDING 34ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > is PENDING when RPC fails during the proof 86ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > that lands as SUCCESS during the proof is never EXPIRED, and the next check reports it 76ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > an open intent, SUBMITTING > that lands as FAILED during the proof is never EXPIRED, and the next check reports it 64ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > asked for another deployment, SUCCESS 45ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > asked for another deployment, EXPIRED 38ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > asked for another deployment, PREPARED 43ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > asked for another deployment, SUBMITTING 38ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > stored for another network, SUCCESS 39ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > stored for another network, EXPIRED 43ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > stored for another network, PREPARED 33ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > stored for another network, SUBMITTING 35ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > another kind of intent, SUCCESS 89ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > another kind of intent, EXPIRED 50ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > another kind of intent, PREPARED 35ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > another kind of intent, SUBMITTING 50ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a payment that is not this deployment's swap payment gets no final answer > an unknown hash 39ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > a database failure is PENDING, not an answer 39ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > RPC's own SUCCESS wins over a stored EXPIRED 60ms
+✓ |node| tests/unit/swap-payments/tx-status.test.ts > RPC's own FAILED wins over a stored EXPIRED 34ms
+
+## tests/unit/swap-payments/old-trigger-routes.test.ts: 36 passed
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > trigger prepares nothing and asks for a reload, with no RPC call 187ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > submit-trigger never sends a deposit signed before the release 233ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > that signed deposit is then proven expired, which frees the old page 197ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > CONFIRMED, from the database 136ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > FAILED, from the database 114ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > landed since 160ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > not found on the network: still pending, not refused ({"outcome":"ACCEPTED","acceptedAt":"2026-12-29T23:39:44.993Z"}) 177ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > not found on the network: still pending, not refused ({}) 136ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > not found on the network: still pending, not refused ({"outcome":"REJECTED"}) 150ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > a failed lookup is an error, not a refusal 127ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > a deposit already submitted reports its result and is never sent again > a deposit submitted to another deployment does not count 120ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > the owner's invoke QR code holds no deposit and points to the payment page 94ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (candidate) > the QR code and the embed's QR code open the payment page 101ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > trigger prepares nothing and asks for a reload, with no RPC call 60ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > submit-trigger never sends a deposit signed before the release 155ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > that signed deposit is then proven expired, which frees the old page 155ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > CONFIRMED, from the database 118ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > FAILED, from the database 110ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > landed since 126ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > not found on the network: still pending, not refused ({"outcome":"ACCEPTED","acceptedAt":"2026-12-29T23:39:44.995Z"}) 118ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > not found on the network: still pending, not refused ({}) 111ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > not found on the network: still pending, not refused ({"outcome":"REJECTED"}) 125ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > a failed lookup is an error, not a refusal 111ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > a deposit already submitted reports its result and is never sent again > a deposit submitted to another deployment does not count 139ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > the owner's invoke QR code holds no deposit and points to the payment page 75ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > a protected swap deployment (refused) > the QR code and the embed's QR code open the payment page 88ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > Receive → Pay 220ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > Swap → Split 203ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > an old swap deployment 204ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > webhook 200ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > streamer 194ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > Receive → Pay: the invoke QR code still holds it 84ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > Swap → Split: the invoke QR code still holds it 70ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > an old swap deployment: the invoke QR code still holds it 78ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > policy-v1 keeps its own answer: these routes never took it 82ms
+✓ |node| tests/unit/swap-payments/old-trigger-routes.test.ts > every other flow still prepares and submits, with the same RPC calls > conditional keeps its own answer: these routes never took it 88ms

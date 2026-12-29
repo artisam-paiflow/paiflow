@@ -1,0 +1,1577 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="765" failures="0" errors="0" time="105.870674427">
+    <testsuite name="tests/unit/tx-status-poll.test.ts" timestamp="2026-12-29T23:40:13.264Z" hostname="local" tests="16" failures="0" errors="0" skipped="0" time="0.119867725">
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; polls scoped approval status and returns the ledger-proven expiry message" time="0.068258283">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; resolves EXPIRED without reporting a poll failure" time="0.003702094">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; resolves SUCCESS and asks for the right transaction" time="0.003072734">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; keeps polling through a 429 and resolves SUCCESS (#434)" time="0.001938148">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; keeps polling through a 500 and resolves SUCCESS" time="0.00202019">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; backs off 2s, 4s, then 8s while the endpoint keeps refusing" time="0.002317615">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; returns to the 2s interval once the endpoint answers again" time="0.002467749">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; reports a timeout, not an HTTP error, when every answer in the budget is a 429" time="0.003420978">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; times out without an http_status when the transaction simply stays pending" time="0.00697975">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; still rejects at once on a 4xx that will never succeed" time="0.002884387">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; rejects on a network error and reports it with the tx hash" time="0.002416171">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; resolves FAILED with the network&apos;s message" time="0.00180539">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; rejects promptly on an abort between checks, without an analytics event" time="0.002689297">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; hands the signal to fetch, and an abort mid-flight is not reported as a network error" time="0.002196385">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; rejects without fetching when the signal is already aborted" time="0.000985272">
+        </testcase>
+        <testcase classname="tests/unit/tx-status-poll.test.ts" name="pollTxStatus &gt; takes a longer budget from its caller, and keeps 60 seconds otherwise" time="0.007162015">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/api/tx-status.test.ts" timestamp="2026-12-29T23:40:13.280Z" hostname="local" tests="27" failures="0" errors="0" skipped="0" time="0.129379067">
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; ingests the deployment&apos;s events once the transaction succeeds" time="0.029294694">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; still reports SUCCESS when ingestion throws" time="0.004537136">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; still reports SUCCESS when ingestion outruns its deadline" time="0.007395052">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; reports EXPIRED only for a missing transaction proven unable to land" time="0.002100408">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; never checks expiry once SUCCESS is known" time="0.003749952">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; never checks expiry once FAILED is known" time="0.002798085">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; does not poll while the transaction is still pending" time="0.001641795">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; still answers with the status for a txHash it did not submit" time="0.001894693">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; runs none of the deployment bookkeeping for a txHash it did not submit" time="0.003905132">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; asks the binding question with the deployment id and the txHash" time="0.001873393">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; does no database work while the transaction is still pending" time="0.001859729">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; rejects a malformed txHash before reaching the network or the database" time="0.002958038">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; lowercases the hash so it matches the form the audit rows carry" time="0.001928806">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; still answers when the submit lookup itself fails" time="0.002938428">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; records the ledger close time, not the time we ingested" time="0.0051575">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; does the confirmation bookkeeping once across repeated SUCCESS polls" time="0.007709946">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; gives the claim back when the submit lookup fails, so the next poll retries" time="0.002230063">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; takes the claim as a short lease and keeps it only once the lookup has answered" time="0.002034878">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; leaves the claim on its lease when the lookup fails" time="0.002310795">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; does not release a claim it never took" time="0.001703292">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; still records the allowance event when the graph read fails" time="0.002201615">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; still does the bookkeeping when the claim itself errors" time="0.001400442">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; rate-limits on the ip alone before the per-deployment bucket" time="0.003467782">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; does not attribute an unrecorded SUCCESS outcome to its owner" time="0.013155339">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; does not attribute an unrecorded FAILED outcome to its owner" time="0.005256575">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; attributes the outcome to the signer&apos;s user when the signer was signed in" time="0.00297075">
+        </testcase>
+        <testcase classname="tests/unit/api/tx-status.test.ts" name="GET /api/deployments/[id]/tx-status &gt; keys an anonymous signer on the wallet with no person profile" time="0.001317212">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/before-wallet-request.test.ts" timestamp="2026-12-29T23:40:13.292Z" hostname="local" tests="12" failures="0" errors="0" skipped="0" time="0.187537985">
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="a browser extension &gt; signs as before without the hook" time="0.042761812">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="a browser extension &gt; runs the hook after its last account read, in the same task as the request" time="0.009161798">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="a browser extension &gt; never asks the wallet when the hook refuses, and releases the record" time="0.011606973">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="Lantern&apos;s extension &gt; signs as before without the hook" time="0.0277448">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="Lantern&apos;s extension &gt; runs the hook after its last account read, in the same task as the request" time="0.016491716">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="Lantern&apos;s extension &gt; never asks the wallet when the hook refuses, and releases the record" time="0.004649262">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="Lantern&apos;s own frame &gt; signs as before without the hook" time="0.01819659">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="Lantern&apos;s own frame &gt; runs the hook after its last account read, in the same task as the request" time="0.010520042">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="Lantern&apos;s own frame &gt; never asks the wallet when the hook refuses, and releases the record" time="0.004884289">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="WalletConnect &gt; signs as before without the hook" time="0.018443953">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="WalletConnect &gt; runs the hook after its last account read, in the same task as the request" time="0.010909666">
+        </testcase>
+        <testcase classname="tests/unit/deploy/before-wallet-request.test.ts" name="WalletConnect &gt; never asks the wallet when the hook refuses, and releases the record" time="0.00372909">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/selected-wallet-connection.test.ts" timestamp="2026-12-29T23:40:13.299Z" hostname="local" tests="18" failures="0" errors="0" skipped="0" time="0.232147498">
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; requests the freshly approved topic even with an older same-account session first" time="0.056256801">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; refuses before requesting when the selected session becomes expired" time="0.006699365">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; refuses before requesting when the selected session becomes missing" time="0.004167925">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; refuses before requesting when the selected session becomes account" time="0.001840431">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; refuses before requesting when the selected session becomes method" time="0.002752322">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; refuses a wrong server network or account without requesting a signature" time="0.004025446">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; revalidates the selected session after the wallet answers" time="0.006463307">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; refuses a response signed by another wallet" time="0.013683084">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="exact approved WalletConnect signing &gt; rejects completion after the owning attempt is aborted" time="0.008676507">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="desktop signer selection &gt; reselects the chosen module after an awaited account check" time="0.001831952">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="desktop post-sign connection admission &gt; refuses a signed result after account changes during wallet review" time="0.001690299">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="desktop post-sign connection admission &gt; refuses a signed result after network changes during wallet review" time="0.001330266">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="desktop post-sign connection admission &gt; refuses a signed result after network-error changes during wallet review" time="0.001182194">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="desktop post-sign connection admission &gt; refuses a signed result after abort-account changes during wallet review" time="0.000969035">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="desktop post-sign connection admission &gt; refuses a signed result after abort-network changes during wallet review" time="0.00134225">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="Lantern selected grant binding &gt; does not let an old surface use a reconnected same-account grant" time="0.002702336">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="Lantern late signed result admission &gt; refuses completion when a grant changes during sign" time="0.055591667">
+        </testcase>
+        <testcase classname="tests/unit/deploy/selected-wallet-connection.test.ts" name="Lantern late signed result admission &gt; refuses completion when a grant changes during post-sign-address" time="0.054699658">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/api-path.test.ts" timestamp="2026-12-29T23:40:13.307Z" hostname="local" tests="142" failures="0" errors="0" skipped="0" time="31.155556989">
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; wait=true: accepts the prepared transaction and returns its result" time="0.689601716">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; wait=false: answers PENDING once the network has it" time="0.327110561">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; wait=true: reports a payment that failed on-chain" time="0.434625921">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; re-reads the contracts and simulates exactly the signed bytes before sending" time="0.278724234">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; stores the intent the record describes, and returns only the legacy response fields" time="0.108085249">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; two open intents for one payer can both be prepared, and both paid" time="0.499463077">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; ignores an Idempotency-Key: every preparation is a fresh quote" time="0.172609468">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; accepts an amount with leading zeros, as before, and stores the plain number" time="0.089905525">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; audits the preparation and the send as API executions, without an envelope" time="0.248011424">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="prepare, sign, submit &gt; SDK 0.3.0 parses the prepare and submit responses" time="0.466095321">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; a well-formed swap payment Paiflow never prepared" time="0.146227246">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; another nonce" time="0.142979062">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another deployment" time="0.161125915">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another payer" time="0.122329139">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another action" time="0.110324362">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another network" time="0.1293521">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; two intents with the same nonce, which cannot be told apart" time="0.156279158">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; a nonce that is not bytes" time="0.139855601">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; a payer that is not an address" time="0.132606779">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; a payer address of a type the SDK cannot read" time="0.146829392">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; amount: a different XLM amount" time="0.144348693">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; tokens: a different input token" time="0.147603854">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; tokens: a different output token" time="0.147369146">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; minimum: a min_out one stroop lower" time="0.142294246">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; expiry: a later expires_at_ledger" time="0.136886634">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; time_bounds: a later maxTime" time="0.162405644">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; auth: an authorization without the nested transfer" time="0.169266241">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; envelope: a raised fee" time="0.145166598">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; envelope: an added memo" time="0.138550934">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; envelope: another sequence number" time="0.149966479">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; expiry: altered and expired" time="0.154024254">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; expiry: the prepared transaction, unsigned and expired" time="0.138865391">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; expiry: the prepared transaction, signed by another key and expired" time="0.148573701">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; is sent one second before maxTime" time="0.210514987">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; fails closed on a stored intent it cannot read" time="0.134107817">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; unsigned" time="0.164482736">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; signed by another key" time="0.149611301">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; signed for another network" time="0.166570816">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; a plain deposit into this deployment&apos;s trigger" time="0.075560283">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; another function of the trigger" time="0.067452042">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; the prepared call sent to another contract" time="0.128111638">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; the prepared call with a second operation" time="0.136251539">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; a body intent, and an envelope that does not decode, without an audit row" time="0.152839194">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; TRIGGER, landed: from the database" time="0.093987975">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; API_EXECUTE, landed: from the database" time="0.087144625">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; landed after its result was last read" time="0.108194687">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; known only from its ingested event" time="0.084073105">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; known only from the audit log" time="0.095406974">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; stored but never sent: UNKNOWN, not paid and not on its way" time="0.102344884">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; turned down by the network: REJECTED" time="0.097618593">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; a failed lookup is an error, not a refusal" time="0.107975638">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; on a deployment record that does not match its flow" time="0.150891098">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; submitted for another deployment does not count: refused, and nothing is revealed" time="0.122578606">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; ingested for another deployment does not count: refused, and nothing is revealed" time="0.11979056">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; audited for another deployment does not count: refused, and nothing is revealed" time="0.132299735">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; the deploy transaction does not count: refused, and nothing is revealed" time="0.13175577">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a plain deposit that was already submitted here: its status, never a send &gt; only prepared does not count: refused, and nothing is revealed" time="0.118725211">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; wiring: the live swapper no longer runs the trusted code" time="0.297559362">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; recipient: the live Pay contract pays someone else" time="0.292908195">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; wiring: the stored intent was prepared for another code hash" time="0.170784804">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; an RPC failure on the ledger read is an error, not a refusal" time="0.269420879">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: a failing simulation" time="0.279633254">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: a resource shortfall" time="0.300305693">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: a fee shortfall" time="0.271497177">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: an RPC error" time="0.285654081">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; a deployment that closes while the payment is being checked" time="0.184495956">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation, ?wait=true: a payment the payer broadcast is reported as paid" time="0.395360548">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation, ?wait=false: a payment the payer broadcast is reported as paid" time="0.412021239">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry, ?wait=true: a payment the payer broadcast is reported as paid" time="0.376518998">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry, ?wait=false: a payment the payer broadcast is reported as paid" time="0.354386671">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring, ?wait=true: a payment the payer broadcast is reported as paid" time="0.367182614">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring, ?wait=false: a payment the payer broadcast is reported as paid" time="0.376716296">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient, ?wait=true: a payment the payer broadcast is reported as paid" time="0.351784431">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient, ?wait=false: a payment the payer broadcast is reported as paid" time="0.382295772">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor, ?wait=true: a payment the payer broadcast is reported as paid" time="0.35242486">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor, ?wait=false: a payment the payer broadcast is reported as paid" time="0.386442987">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: a payment that failed on-chain is reported as failed" time="0.336041767">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: a payment that failed on-chain is reported as failed" time="0.349958608">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: a payment that failed on-chain is reported as failed" time="0.370890804">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: a payment that failed on-chain is reported as failed" time="0.382665669">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: a payment that failed on-chain is reported as failed" time="0.374863487">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation, ?wait=true: a payment the network does not have is refused by name, with its reason and hash" time="0.19888438">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation, ?wait=false: a payment the network does not have is refused by name, with its reason and hash" time="0.170666958">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry, ?wait=true: a payment the network does not have is refused by name, with its reason and hash" time="0.142322688">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry, ?wait=false: a payment the network does not have is refused by name, with its reason and hash" time="0.136317129">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring, ?wait=true: a payment the network does not have is refused by name, with its reason and hash" time="0.169786119">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring, ?wait=false: a payment the network does not have is refused by name, with its reason and hash" time="0.160792144">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient, ?wait=true: a payment the network does not have is refused by name, with its reason and hash" time="0.169634341">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient, ?wait=false: a payment the network does not have is refused by name, with its reason and hash" time="0.158082943">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor, ?wait=true: a payment the network does not have is refused by name, with its reason and hash" time="0.157110234">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor, ?wait=false: a payment the network does not have is refused by name, with its reason and hash" time="0.15373852">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; a closed deployment: the conflict keeps its reason and names the hash" time="0.182809144">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; maxTime passes between the expiry check and the shared submission&apos;s own &gt; not found: refused with its reason and the hash" time="0.159231366">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; maxTime passes between the expiry check and the shared submission&apos;s own &gt; landed: reported as paid" time="0.278735307">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: when the lookup throws, the result is unconfirmed and not refused" time="0.162052787">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: when the lookup is unclear, the result is unconfirmed and not refused" time="0.171994175">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: when the lookup throws, the result is unconfirmed and not refused" time="0.140506046">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: when the lookup is unclear, the result is unconfirmed and not refused" time="0.143522979">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: when the lookup throws, the result is unconfirmed and not refused" time="0.166852985">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: when the lookup is unclear, the result is unconfirmed and not refused" time="0.170031084">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: when the lookup throws, the result is unconfirmed and not refused" time="0.166548078">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: when the lookup is unclear, the result is unconfirmed and not refused" time="0.164377036">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: when the lookup throws, the result is unconfirmed and not refused" time="0.151842735">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: when the lookup is unclear, the result is unconfirmed and not refused" time="0.141546628">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; a deployment that closes meanwhile: the payment is still reported" time="0.27720912">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; an RPC failure in a check is not a refusal, so nothing is looked up" time="0.161459733">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; a payment that passes every check is sent without a lookup" time="0.210503985">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; one another request claims during the lookup is on its way, not refused" time="0.1773561">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; one another request claims just after a failed check is on its way, not refused" time="0.164780748">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="already sent: one send, however often it is submitted &gt; returns the stored status without re-checking or simulating" time="0.547150364">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="already sent: one send, however often it is submitted &gt; two simultaneous submits of one signed transaction send it once" time="0.281259616">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="already sent: one send, however often it is submitted &gt; a request whose twin landed first gets the payment&apos;s status, not a refusal" time="0.516752507">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="already sent: one send, however often it is submitted &gt; a retry after an ambiguous send does not send again" time="0.489398513">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="already sent: one send, however often it is submitted &gt; an RPC failure while looking up a sent payment is not recorded as a refusal" time="0.29931643">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="already sent: one send, however often it is submitted &gt; another transaction with a sent payment&apos;s nonce is refused, not sent" time="0.266649734">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; wiring: a live contract that does not run the trusted code" time="0.069882584">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; recipient: a live Pay contract that pays someone else" time="0.072823781">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; wiring: a deployment record that does not match its flow, with no RPC call" time="0.137854518">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; an RPC failure on the ledger read is an error, never the legacy path" time="0.059504923">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; a simulation that reverts" time="0.068798167">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; a payer account that does not exist" time="0.073086369">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; keeps the partner&apos;s own text for a payer who can&apos;t pay" time="0.106852822">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; execution arguments, as on the legacy branch" time="0.052760052">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; Receive -&gt; Pay: prepares and submits the plain deposit" time="0.207455053">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; an old swap deployment: prepares and submits the plain deposit" time="0.217715717">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; a swap deployment whose trigger build is unknown: prepares and submits the plain deposit" time="0.172605923">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; Swap -&gt; Split: prepares and submits the plain deposit" time="0.179790096">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; Swap -&gt; Pay -&gt; Pay: prepares and submits the plain deposit" time="0.180302943">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; Receive -&gt; Pay: still refuses execute_swap_v1" time="0.063442605">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; an old swap deployment: still refuses execute_swap_v1" time="0.084383681">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; a swap deployment whose trigger build is unknown: still refuses execute_swap_v1" time="0.060107948">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; Swap -&gt; Split: still refuses execute_swap_v1" time="0.065057972">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; Swap -&gt; Pay -&gt; Pay: still refuses execute_swap_v1" time="0.069118152">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; policy-v1: its own branch runs first" time="0.106563338">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="every other deployment keeps its path, with no new RPC call &gt; version 2: its own branch runs first, and a conditional deployment needs it" time="0.170943321">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="whose requests they are &gt; a deployment_token is named in the audit log, and its waits share its own places" time="1.618768942">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="whose requests they are &gt; a developer_token is named in the audit log, and its waits share its own places" time="1.568510868">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="whose requests they are &gt; an unexpected error keeps its own text out of the audit log" time="0.134343619">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the same service without a token, for the app routes (#1334) &gt; prepares and sends as a trigger payment" time="0.169031785">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the same service without a token, for the app routes (#1334) &gt; reports an expired payment the payer broadcast" time="0.229933958">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the same service without a token, for the app routes (#1334) &gt; reports a plain deposit it already submitted, from that transaction&apos;s own allowance" time="0.069328248">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/api-path.test.ts" name="the same service without a token, for the app routes (#1334) &gt; audits a refusal with no user and no token" time="0.051381243">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/app-path.test.ts" timestamp="2026-12-29T23:40:13.362Z" hostname="local" tests="119" failures="0" errors="0" skipped="0" time="26.271535545">
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; wait=true, the default: sends the prepared transaction and returns its result" time="0.668168015">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; wait=false: answers PENDING once the network has it" time="0.25193403">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; wait=true: reports a payment that failed on-chain" time="0.355895018">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; re-reads the contracts, then simulates the signed bytes, then sends" time="0.229372613">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; returns the unsigned transaction, its network, its expiry and the stored terms" time="0.101313913">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; terms, stored intent and transaction agree: Pay full amount" time="0.096988922">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; terms, stored intent and transaction agree: Pay a percentage that does not divide evenly" time="0.115481963">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; terms, stored intent and transaction agree: Pay a fixed amount below min_out" time="0.099290399">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; terms, stored intent and transaction agree: Pay a fixed amount above min_out" time="0.113143593">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; serverTime is read before any work, however long the quote takes" time="0.072169402">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; records the send as a trigger payment with no user and no token" time="0.246593505">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="prepare, sign, submit, with no login and no token &gt; two open intents for one payer can both be paid" time="0.443602203">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; a well-formed swap payment Paiflow never prepared" time="0.142858283">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; another nonce" time="0.124794141">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another deployment" time="0.141310219">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another payer" time="0.133230883">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another action" time="0.131354814">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="no stored intent: refused with no RPC call at all &gt; an intent of another network" time="0.121149753">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; amount: a different XLM amount" time="0.135462139">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; tokens: a different input token" time="0.129152172">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; tokens: a different output token" time="0.175030625">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; minimum: a min_out one stroop lower" time="0.168841605">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; expiry: a later expires_at_ledger" time="0.138266169">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; time_bounds: a later maxTime" time="0.149883705">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; auth: an authorization without the nested transfer" time="0.149383031">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; envelope: a raised fee" time="0.148661102">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; envelope: an added memo" time="0.127611965">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; envelope: another sequence number" time="0.150926385">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="altered after preparation, then signed by the payer: refused by name, no RPC call &gt; expiry: altered and expired" time="0.149555787">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; unsigned" time="0.142055632">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; signed by another key" time="0.145055977">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; signed for another network" time="0.160862122">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; expiry: the prepared transaction, unsigned and expired" time="0.141249793">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the payer&apos;s signature: refused with no RPC call &gt; expiry: the prepared transaction, signed by another key and expired" time="0.134124418">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; a plain deposit into this deployment&apos;s trigger" time="0.071360663">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; another function of the trigger" time="0.068672279">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; the prepared call sent to another contract" time="0.114379164">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="not a protected swap payment: refused with no RPC call &gt; the prepared call with a second operation" time="0.121775556">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; wiring: the live swapper no longer runs the trusted code" time="0.300013779">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; recipient: the live Pay contract pays someone else" time="0.296424942">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: a failing simulation" time="0.270552927">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: a resource shortfall" time="0.283306896">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; simulation: a fee shortfall" time="0.293742478">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; an RPC failure in the wiring and recipient checks is an error, not a refusal" time="0.267271966">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the last checks before a first send: nothing is sent and the intent stays payable &gt; an RPC failure in the simulation check is an error, not a refusal" time="0.311903386">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: a payment the payer broadcast is reported with its result, SUCCESS" time="0.387062404">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: a payment the payer broadcast is reported with its result, FAILED" time="0.375220805">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: a payment the payer broadcast is reported with its result, SUCCESS" time="0.343950918">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: a payment the payer broadcast is reported with its result, FAILED" time="0.338891158">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: a payment the payer broadcast is reported with its result, SUCCESS" time="0.358128509">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: a payment the payer broadcast is reported with its result, FAILED" time="0.376071195">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: a payment the payer broadcast is reported with its result, SUCCESS" time="0.348560319">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: a payment the payer broadcast is reported with its result, FAILED" time="0.375361661">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: a payment the payer broadcast is reported with its result, SUCCESS" time="0.352022762">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: a payment the payer broadcast is reported with its result, FAILED" time="0.352644847">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: a payment the network does not have is refused by name, with its hash" time="0.147970355">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: a payment the network does not have is refused by name, with its hash" time="0.134407831">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: a payment the network does not have is refused by name, with its hash" time="0.150127965">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: a payment the network does not have is refused by name, with its hash" time="0.155613439">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: a payment the network does not have is refused by name, with its hash" time="0.150445365">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; simulation: when the lookup fails, the result is unconfirmed and not refused" time="0.156309075">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; expiry: when the lookup fails, the result is unconfirmed and not refused" time="0.153328218">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; wiring: when the lookup fails, the result is unconfirmed and not refused" time="0.141298451">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; recipient: when the lookup fails, the result is unconfirmed and not refused" time="0.156700724">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; floor: when the lookup fails, the result is unconfirmed and not refused" time="0.12646273">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; a deployment that closes meanwhile: a landed payment is still reported" time="0.285913962">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="the prepared transaction itself is looked up once before it is refused (decision 16) &gt; a deployment that closes meanwhile: a payment not found is refused with its hash" time="0.151964827">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="already sent: one send, however often it is submitted &gt; returns the stored status without re-checking or simulating" time="0.500202402">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="already sent: one send, however often it is submitted &gt; submitted on the app and API paths at once, it is sent once" time="0.25779064">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="already sent: one send, however often it is submitted &gt; a retry after a send with no answer says UNKNOWN again, not PENDING, and does not send" time="0.534479019">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="already sent: one send, however often it is submitted &gt; a retry after a send that the network refused says REJECTED again, not PENDING, and does not send" time="0.459846456">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="already sent: one send, however often it is submitted &gt; a retry after the network accepted it says PENDING until it lands" time="0.270072838">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="already sent: one send, however often it is submitted &gt; another transaction with a sent payment&apos;s nonce is refused, not sent" time="0.239817346">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; wiring: a live contract that does not run the trusted code" time="0.050678722">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; recipient: a live Pay contract that pays someone else" time="0.056590291">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; wiring: a deployment record that does not match its flow, with no RPC call" time="0.112833797">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; an RPC failure on the ledger read, without naming the endpoint" time="0.049961535">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; a simulation that reverts" time="0.062720944">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; an amount too small to swap" time="0.071989498">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; a payer account that does not exist" time="0.05473608">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a preparation that cannot be protected stores and returns nothing &gt; an amount above the payer&apos;s balance, in the payer&apos;s words" time="0.057723453">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; Receive -&gt; Pay: no RPC call, no row" time="0.159489305">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; an old swap deployment: no RPC call, no row" time="0.166026831">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; a swap deployment whose trigger build is unknown: no RPC call, no row" time="0.153964794">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; Swap -&gt; Split: no RPC call, no row" time="0.157304169">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; Swap -&gt; Pay -&gt; Pay: no RPC call, no row" time="0.151023523">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; policy-v1: no RPC call, no row" time="0.156892642">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a deployment that does not take protected swaps is refused on both routes &gt; conditional (version 2): no RPC call, no row" time="0.204583684">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; an unknown, unconfirmed or other-network deployment: one answer that tells nothing" time="0.363372053">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; a deployment being retired takes no new request" time="0.061883483">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses no amount and stores nothing" time="0.039641102">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a zero amount and stores nothing" time="0.051647835">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a negative amount and stores nothing" time="0.042824561">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a decimal amount and stores nothing" time="0.047991707">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses an amount that is a number and stores nothing" time="0.045305496">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses an amount above i128 and stores nothing" time="0.050219707">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a megabyte of digits and stores nothing" time="0.060449782">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a contract as payer and stores nothing" time="0.053782145">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a muxed payer and stores nothing" time="0.049146167">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; prepare refuses a minimum of the caller&apos;s own, which is D3&apos;s and stores nothing" time="0.048249369">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; submit refuses an envelope over the size limit and stores nothing" time="0.054312193">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; submit refuses text that is not an envelope and stores nothing" time="0.050155527">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; submit refuses an intent id and stores nothing" time="0.049130779">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; submit refuses an unknown wait value and stores nothing" time="0.049507526">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; a body of &quot;{&quot; is refused, not an error" time="0.07680089">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; a body of &quot;null&quot; is refused, not an error" time="0.071583691">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; a body of &quot;[]&quot; is refused, not an error" time="0.067474302">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; a body of &quot;\&quot;text\&quot;&quot; is refused, not an error" time="0.068015776">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; preparing in someone else&apos;s name does not stop them from paying" time="0.496657431">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; resubmitting a sent payment does not use up anyone else&apos;s status lookups" time="0.884993674">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; a fourth waiting request for one payer is answered at once" time="1.312982732">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="open to the public: what a stranger can and cannot do &gt; only this payer&apos;s requests on this deployment share those places" time="0.558960204">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="rate limits for each address &gt; prepare: 12 a minute for one deployment, then no RPC call and no row" time="0.822207869">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="rate limits for each address &gt; submit: 20 a minute for one deployment, then no row" time="0.952216608">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="rate limits for each address &gt; prepare: 30 a minute over all deployments, then no RPC call, no row, and submitting works" time="0.602658331">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="rate limits for each address &gt; 120 a minute over both routes and all deployments" time="0.273166871">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="rate limits for each address &gt; every limit counts for 60 seconds" time="0.060988981">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="rate limits for each address &gt; forwarding headers that hold no address share one allowance" time="0.340849324">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/app-path.test.ts" name="a sandbox visitor&apos;s own swap deployment &gt; is payable, by its payer&apos;s signature alone and never the relayer&apos;s" time="0.220862147">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/compare-quotes.test.ts" timestamp="2026-12-29T23:40:13.414Z" hostname="local" tests="7" failures="0" errors="0" skipped="0" time="0.01726184">
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 99000000 then 99000001: up by 1" time="0.007557725">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 99000000 then 98000000: down by 1000000" time="0.000975215">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 99000000 then 99000000: same by 0" time="0.000537743">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 0 then 5: up by 5" time="0.000666113">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 5 then 0: down by 5" time="0.000785225">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 9007199254740993 then 9007199254740992: down by 1" time="0.000473814">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/compare-quotes.test.ts" name="compareQuotes &gt; 170141183460469231731687303715884105726 then 170141183460469231731687303715884105727: up by 1" time="0.00062095">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/existing-submission-routes.test.ts" timestamp="2026-12-29T23:40:13.420Z" hostname="local" tests="27" failures="0" errors="0" skipped="0" time="3.837917794">
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; submit-trigger refuses it" time="0.279835144">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; submit-invoke refuses it" time="0.17273057">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; deploy submit refuses it" time="0.124788677">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; app configuration/submit does not find the swap&apos;s intent" time="0.140220296">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 configuration/submit does not find the swap&apos;s intent" time="0.174950719">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 funding/submit (schedule) does not find the swap&apos;s intent" time="0.159390147">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 funding/submit (webhook) does not find the swap&apos;s intent" time="0.105544192">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 schedule/pause/submit does not find the swap&apos;s intent" time="0.10884528">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 schedule/resume/submit does not find the swap&apos;s intent" time="0.110997987">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 schedule/retrieve/submit does not find the swap&apos;s intent" time="0.112616551">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 subscription/cancel/submit does not find the swap&apos;s intent" time="0.116328847">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 subscription/reactivate/submit does not find the swap&apos;s intent" time="0.118022529">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action payment.execute with this exact hash cannot send it" time="0.113316214">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action configuration.mutate with this exact hash cannot send it" time="0.096477044">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action subscription.cancel with this exact hash cannot send it" time="0.098309833">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action subscription.reactivate with this exact hash cannot send it" time="0.085787611">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action schedule.pause with this exact hash cannot send it" time="0.097643908">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action schedule.resume with this exact hash cannot send it" time="0.088297853">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action schedule.retrieve with this exact hash cannot send it" time="0.080683517">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action schedule.fund with this exact hash cannot send it" time="0.089515346">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; even an intent of action webhook.fund with this exact hash cannot send it" time="0.077182274">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 execute/submit, policy-v1 branch, does not find it" time="0.156480115">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; v1 execute/submit, version-2 branch, does not find it" time="0.156304477">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; hosted-execution/submit has no payment form for this deployment" time="0.07409633">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; subscription-allowance/submit accepts only the approval it prepared" time="0.101987058">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; deploy submit refuses it for a deployment waiting for its own signature" time="0.114209122">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/existing-submission-routes.test.ts" name="a signed execute_swap_v1 payment on the existing submission routes &gt; template-instance submit refuses it, in the service both routes share" time="0.100598754">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/old-trigger-routes.test.ts" timestamp="2026-12-29T23:40:13.431Z" hostname="local" tests="36" failures="0" errors="0" skipped="0" time="6.272553395">
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; trigger prepares nothing and asks for a reload, with no RPC call" time="0.187302257">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; submit-trigger never sends a deposit signed before the release" time="0.233053836">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; that signed deposit is then proven expired, which frees the old page" time="0.197068841">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; CONFIRMED, from the database" time="0.135706384">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; FAILED, from the database" time="0.114388572">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; landed since" time="0.15957444">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; not found on the network: still pending, not refused ({&quot;outcome&quot;:&quot;ACCEPTED&quot;,&quot;acceptedAt&quot;:&quot;2026-12-29T23:39:44.993Z&quot;})" time="0.176962288">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; not found on the network: still pending, not refused ({})" time="0.135787067">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; not found on the network: still pending, not refused ({&quot;outcome&quot;:&quot;REJECTED&quot;})" time="0.149653792">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; a failed lookup is an error, not a refusal" time="0.126900393">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; a deposit already submitted reports its result and is never sent again &gt; a deposit submitted to another deployment does not count" time="0.120387275">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; the owner&apos;s invoke QR code holds no deposit and points to the payment page" time="0.09358133">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (candidate) &gt; the QR code and the embed&apos;s QR code open the payment page" time="0.100721246">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; trigger prepares nothing and asks for a reload, with no RPC call" time="0.059574051">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; submit-trigger never sends a deposit signed before the release" time="0.155189217">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; that signed deposit is then proven expired, which frees the old page" time="0.154962911">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; CONFIRMED, from the database" time="0.117521586">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; FAILED, from the database" time="0.109859809">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; landed since" time="0.126469966">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; not found on the network: still pending, not refused ({&quot;outcome&quot;:&quot;ACCEPTED&quot;,&quot;acceptedAt&quot;:&quot;2026-12-29T23:39:44.995Z&quot;})" time="0.117684862">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; not found on the network: still pending, not refused ({})" time="0.110887065">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; not found on the network: still pending, not refused ({&quot;outcome&quot;:&quot;REJECTED&quot;})" time="0.125369957">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; a failed lookup is an error, not a refusal" time="0.111005144">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; a deposit already submitted reports its result and is never sent again &gt; a deposit submitted to another deployment does not count" time="0.139173871">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; the owner&apos;s invoke QR code holds no deposit and points to the payment page" time="0.074652566">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="a protected swap deployment (refused) &gt; the QR code and the embed&apos;s QR code open the payment page" time="0.088242123">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; Receive → Pay" time="0.219527739">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; Swap → Split" time="0.202692135">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; an old swap deployment" time="0.203694313">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; webhook" time="0.199558695">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; streamer" time="0.194053074">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; Receive → Pay: the invoke QR code still holds it" time="0.084190484">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; Swap → Split: the invoke QR code still holds it" time="0.069612035">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; an old swap deployment: the invoke QR code still holds it" time="0.078007081">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; policy-v1 keeps its own answer: these routes never took it" time="0.081671964">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/old-trigger-routes.test.ts" name="every other flow still prepares and submits, with the same RPC calls &gt; conditional keeps its own answer: these routes never took it" time="0.088147977">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/payer-prepare-error.test.ts" timestamp="2026-12-29T23:40:13.448Z" hostname="local" tests="8" failures="0" errors="0" skipped="0" time="0.023753626">
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; an amount above the balance" time="0.008370673">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; an amount that leaves less than the reserve" time="0.002144699">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; an account that does not exist" time="0.001257611">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; details the flow doesn&apos;t take" time="0.001071548">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; a payment that doesn&apos;t match the flow" time="0.001568849">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; a swap that returns too little" time="0.001472013">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; any other revert, in its own words" time="0.001163744">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/payer-prepare-error.test.ts" name="why a payment could not be prepared &gt; leaves every other failure as the partner API reports it" time="0.00262157">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/quote-clock.test.ts" timestamp="2026-12-29T23:40:13.452Z" hostname="local" tests="2" failures="0" errors="0" skipped="0" time="0.010063329">
+        <testcase classname="tests/unit/swap-payments/quote-clock.test.ts" name="the time left to sign a quote &gt; counts from before the request, whatever the device&apos;s clock says" time="0.006090109">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/quote-clock.test.ts" name="the time left to sign a quote &gt; uses the clock that moved further" time="0.000954187">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/terms.test.ts" timestamp="2026-12-29T23:40:13.453Z" hostname="local" tests="24" failures="0" errors="0" skipped="0" time="0.040918718">
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; full amount" time="0.002548435">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; half, rounded down" time="0.000383467">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; a third, rounded down" time="0.000204114">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; one stroop short of the next" time="0.000415036">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; a share that rounds down to nothing" time="0.00035672">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; fixed, below the output" time="0.000315028">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; fixed, equal to the output" time="0.000170854">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; fixed, above the output" time="0.000114274">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; the largest amount a contract holds" time="0.000572403">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="recipientMinimum, as the Pay contract pays &gt; matches the contract&apos;s own formula, and never falls when the output rises" time="0.003286028">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="swapPaymentTerms &gt; {&quot;amountStroops&quot;:&quot;0&quot;,&quot;percentageBps&quot;:10000}: the recipient&apos;s setting, minimum and what stays" time="0.01193902">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="swapPaymentTerms &gt; {&quot;amountStroops&quot;:&quot;0&quot;,&quot;percentageBps&quot;:5000}: the recipient&apos;s setting, minimum and what stays" time="0.002701387">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="swapPaymentTerms &gt; {&quot;amountStroops&quot;:&quot;0&quot;,&quot;percentageBps&quot;:9999}: the recipient&apos;s setting, minimum and what stays" time="0.00184738">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="swapPaymentTerms &gt; {&quot;amountStroops&quot;:&quot;98999999&quot;,&quot;percentageBps&quot;:0}: the recipient&apos;s setting, minimum and what stays" time="0.002070237">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="swapPaymentTerms &gt; {&quot;amountStroops&quot;:&quot;99000000&quot;,&quot;percentageBps&quot;:0}: the recipient&apos;s setting, minimum and what stays" time="0.000904528">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="swapPaymentTerms &gt; {&quot;amountStroops&quot;:&quot;99000001&quot;,&quot;percentageBps&quot;:0}: the recipient&apos;s setting, minimum and what stays" time="0.000627926">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; accepts a response, also when a small share rounds down to nothing" time="0.003144593">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses no terms" time="0.000445638">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses no server time" time="0.000961333">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses a server time that is not a time" time="0.001007116">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses an expiry that is not a time" time="0.000706125">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses an unknown network" time="0.000321697">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses an amount as a number" time="0.00064176">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/terms.test.ts" name="SwapPrepareResponseSchema &gt; refuses a negative amount" time="0.001086803">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/swap-payments/tx-status.test.ts" timestamp="2026-12-29T23:40:13.470Z" hostname="local" tests="50" failures="0" errors="0" skipped="0" time="2.96448335">
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a stored result answers when RPC no longer finds the payment &gt; SUCCESS and FAILED, with no further RPC call" time="0.122820925">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a stored result answers when RPC no longer finds the payment &gt; EXPIRED, with no further RPC call" time="0.048479925">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a stored result answers when RPC no longer finds the payment &gt; SUCCESS with ledger null proves nothing" time="0.048311702">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a stored result answers when RPC no longer finds the payment &gt; SUCCESS with ledger 0 proves nothing" time="0.054014894">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a stored result answers when RPC no longer finds the payment &gt; FAILED with ledger null proves nothing" time="0.044373525">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a stored result answers when RPC no longer finds the payment &gt; FAILED with ledger -1 proves nothing" time="0.039517569">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is EXPIRED once the ledger proves it can never land, and nothing is written" time="0.048398367">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; before its time limit is PENDING, with no proof attempted" time="0.040707174">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; with the time limit &quot;0&quot; is PENDING" time="0.042909162">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; with the time limit &quot;soon&quot; is PENDING" time="0.041192225">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; with the time limit &quot;&quot; is PENDING" time="0.043581167">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is PENDING until a ledger closes after the limit" time="0.043156224">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is PENDING when RPC&apos;s history starts after the preparation" time="0.048294179">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is PENDING when RPC&apos;s history has no start" time="0.048781137">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is PENDING when RPC&apos;s history is behind the closed ledger" time="0.042000235">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is PENDING when RPC&apos;s history ends at the limit" time="0.036076861">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; without a usable preparation ledger is PENDING" time="0.036749788">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; is PENDING when RPC fails during the proof" time="0.075534406">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; that lands as SUCCESS during the proof is never EXPIRED, and the next check reports it" time="0.090364575">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, PREPARED &gt; that lands as FAILED during the proof is never EXPIRED, and the next check reports it" time="0.080165689">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is EXPIRED once the ledger proves it can never land, and nothing is written" time="0.038338655">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; before its time limit is PENDING, with no proof attempted" time="0.040335934">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; with the time limit &quot;0&quot; is PENDING" time="0.03900667">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; with the time limit &quot;soon&quot; is PENDING" time="0.041265256">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; with the time limit &quot;&quot; is PENDING" time="0.045642284">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is PENDING until a ledger closes after the limit" time="0.032049225">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is PENDING when RPC&apos;s history starts after the preparation" time="0.037388929">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is PENDING when RPC&apos;s history has no start" time="0.036415645">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is PENDING when RPC&apos;s history is behind the closed ledger" time="0.036563656">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is PENDING when RPC&apos;s history ends at the limit" time="0.040017093">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; without a usable preparation ledger is PENDING" time="0.033515345">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; is PENDING when RPC fails during the proof" time="0.086129192">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; that lands as SUCCESS during the proof is never EXPIRED, and the next check reports it" time="0.075572286">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="an open intent, SUBMITTING &gt; that lands as FAILED during the proof is never EXPIRED, and the next check reports it" time="0.064122787">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; asked for another deployment, SUCCESS" time="0.04526123">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; asked for another deployment, EXPIRED" time="0.037661935">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; asked for another deployment, PREPARED" time="0.042822888">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; asked for another deployment, SUBMITTING" time="0.03844364">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; stored for another network, SUCCESS" time="0.039274613">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; stored for another network, EXPIRED" time="0.043000813">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; stored for another network, PREPARED" time="0.033480161">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; stored for another network, SUBMITTING" time="0.035405389">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; another kind of intent, SUCCESS" time="0.088736146">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; another kind of intent, EXPIRED" time="0.049563015">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; another kind of intent, PREPARED" time="0.035007836">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; another kind of intent, SUBMITTING" time="0.050461504">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a payment that is not this deployment&apos;s swap payment gets no final answer &gt; an unknown hash" time="0.039243221">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="a database failure is PENDING, not an answer" time="0.03924142">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="RPC&apos;s own SUCCESS wins over a stored EXPIRED" time="0.05968126">
+        </testcase>
+        <testcase classname="tests/unit/swap-payments/tx-status.test.ts" name="RPC&apos;s own FAILED wins over a stored EXPIRED" time="0.034024708">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/conditional-hosted-payment-pages.test.tsx" timestamp="2026-12-29T23:40:13.496Z" hostname="local" tests="5" failures="0" errors="0" skipped="0" time="0.037431211">
+        <testcase classname="tests/unit/deploy/conditional-hosted-payment-pages.test.tsx" name="conditional hosted trigger page &gt; routes metadata-verified generation to the one form explicitly" time="0.026478824">
+        </testcase>
+        <testcase classname="tests/unit/deploy/conditional-hosted-payment-pages.test.tsx" name="conditional hosted trigger page &gt; retains generic receipt access without private name when disabled" time="0.002218638">
+        </testcase>
+        <testcase classname="tests/unit/deploy/conditional-hosted-payment-pages.test.tsx" name="conditional hosted trigger page &gt; retains generic receipt access without private name when retiring" time="0.001161984">
+        </testcase>
+        <testcase classname="tests/unit/deploy/conditional-hosted-payment-pages.test.tsx" name="conditional hosted trigger page &gt; retains generic receipt access without private name when retired" time="0.001097221">
+        </testcase>
+        <testcase classname="tests/unit/deploy/conditional-hosted-payment-pages.test.tsx" name="conditional hosted trigger page &gt; refuses malformed metadata before any legacy fallback" time="0.003798307">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/contract-call-wallet.test.tsx" timestamp="2026-12-29T23:40:13.500Z" hostname="local" tests="41" failures="0" errors="0" skipped="0" time="2.98086788">
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; preserves a same-deployment legacy prepare reservation before opening a wallet" time="0.362226367">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; preserves a same-deployment legacy transactions reservation before opening a wallet" time="0.030141849">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; preserves a same-deployment legacy invalid reservation before opening a wallet" time="0.03987917">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; ignores unrelated legacy reservations and permits a normal subscription action" time="0.093131609">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; refuses testnet actions with another server network before asking desktop to sign" time="0.082233936">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; refuses mainnet actions with another server network before asking desktop to sign" time="0.084781008">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; waits for selection and confirms through the supplied endpoints and server passphrase" time="0.1141026">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; ignores duplicate clicks, repeated choices and the post-selection close event" time="0.023617377">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; picker dismissal permits a deliberate retry without preparing or signing" time="0.088459692">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; signing rejection never submits and reports the existing transaction error" time="0.077787314">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract actions using the shared selected connection &gt; does not call success for failed finality" time="0.07359241">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; ignores stale picker callbacks after deployment changes" time="0.075795979">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; ignores stale picker callbacks after network changes" time="0.066230058">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; ignores stale picker callbacks after arguments changes" time="0.066790438">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; ignores stale picker callbacks after disabled changes" time="0.064126252">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; ignores stale picker callbacks after unmount changes" time="0.068283225">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; cannot sign a prepared action whose arguments changed during preparation" time="0.064141072">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; cannot submit a signature returned after unmount" time="0.065503461">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; reconciles a dispatched hash after navigation without waiting for its HTTP response" time="0.087570797">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; preserves status polling on unmount without showing stale success" time="0.070389963">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; keeps the same logical attempt through unrelated parent callback rerenders" time="0.07047696">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action attempt ownership &gt; an abandoned signature holds its identity and blocks a replacement action" time="0.087746376">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; saves only the computed hash before dispatch and never polls a substituted response hash" time="0.069079635">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; blocks replacement after a post-dispatch argument change until authoritative finality" time="0.095875696">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; retains an unknown hash through unmount/remount and permits only read-only recovery" time="0.134042683">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; does not repeat a lost submission after polling fails; status retry clears only terminal FAILED" time="0.099911771">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; loads a persisted marker after reload without preparing, signing or submitting" time="0.010315362">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; refuses corrupt recovery storage without deleting it or opening a wallet" time="0.007132681">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; never dispatches when its hash cannot be durably saved" time="0.069213077">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; retains a signing HOLD when the desktop wallet returns an invalid envelope" time="0.075308257">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="contract action dispatch recovery &gt; fails closed before wallet selection when Web Locks are unavailable" time="0.023448289">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="WalletConnect contract actions &gt; uses the selected topic despite an older same-account session and validates before submit" time="0.074247287">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="WalletConnect contract actions &gt; does not submit a response rejected by signed-envelope validation" time="0.073487944">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="WalletConnect contract actions &gt; rejects session removal while its signature response is pending" time="0.077587491">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="allowance protocol cross-surface admission &gt; blocks a generic action without copying, polling, or clearing the allowance intent" time="0.021032533">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="allowance protocol cross-surface admission &gt; checks the allowance marker again inside the shared lock before wallet access" time="0.0149584">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="allowance protocol cross-surface admission &gt; rejects an allowance marker that appears during wallet approval before generic admission" time="0.069844032">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="allowance protocol cross-surface admission &gt; fails closed on corrupt allowance state" time="0.011328076">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="allowance protocol cross-surface admission &gt; refreshes availability when allowance-specific reconciliation clears its marker" time="0.018418899">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="the extension&apos;s account was switched before signing (#1384) &gt; asks freighter for nothing, records nothing, and can retry" time="0.066505626">
+        </testcase>
+        <testcase classname="tests/unit/deploy/contract-call-wallet.test.tsx" name="the extension&apos;s account was switched before signing (#1384) &gt; asks lantern for nothing, records nothing, and can retry" time="0.105027032">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/swap-payment-form.test.tsx" timestamp="2026-12-29T23:40:13.523Z" hostname="local" tests="137" failures="0" errors="0" skipped="0" time="14.502675298">
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; quotes only after the wallet is connected, and asks for a signature only after approval" time="0.639845487">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; shows all seven items of the SOW&apos;s preview, and the network chip" time="0.091551681">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; shows the recipient&apos;s own minimum first, and what stays in the Pay contract" time="0.057868726">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; explains a fixed Pay that may leave something" time="0.053344766">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; keeps the recipient&apos;s trustline warning before the quote and before approval" time="0.128109869">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; refuses the amount &quot;&quot; with its own message" time="0.044621599">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; refuses the amount &quot;0&quot; with its own message" time="0.057052611">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; refuses the amount &quot;1,5&quot; with its own message" time="0.054283357">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; refuses the amount &quot;abc&quot; with its own message" time="0.055986469">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; fills the amount from a link and starts nothing" time="0.026626186">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; names the action for the wallet it has" time="0.066237034">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; shows why a quote was refused, and keeps the amount" time="0.086049084">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; says that a quote limit was reached, and how long to wait: {&quot;retry-after&quot;:&quot;37&quot;}" time="0.055230975">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; says that a quote limit was reached, and how long to wait: {&quot;retry-after&quot;:&quot;1&quot;}" time="0.077984453">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; says that a quote limit was reached, and how long to wait: {}" time="0.079976773">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; says that a quote limit was reached, and how long to wait: {&quot;retry-after&quot;:&quot;soon&quot;}" time="0.075253817">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; asks for one quote and one signature however often a button is pressed" time="0.104396601">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; refuses a quote for another amount than the one asked for" time="0.031077872">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="quote and approval &gt; can be cancelled while the wallet or the quote doesn&apos;t answer" time="0.051680518">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a press after the cut-off, before the page noticed" time="0.096175134">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; still signs just before the cut-off" time="0.131386226">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a slow account check after the press" time="0.095914383">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; the cut-off is no shorter than an extension&apos;s last account read" time="0.006056288">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a page paused during the extension&apos;s last account read, answered on resume" time="0.134857319">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a prepare response handled minutes late" time="0.119243959">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a slow prepare response counts from before the request" time="0.129602902">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a page resumed after expiry, whose timers were paused" time="0.060488305">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a device clock that is hours ahead" time="0.068672618">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a device clock that is hours behind" time="0.066720448">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="an expired quote is never given to the wallet &gt; a device clock set back while the quote is shown" time="0.087019513">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; goes from fresh to expiring to expired by itself, each looking different without color" time="0.111623831">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; shows the seconds left, and tells screen readers only twice" time="0.326155665">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; replaces the sign button at the cut-off with no press, for the pointer and the keyboard" time="0.067296267">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; has no sign button in the very frame that says the quote expired" time="0.127823821">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; leaves a payer who is reading where they are" time="0.10392031">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; notices on return to a paused page, before any press" time="0.065433641">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; keeps counting to the time limit while the wallet has the request" time="0.107413258">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the countdown &gt; drops an old problem when the quote expires" time="0.165922175">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; is never asked for by the page itself" time="0.073431841">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; shows a price that went up" time="0.122117666">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; shows a price that went down" time="0.123078522">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; shows a price that went unchanged" time="0.110508174">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; shows a price that went in the estimate alone" time="0.088745836">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; needs a new approval, and only its own transaction can be signed" time="0.131451032">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; compares with the last quote, not the first" time="0.122538064">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; compares nothing on a first quote, or after the amount changed" time="0.168578181">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; compares nothing once the amount was changed and changed back" time="0.102716595">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; after a reload, compares only for the same amount" time="0.09965325">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; after a reload, compares only for another amount from a new link" time="0.116266581">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; still compares after a failed attempt to get one" time="0.184009825">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; still compares after a failed attempt and a reload" time="0.18745247">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; does not compare with a quote that was cancelled before it was shown" time="0.076447673">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a new quote &gt; starts no comparison with a payment that was already made" time="0.148807486">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; catches a wallet on another network on its first connection, before a quote" time="0.056081421">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; explains a refused connection without the wallet kit&apos;s own text" time="0.036758329">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; names the quote&apos;s account when the wallet switched to another, and signs once it is back" time="0.131327489">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; says how to go on when Lantern&apos;s extension ended its connection after the quote" time="0.139191789">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; says how to go on when freighter doesn&apos;t confirm its account" time="0.116905874">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; says how to go on when lantern doesn&apos;t confirm its account" time="0.094523708">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; does not say to connect again when the account changed while it was signing" time="0.118421952">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="what the wallet reports, in words that fit this screen &gt; does not say to connect again when the network changed while it was signing" time="0.109986003">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a confirmed payment &gt; stands out with an icon, one line and one toast" time="0.08791981">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a confirmed payment &gt; is not announced again after a reload, but still shown" time="0.092214701">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a confirmed payment &gt; is announced when it confirms after a reload" time="0.020086041">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a confirmed payment &gt; has none of that for FAILED" time="0.074943551">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a confirmed payment &gt; has none of that for EXPIRED" time="0.080873794">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the time limit with the wallet open &gt; ends the wait, never submits a late signature, and lets the payer start again once expiry is proven" time="0.261488879">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the time limit with the wallet open &gt; notices on return to a page whose timers were paused, before a waiting signature is used" time="0.084089336">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the time limit with the wallet open &gt; does not submit a signature that arrives after the limit but before the page noticed" time="0.086801941">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the time limit with the wallet open &gt; submits a signature that arrives after the cut-off but in time" time="0.069581001">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="the time limit with the wallet open &gt; a refusal after the limit no longer releases the record" time="0.065070999">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; at once after the wallet&apos;s own refusal, with a new connection for the same payer" time="0.12363847">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not with another account for the same quote" time="0.092506971">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; at once when the wallet was never asked" time="0.081256306">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not after an unclear wallet error, until the network gives a final answer" time="0.126921592">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not while another tab is paying this deployment" time="0.103004861">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; says so when another tab holds the lock, and asks for nothing" time="0.113390205">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; points at the other tab&apos;s payment, not at this quote, when that tab holds the lock" time="0.110288433">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not when stored status can&apos;t be read" time="0.041329991">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not while an approval on this deployment is unresolved: before the quote" time="0.05138802">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not while an approval on this deployment is unresolved: before the signature" time="0.098596357">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; not when stored status became unreadable after the wallet was asked" time="0.080699287">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; connects again when the wallet was forgotten without this page noticing" time="0.065657387">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="when the payer may pay again &gt; gives up the quote when its wallet is forgotten" time="0.087538804">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; SUCCESS undefined is final" time="0.137467411">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; FAILED ONCHAIN_FAILED is final" time="0.117200951">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; REJECTED EXPIRED is final" time="0.089341593">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; UNKNOWN keeps the record and follows the network" time="0.088518315">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; RPC_REJECTED keeps the record and follows the network" time="0.087231615">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; a refusal keeps the record and follows the network" time="0.135715363">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; a conflict keeps the record and follows the network" time="0.079820775">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; 429 keeps the record and follows the network" time="0.083790521">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; 500 keeps the record and follows the network" time="0.091803931">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; not JSON keeps the record and follows the network" time="0.140938913">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; another hash keeps the record and follows the network" time="0.111046045">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; no answer keeps the record and follows the network" time="0.078958638">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; a payment nobody can vouch for stays unknown until it is checked" time="0.084289999">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; checks again by itself when the payer returns to the page" time="0.093155893">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="submission answers &gt; keeps the result until the payer deliberately starts another payment" time="0.088672492">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="reload &gt; while a quote is shown: restores the amount and asks for approval again" time="0.052554055">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="reload &gt; while the wallet is open: follows the record, and never uses that signature" time="0.084541507">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="reload &gt; after submitting: follows the payment to its end and shows it" time="0.091647804">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="reload &gt; shows the hash alone without this tab&apos;s copy, and never trusts a copy of another payment" time="0.020910668">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="reload &gt; keeps a final result that arrives after the payer left the page" time="0.08442493">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="reload &gt; stores no transaction, signed or not" time="0.071137356">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="Lantern&apos;s own frame &gt; signs after approval; a refusal releases the record and the next attempt reads the account again" time="0.106865094">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="Lantern&apos;s own frame &gt; is not asked to sign after a slow account read, such as while it waits to be unlocked" time="0.0925009">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="Lantern&apos;s own frame &gt; is not asked to sign when the page was paused during the read, answered on resume" time="0.059787416">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="Lantern&apos;s own frame &gt; does not sign with another account for the same quote" time="0.085964893">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="Lantern&apos;s own frame &gt; passes the attempt&apos;s abort signal to the wallet" time="0.069593868">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; shows the quote first, then asks the approved session and pays" time="0.095439876">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; says what to do when Freighter shows nothing, in the dialog and behind it, and frees nothing" time="0.261433618">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; drops the advice when the payer changes the amount" time="0.091378512">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; gives no advice once Freighter answered: a refusal in time, or an unclear error" time="0.126258657">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; drops the advice when a refusal arrives after the limit, and still frees nothing" time="0.096975652">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; drops the advice when a signature arrives after the limit, and still frees nothing" time="0.121084584">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; gives no advice for an answer that came while the page was paused past the limit" time="0.124709176">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; gives no advice when the quote expired without Freighter being asked" time="0.052672173">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; gives no advice when the limit passed just before Freighter would have been asked" time="0.062901376">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; says how to go on when the session ended while the quote was shown" time="0.070455313">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; does not say to connect again when the session ended while it was signing" time="0.070941379">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; gives no Freighter advice for another wallet app" time="0.084339052">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; closes its dialog at the time limit, and never submits a late signature" time="0.088397192">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; lets the payer go on at once after a refusal in the app" time="0.102698282">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="a phone wallet over WalletConnect &gt; records nothing when the session ended while the quote was shown" time="0.103551807">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="gives no phone advice for Freighter&apos;s browser extension" time="0.086389961">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="layout &gt; keeps the main button in view, before and after the quote expires" time="0.095200873">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="layout &gt; puts a price change before the terms" time="0.081831284">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="layout &gt; puts the recipient straight after the guaranteed minimum and its note" time="0.038913435">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="layout &gt; puts the trustline warning before the terms" time="0.058589973">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; amount" time="0.23039695">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; quote, with focus on its heading" time="0.396918902">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; expiring quote" time="0.253080409">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; expired quote" time="0.18073949">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; new quote with a price change" time="0.253247675">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; paid" time="0.196628407">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-form.test.tsx" name="accessibility &gt; refused deployment: no way to pay" time="0.071071404">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/swap-payment-page.test.tsx" timestamp="2026-12-29T23:40:13.584Z" hostname="local" tests="9" failures="0" errors="0" skipped="0" time="13.546257526">
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="a protected swap deployment &gt; the previewed values match the transaction the wallet is given and the stored payment: Pay the full amount" time="3.406105251">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="a protected swap deployment &gt; the previewed values match the transaction the wallet is given and the stored payment: Pay 12.5%" time="2.592319007">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="a protected swap deployment &gt; the previewed values match the transaction the wallet is given and the stored payment: Pay a fixed amount below the minimum" time="2.485009479">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="a protected swap deployment &gt; the previewed values match the transaction the wallet is given and the stored payment: Pay a fixed amount above it" time="2.538292712">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="which screen a deployment gets &gt; a deployment whose record doesn&apos;t match: a message, and no way to pay" time="0.078753812">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="which screen a deployment gets &gt; another network, or a retired deployment: not found" time="0.067666457">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="which screen a deployment gets &gt; an old swap deployment keeps today&apos;s screen" time="0.09310882">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="which screen a deployment gets &gt; Receive → Pay keeps today&apos;s screen" time="0.061514214">
+        </testcase>
+        <testcase classname="tests/unit/deploy/swap-payment-page.test.tsx" name="which screen a deployment gets &gt; Swap → Split keeps today&apos;s screen" time="0.1016423">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/trigger-safety.test.tsx" timestamp="2026-12-29T23:40:13.588Z" hostname="local" tests="40" failures="0" errors="0" skipped="0" time="2.176596032">
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="the extension&apos;s account was switched before signing (#1384) &gt; payment asks freighter for nothing, records nothing, and can retry" time="0.588991976">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="the extension&apos;s account was switched before signing (#1384) &gt; payment asks lantern for nothing, records nothing, and can retry" time="0.12586257">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="the extension&apos;s account was switched before signing (#1384) &gt; allowance asks freighter for nothing, records nothing, and can retry" time="0.11070332">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="the extension&apos;s account was switched before signing (#1384) &gt; allowance asks lantern for nothing, records nothing, and can retry" time="0.11659858">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; blocks a same-deployment legacy preparation without clearing it: {}" time="0.033944498">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; blocks a same-deployment legacy preparation without clearing it: {&quot;mode&quot;:&quot;allowance&quot;,&quot;templateKind&quot;:&quot;SUBSCRIPTION&quot;}" time="0.017291151">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; allows ordinary trigger signing despite unrelated legacy reservations" time="0.029815098">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; rejects a mismatched server network before asking the wallet to sign" time="0.033420674">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; validates every wallet response and persists only its computed hash before a single dispatch" time="0.043138937">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; retains PENDING as unknown without allowing another payment" time="0.046157209">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; retains NOT_FOUND as unknown without allowing another payment" time="0.034674851">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; recovers an existing hash without wallet, preparation or resubmission" time="0.009932696">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; manual checking after unknown finality never prepares or signs again" time="0.052128757">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; releases a failed transaction only after authoritative FAILED and reports its on-chain stage" time="0.036083061">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; cannot submit a signed response that fails cryptographic/body binding" time="0.036844944">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; fails closed if the public hash cannot be durably saved" time="0.030049893">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; does not open a wallet without origin-wide transaction coordination" time="0.017644463">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger dispatch admission and read-only recovery &gt; checks legacy allowance state before permitting ordinary payments" time="0.021328814">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="waiting for a desktop wallet (#1387) &gt; names the wallet, opens no dialog, and frees the page once expiry is proven" time="0.039821857">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="waiting for a desktop wallet (#1387) &gt; checks a record found after a reload when the user returns, without waiting text" time="0.0341259">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="a page opened before its deployment took protected swaps only (#1399) &gt; shows the refusal when it prepares, and asks the wallet for nothing" time="0.019510085">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="a page opened before its deployment took protected swaps only (#1399) &gt; already signed: follows the payment, says it expired, and frees the page" time="0.073669322">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; refuses a late signature after amount changes" time="0.038799329">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; refuses a late signature after network changes" time="0.033174613">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; refuses a late signature after deployment changes" time="0.024306947">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; refuses a late signature after mode changes" time="0.025770071">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; refuses a late signature after disabled changes" time="0.037864789">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; refuses a late signature after unmount changes" time="0.034652765">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; ignores an old preparation response and releases its pre-dispatch lock" time="0.039783849">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; a pending HTTP response cannot hide dispatch or permit a replacement after argument edits" time="0.039705452">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; keeps dispatched reconciliation alive across unmount/remount and never replays the write" time="0.040820468">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger attempt lifetime &gt; rejects duplicate clicks synchronously before busy state rerenders" time="0.028408066">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="public allowance keeps its established scoped protocol &gt; preserves immediate definitive refusal and stores no second opaque intent" time="0.030336183">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="public allowance keeps its established scoped protocol &gt; uses the saved intent for status while preserving unknown finality" time="0.026990294">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="public allowance keeps its established scoped protocol &gt; starts intent-specific recovery when a submit response hangs and keeps its sole marker" time="0.025908347">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="public allowance keeps its established scoped protocol &gt; honors a late definite pre-send refusal without abandoning the established status proof" time="0.02912633">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger and scoped allowance identity before signing &gt; persists only the owning protocol before an unknown signing outcome: {}" time="0.058226681">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger and scoped allowance identity before signing &gt; persists only the owning protocol before an unknown signing outcome: {&quot;mode&quot;:&quot;allowance&quot;,&quot;templateKind&quot;:&quot;SUBSCRIPTION&quot;}" time="0.051782052">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger and scoped allowance identity before signing &gt; allows ordinary explicit cancellation without a stranded reservation: {}" time="0.030054976">
+        </testcase>
+        <testcase classname="tests/unit/deploy/trigger-safety.test.tsx" name="trigger and scoped allowance identity before signing &gt; allows ordinary explicit cancellation without a stranded reservation: {&quot;mode&quot;:&quot;allowance&quot;,&quot;templateKind&quot;:&quot;SUBSCRIPTION&quot;}" time="0.022469538">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/use-quote-countdown.test.tsx" timestamp="2026-12-29T23:40:13.607Z" hostname="local" tests="4" failures="0" errors="0" skipped="0" time="0.099993881">
+        <testcase classname="tests/unit/deploy/use-quote-countdown.test.tsx" name="changes phase by itself at 15 seconds, and at the cut-off 5 seconds before the limit" time="0.043687202">
+        </testcase>
+        <testcase classname="tests/unit/deploy/use-quote-countdown.test.tsx" name="never shows more time than is left, at any moment" time="0.03401791">
+        </testcase>
+        <testcase classname="tests/unit/deploy/use-quote-countdown.test.tsx" name="catches up when a paused page becomes visible, with no timer having run" time="0.008754146">
+        </testcase>
+        <testcase classname="tests/unit/deploy/use-quote-countdown.test.tsx" name="starts again for a new quote, and stops without one" time="0.010968003">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/deploy/wallet-reuse.test.tsx" timestamp="2026-12-29T23:40:13.611Z" hostname="local" tests="31" failures="0" errors="0" skipped="0" time="1.215670119">
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; signs again on a phone with no new connection" time="0.100093738">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; signs again on a desktop with no new connection" time="0.021063156">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; offers the wallet app only once the request has been sent, and opens it in the tap" time="0.332753045">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; offers Hide once the request is sent, or if sending is slow, and never loses the way back" time="0.066940061">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; points to the phone when the wallet was connected by QR code" time="0.031439316">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; forgets a connection that is expired and asks to connect again" time="0.067927764">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; forgets a connection that is disconnected and asks to connect again" time="0.044503307">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; forgets a connection that is wrong network and asks to connect again" time="0.064692998">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; forgets a connection that is missing method and asks to connect again" time="0.059568344">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; forgets a connection that is changed account and asks to connect again" time="0.051585627">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; refuses when the connection ends before signing" time="0.016609937">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; refuses when the connection ends during signing" time="0.01182696">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; asks again when another tab forgot or replaced the wallet shown" time="0.058988115">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; keeps a connection this tab can&apos;t see because another tab made it" time="0.012801712">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; never reuses a wallet the screen didn&apos;t show" time="0.012100623">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a WalletConnect connection &gt; refuses to finish something another account started" time="0.008720815">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; never signs with a first connection it could not check the network of" time="0.009790645">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; skips the picker and reads the current account and network" time="0.008768439">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; shows a changed account and signs with it only after the user agrees" time="0.02654976">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; stops if the account changes again after the user agreed" time="0.019995805">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; cancels, or goes to the picker, when the user doesn&apos;t want the changed account" time="0.068116969">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; falls back to the picker when the extension is missing, locked or refuses" time="0.010522752">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; asks to switch network, on the first connection as on a later one" time="0.018322739">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; says in plain words why a first connection failed: Freighter&apos;s own module after a refusal" time="0.014503327">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; says in plain words why a first connection failed: a refusal by its code" time="0.010148015">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; says in plain words why a first connection failed: Lantern&apos;s refusal" time="0.008612671">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; says in plain words why a first connection failed: another failure, as it is" time="0.009140092">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; says in plain words why a first connection failed: Lantern&apos;s other failures, as they are" time="0.00920373">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; refuses another account for an earlier transaction without offering to swap" time="0.010057277">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; does not bring back a wallet forgotten elsewhere while it was being read" time="0.007343058">
+        </testcase>
+        <testcase classname="tests/unit/deploy/wallet-reuse.test.tsx" name="reusing a browser extension &gt; holds on to the Lantern grant it just read, and passes on its network error" time="0.017142035">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/hosted-execution/conditional-trigger-gate.test.tsx" timestamp="2026-12-29T23:40:13.626Z" hostname="local" tests="5" failures="0" errors="0" skipped="0" time="0.022306622">
+        <testcase classname="tests/unit/hosted-execution/conditional-trigger-gate.test.tsx" name="refuses explicit conditional/unknown generation before legacy form fallback" time="0.006425043">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/conditional-trigger-gate.test.tsx" name="refuses explicit conditional/unknown generation before legacy form fallback" time="0.001401434">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/conditional-trigger-gate.test.tsx" name="refuses explicit conditional/unknown generation before legacy form fallback" time="0.001384395">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/conditional-trigger-gate.test.tsx" name="retains ordinary legacy form eligibility" time="0.006966913">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/conditional-trigger-gate.test.tsx" name="retains explicit v1 hosted eligibility" time="0.002566841">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/unit/hosted-execution/public-projection.test.tsx" timestamp="2026-12-29T23:40:13.629Z" hostname="local" tests="5" failures="0" errors="0" skipped="0" time="0.025898997">
+        <testcase classname="tests/unit/hosted-execution/public-projection.test.tsx" name="hosted server-page projection &gt; passes only explicit public form identity and opted-in display name" time="0.007559397">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/public-projection.test.tsx" name="hosted server-page projection &gt; retains receipt recovery but publishes no name or active form when disabled" time="0.002032489">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/public-projection.test.tsx" name="hosted server-page projection &gt; retains receipt recovery but publishes no name or active form when retiring" time="0.003379672">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/public-projection.test.tsx" name="hosted server-page projection &gt; retains receipt recovery but publishes no name or active form when retired" time="0.001726976">
+        </testcase>
+        <testcase classname="tests/unit/hosted-execution/public-projection.test.tsx" name="hosted server-page projection &gt; does not advertise a policy form through embed unless explicitly enabled" time="0.002284554">
+        </testcase>
+    </testsuite>
+</testsuites>

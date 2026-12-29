@@ -11,7 +11,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   is sent. The page may first say the result is unknown: after about three minutes, press
   **Check transaction status** or reload, and it says the request expired. A payment that was
   already sent still reports its result, so nobody is asked to pay twice. The owner's "invoke" QR
-  link is refused for these flows too. All other flows work as before.
+  link is refused for these flows too. So are the SDK's `publicPayment.prepare` and
+  `publicPayment.submit`, which use the same requests; the SDK's README says what to use instead.
+  All other flows work as before.
 
 - The payment page of a Receive XLM → Swap → Pay USDC flow now counts down to the moment its quote
   expires (#1398). It warns in the last 15 seconds, and by itself replaces **Approve and sign** with

@@ -4,31 +4,62 @@
 
 **Deliverable:** [D3 — Quote-Bound Transactions](deliverables/d3.md) · **Evidence:** [evidence index](evidence/README.md)
 
-_Not started. This report is filled in during the week and closed with its final figures._
+_Draft, as of 30 December 2026. D3 is **not complete**: the staging screenshots, the two payments and the check of the finished page on a
+phone are PENDING. The report is closed with its final figures at the end of the week._
 
 ## Summary
 
-_Pending._
+**The payer now approves a quote before signing.** The payment page of a Receive XLM → Swap → Pay USDC flow has been
+rebuilt around a live quote, and it is on [staging](https://beta.app.paiflow.xyz). It is tested, but the finished page has not yet been
+used with a real wallet.
+
+- **A quote for each payment.** Before signing, the payer sees what they pay, who is paid, the least the recipient gets, the
+  estimate, the time left, the network and the contracts. The wallet is asked to sign only after **Approve and sign**.
+- **An expired quote can't be signed.** A quote is valid for 50 seconds. The page counts down, warns in the last 15
+  seconds, and replaces the button with **Get a new quote** 5 seconds before the end.
+- **A new quote shows what changed**, beside the previous one, and always needs a new approval.
+- **What is shown is what is signed.** In the integration test every previewed value matches the transaction that the wallet is given, or
+  the payment stored for it.
+- **The old way is closed.** Paiflow no longer prepares or sends a plain `deposit`, with no quote and no minimum, for these flows.
+- **Swap → Split is not covered.** Those flows, and all others, keep the page they had.
+- **Tests.** The D3 run passed 765 tests with none failing. The full suite passed 9,488, with 28 skipped and none failing.
+- **Also, three phone payments on testnet.** They were made on 29 December with Freighter, on an earlier build of the page without the countdown or the
+  price comparison: [`fb1ec009…c4f090`](https://stellar.expert/explorer/testnet/tx/fb1ec0093b84668c21bb655b9a679ee6d54ad5f7004971e44c6f67d016c4f090), [`c5f7cc3d…245601`](https://stellar.expert/explorer/testnet/tx/c5f7cc3d78d23a67ae25bcb48049c729264eb7b19c406df68106d49607245601) and [`9fe72fed…980766`](https://stellar.expert/explorer/testnet/tx/9fe72feddb01bb31108b6ba3b887825d74bccca1f2119992c0e039e430980766). They are extra proof, and are not the two runs that the SOW asks for.
+
+**PENDING:** the finished page checked on a phone; screenshots of the four states on staging; two payments through the finished page,
+checked against RPC and Horizon.
 
 ## Changelog
 
-_Pending: generated from the public repository when the week closes._
+Generated on 30 December (`pnpm instawards:changelog`) from the public repository, for merges from 28 December. It is generated again when the week closes.
+The merges of Sunday 27 December, all of them maintenance or guides for the alpha testers, are not listed.
 
-| Date | Change | Issues | Commit |
-| ---- | ------ | ------ | ------ |
+| Date       | Change                                                                                | Issues | Commit                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | docs(alpha-round-2): add the tech background question to the survey                   | #1409  | [`96c5d37`](https://github.com/artisam-paiflow/paiflow/commit/96c5d37f0e3965cf1062f27888de1971da369900) |
+| 2026-12-29 | fix(payments): refuse the plain deposit on the old trigger routes for protected swaps | #1399  | [`9cf3ea1`](https://github.com/artisam-paiflow/paiflow/commit/9cf3ea1e66d8ab16110f7a2c28e1f3a525fec099) |
+| 2026-12-29 | feat(payments): quote countdown, re-quote and price change on the swap payment page   | #1398  | [`54ea9ac`](https://github.com/artisam-paiflow/paiflow/commit/54ea9ac7cb83f1e033efd17a6666dfd33b03f84e) |
+| 2026-12-29 | docs: remove FEU Tech working notes and ignore temp-memory.md everywhere              | #1407  | [`818b166`](https://github.com/artisam-paiflow/paiflow/commit/818b166cd374da323dc25009836b87f5aaca09b6) |
+| 2026-12-28 | docs(alpha-round-2): end the round on 9 January and allow reusing cards               | #1406  | [`6105ffc`](https://github.com/artisam-paiflow/paiflow/commit/6105ffcb2c2a1df9f46e4917caad54943b6c86fa) |
+| 2026-12-28 | docs(alpha-round-2): point testers to the tutorial video                              | #1405  | [`9a89ed8`](https://github.com/artisam-paiflow/paiflow/commit/9a89ed889dea023aabea490860bb0915b1f9de76) |
+| 2026-12-28 | feat(payments): approve a live quote before paying a protected swap                   | #1397  | [`266d878`](https://github.com/artisam-paiflow/paiflow/commit/266d8786394a2e052b1b5aed0e809d35eaebc30b) |
+| 2026-12-28 | feat(swap): return quote terms and prove a swap payment's final result                | #1396  | [`831c3d7`](https://github.com/artisam-paiflow/paiflow/commit/831c3d7384f6940fcebfb67b6078cbe67a9a58a5) |
+| 2026-12-28 | docs(design): quote approval on the payment page                                      | #1395  | [`c5c4e12`](https://github.com/artisam-paiflow/paiflow/commit/c5c4e12fba3ec6cb8dd74bbd3f25474342b7fee0) |
 
 ## Statement of Work progress
 
 The week's planned work from SOW §5.1. The full table lives on the
 [D3 page](deliverables/d3.md#traceability).
 
-| SOW clause (§5.1 week 3)                                                                                     | Deliverable              | Status      | Evidence |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------ | ----------- | -------- |
-| Build quote approval at payment time.                                                                        | [D3](deliverables/d3.md) | Not started | Pending  |
-| Extend the preview (amount, recipient, estimate, approved minimum, expiry countdown, network, contract IDs). | [D3](deliverables/d3.md) | Not started | Pending  |
-| Block signing on expired quotes, add re-quote and highlight price changes.                                   | [D3](deliverables/d3.md) | Not started | Pending  |
-| Bind the approved values into the signed transaction.                                                        | [D3](deliverables/d3.md) | Not started | Pending  |
-| Write UI and integration tests, and run the full flow through the app on testnet at least twice.             | [D3](deliverables/d3.md) | Not started | Pending  |
+| SOW clause (§5.1 week 3)                                                                                     | Deliverable              | Status      | Evidence                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Build quote approval at payment time.                                                                        | [D3](deliverables/d3.md) | In progress | [01](evidence/d3/01-payment-page-tests.txt), [02](evidence/d3/02-page-with-server-tests.txt). Payments: **PENDING** |
+| Extend the preview (amount, recipient, estimate, approved minimum, expiry countdown, network, contract IDs). | [D3](deliverables/d3.md) | In progress | [01](evidence/d3/01-payment-page-tests.txt), [03](evidence/d3/03-quote-terms-tests.txt). Screenshot: **PENDING**    |
+| Block signing on expired quotes, add re-quote and highlight price changes.                                   | [D3](deliverables/d3.md) | In progress | [07](evidence/d3/07-test-map.md), [01](evidence/d3/01-payment-page-tests.txt). Screenshots: **PENDING**             |
+| Bind the approved values into the signed transaction.                                                        | [D3](deliverables/d3.md) | In progress | [02](evidence/d3/02-page-with-server-tests.txt). Payments: **PENDING**                                              |
+| Write UI and integration tests, and run the full flow through the app on testnet at least twice.             | [D3](deliverables/d3.md) | In progress | Tests: [07](evidence/d3/07-test-map.md), [08](evidence/d3/08-full-suite.txt). Two runs: **PENDING**                 |
+
+"In progress" here means built and tested, with the staging evidence still to come.
 
 Status values: Not started · In progress · Done · **Evidenced** (done _and_ proven by a public
 link).
@@ -37,23 +68,60 @@ Expected output (SOW §5.1): The approved-quote flow working in the app. Screens
 
 ## Evidence added
 
-_Screenshots, recordings, transaction hashes and test results added this week, linked from the_
-_[evidence index](evidence/README.md)._
+Test results and records added so far, all listed in the [evidence index](evidence/README.md) and the
+[D3 evidence folder](evidence/d3/README.md).
 
-| Item | Type | Link |
-| ---- | ---- | ---- |
+| Item                                                                                                                              | Type                  | Link                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test map: each SOW §6.1 and §6.3 test, by name                                                                                    | Index of test results | [07](evidence/d3/07-test-map.md)                                                                                                                                                                                                            |
+| The payment page; the page with the real server; quote terms; payment status and the old routes; older test files that D3 changed | Test results          | [01](evidence/d3/01-payment-page-tests.txt), [02](evidence/d3/02-page-with-server-tests.txt), [03](evidence/d3/03-quote-terms-tests.txt), [04](evidence/d3/04-status-and-old-route-tests.txt), [05](evidence/d3/05-extended-test-files.txt) |
+| The same run in JUnit format; the full test suite                                                                                 | Test results          | [06](evidence/d3/06-d3-tests.junit.xml), [08](evidence/d3/08-full-suite.txt)                                                                                                                                                                |
+| **Extra proof:** three phone payments on an earlier build of the page                                                             | Transactions, records | [09](evidence/d3/09-phone-payments-earlier-build.txt)                                                                                                                                                                                       |
+| The page on staging: fresh, expiring, expired and re-quoted                                                                       | Screenshots           | **PENDING**                                                                                                                                                                                                                                 |
+| Two payments through the finished page                                                                                            | Transactions, records | **PENDING**                                                                                                                                                                                                                                 |
 
 ## Metrics
 
-_Pending._ The targets are in SOW §6.3 and on the [handoff page](handoff.md#success-metrics).
+The SOW §6.3 targets D3 answers, also on the [handoff page](handoff.md#success-metrics). D3 is not complete, so these are
+the results of the tests so far.
+
+| Metric                                        | Target                  | Result           | Evidence                                                                          |
+| --------------------------------------------- | ----------------------- | ---------------- | --------------------------------------------------------------------------------- |
+| Expired quotes signable in the app            | 0 (UI test)             | 0 in the tests   | [07](evidence/d3/07-test-map.md), [01](evidence/d3/01-payment-page-tests.txt)     |
+| Previewed values match the signed transaction | 100% (integration test) | 100% in the test | [07](evidence/d3/07-test-map.md), [02](evidence/d3/02-page-with-server-tests.txt) |
+
+[How the two results are counted](deliverables/d3.md#how-the-sow-wording-is-read) is on the D3 page.
 
 ## Decisions
 
-_None yet._
+Owner decisions made on 28 December, before the design was written, unless a date is given. The
+[design record](https://github.com/artisam-paiflow/paiflow/blob/develop/docs/design/2026-12-28-quote-approval.md#owner-decisions-2026-12-28)
+has the reasoning.
+
+- **The quote comes after connecting the wallet.** The payment is prepared first and its stored values are shown for approval.
+- **A quote stays valid for 50 seconds.** Confirmed on 29 December, after three phone payments took about 21, 30 and under
+  10 seconds.
+- **The payer can't change the minimum.** They approve it or don't pay.
+- **The recipient's guaranteed minimum is the main figure,** with the swap's minimum beside it when they differ.
+- **Swap → Split stays on the plain `deposit`.** The SOW covers Receive XLM → Swap → Pay USDC only.
+- **The first part of the page was released alone** (29 December), for the timing check on a phone. The rest was
+  released later that day.
 
 ## Issues found and fixed
 
-_None yet._
+- **A quote could reach the wallet after it expired**, if the page was paused at the wrong moment. The review of #1397 found it
+  before release. The clock is now checked again just before the wallet is asked. One moment inside Freighter's own connection
+  [can't be covered](deliverables/d3.md#how-the-sow-wording-is-read).
+- **A payer whose quote expired in the wallet could not have paid again from that browser**, because the server could not prove that the
+  payment had expired. Fixed in #1396.
+- **The confirmed payment was easy to miss on a phone.** It now has a large icon and one line with what was paid (#1398).
+- **Freighter's phone app sometimes opened with nothing to approve.** Closing and reopening it helped. The page now says so (#1398). A
+  stuck earlier request is the likely cause, not a proven one.
+- **Five findings from a desktop test with a stand-in wallet**, such as **Get a new quote** being off screen and unclear error
+  messages, were fixed in #1398.
+- **An owner-only "invoke" QR link still held a plain `deposit`** for these flows. It is now refused (#1399).
+
+Follow-ups outside D3: #452, #1401 and #1412, described on the [D3 page](deliverables/d3.md#notes).
 
 ## Next week
 
