@@ -179,7 +179,7 @@ const post = (handler: unknown, body: object, query = "") =>
 
 describe("a signed execute_swap_v1 payment on the existing submission routes", () => {
   it.each<[string, unknown, number, RegExp]>([
-    ["submit-trigger", appSubmitTrigger, 422, /does not match this deployment's funding operation/],
+    ["submit-trigger", appSubmitTrigger, 422, /This request sent nothing/],
     ["submit-invoke", appSubmitInvoke, 422, /Unsupported deployment control operation/],
     ["deploy submit", appDeploy, 409, /already confirmed with a different transaction/],
   ])("%s refuses it", async (_name, handler, status, message) => {

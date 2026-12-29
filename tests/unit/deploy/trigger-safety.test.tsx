@@ -381,6 +381,48 @@ describe("waiting for a desktop wallet (#1387)", () => {
   });
 });
 
+describe("a page opened before its deployment took protected swaps only (#1399)", () => {
+  // The server's answers, pinned in tests/unit/swap-payments/old-trigger-routes.test.ts.
+  const message =
+    "This payment page is out of date. Reload the page before you pay. Nothing was signed or sent.";
+  const refusal = (text: string) => ({
+    ok: false,
+    status: 422,
+    json: async () => ({ error: { code: "VALIDATION", message: text } }),
+  });
+  it("shows the refusal when it prepares, and asks the wallet for nothing", async () => {
+    mocks.fetch.mockResolvedValue(refusal(message));
+    await mount();
+    await click();
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+    expect(mocks.error.mock.calls[0]![0].message).toBe(message);
+    expect(mocks.sign).not.toHaveBeenCalled();
+    // No record is left to hold the reloaded page back.
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+  it("already signed: follows the payment, says it expired, and frees the page", async () => {
+    mocks.fetch.mockImplementation(async (url: string) =>
+      url.endsWith("submit-trigger") ? refusal("This request sent nothing.") : prepared(),
+    );
+    // The first check runs out of time before the transaction's own limit has passed.
+    mocks.poll.mockRejectedValueOnce(new Error("Timed out"));
+    await mount();
+    await click();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("still unknown"));
+    expect(button().disabled).toBe(true);
+    mocks.poll.mockResolvedValue({ status: "EXPIRED" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "CHECK TRANSACTION STATUS" }));
+    });
+    await waitFor(() => expect(button().disabled).toBe(false));
+    expect(screen.getByRole("status").textContent).toBe(
+      "That request expired and never went through. You can safely try again.",
+    );
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(mocks.sign).toHaveBeenCalledOnce();
+  });
+});
+
 describe("trigger attempt lifetime", () => {
   it.each(["amount", "network", "deployment", "mode", "disabled", "unmount"])(
     "refuses a late signature after %s changes",
