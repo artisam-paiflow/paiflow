@@ -81,6 +81,22 @@ function createAlphaSurvey() {
     "Works in finance",
     "Crypto user",
   ], { other: true });
+  multipleChoice(
+    form,
+    "Do you have a tech background?",
+    [
+      "Yes, I work or have worked in tech",
+      "Yes, I'm studying or studied a tech course",
+      "A little, I've taught myself some coding",
+      "No",
+    ],
+    {
+      required: true,
+      help:
+        "For example, you studied or are studying Computer Science, IT or Engineering, or you've " +
+        "worked as a software developer. Being good with apps and gadgets doesn't count.",
+    },
+  );
   multipleChoice(form, "Before today, had you used a crypto wallet?", [
     "Never",
     "Once or twice",
@@ -183,6 +199,7 @@ function createAlphaSurvey() {
 function multipleChoice(form, title, choices, options) {
   const opts = options || {};
   const item = form.addMultipleChoiceItem().setTitle(title).setChoiceValues(choices);
+  if (opts.help) item.setHelpText(opts.help);
   if (opts.other) item.showOtherOption(true);
   if (opts.required) item.setRequired(true);
   return item;
