@@ -147,8 +147,8 @@ testers need it.
       Every other card, C35–C50 included, keeps the old page. Step 4 of both guides now has a version for
       each. The USDC amounts on C29–C50 were lowered from about 0.587 to about 0.372 USDC per XLM. No
       card's story, XLM amount or recipients changed.
-- [ ] **Owner:** replace both PDFs on Drive with the new
+- [ ] **Owner, when you release cards C29–C50:** replace both PDFs on Drive with the new
       [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
-      [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf), and tell current testers. If
-      a conversion card (C29–C50) already went out, or was printed, send its new text: the USDC amounts on
-      it are too high. Cards C01–C28 are unchanged.
+      [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). Until then, leave the current
+      PDFs in place; they're still right for C01–C28. If a conversion card already went out, or was
+      printed, send its new text: the USDC amounts on it are too high.
