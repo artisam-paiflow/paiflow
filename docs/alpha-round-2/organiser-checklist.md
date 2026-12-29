@@ -56,8 +56,11 @@ Files:
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
 - [x] **Tutorial question in the live survey** (done 28 December 2026): "Did you watch the tutorial
-      video?" (question 9 in [`survey.md`](survey.md)). Added by hand, because the script only creates
+      video?" (question 10 in [`survey.md`](survey.md)). Added by hand, because the script only creates
       new forms. The 10 responses already in don't have an answer to it.
+- [x] **Tech background question in the live survey** (done 29 December 2026): "Do you have a tech
+      background?" (question 5 in [`survey.md`](survey.md)). Also added by hand. The 11 responses
+      already in don't have an answer to it.
 - [x] **Both PDFs pinned** (done 28 December 2026): the group's pinned welcome message links to the laptop and
       Android phone PDFs on Drive.
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
