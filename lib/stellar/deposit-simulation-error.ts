@@ -5,6 +5,10 @@ import { renderDiagnostics } from "./diagnostic-frames";
 import { SimulationError, simulationFailure } from "./sim-error";
 import type { SorobanErrorHint } from "./soroban-errors";
 
+/** The payer can't cover the amount, its reserve and the fee together. */
+export const PAYER_RESERVE_MESSAGE =
+  "The payer doesn't have enough XLM for this amount: the account must keep a small reserve of XLM and pay the network fee. Add XLM or choose a smaller amount, then prepare the payment again.";
+
 const errorEvents = (sim: rpc.Api.SimulateTransactionErrorResponse, code: number) =>
   sim.events.filter((diagnostic) => {
     const event = diagnostic.event();
@@ -67,12 +71,7 @@ export function depositSimulationFailure(
     : `${sim.error}\n${renderDiagnostics(events)}`;
   const fallback = simulationFailure(sim.error, hint, frames);
   if (code === 10 && isPayerReserveError(events, sender))
-    return new SimulationError(
-      fallback.code,
-      "The payer doesn't have enough XLM for this amount: the account must keep a small reserve of XLM and pay the network fee. Add XLM or choose a smaller amount, then prepare the payment again.",
-      undefined,
-      fallback.details,
-    );
+    return new SimulationError(fallback.code, PAYER_RESERVE_MESSAGE, undefined, fallback.details);
   if (code !== 13) return fallback;
   for (const diagnostic of events) {
     const asset = contractOf(diagnostic);

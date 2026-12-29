@@ -32,6 +32,7 @@ import {
   otherContract,
   pay,
   receive,
+  revertedSimulation,
   swap,
   swapDeployment,
   swapGraph,
@@ -101,6 +102,8 @@ import { prepareSwapPayment, submitSwapPayment } from "@/lib/swap-payments/servi
 import { paymentMethods } from "@/packages/sdk/src/payment";
 import type { PaiflowTransport } from "@/packages/sdk/src/transport";
 
+const PREREQUISITES =
+  "`from` must be a funded account on this network: it pays the deposit and the fee, and signs the envelope. For issued assets, the sender and payout recipients must hold trustlines for the assets they transfer; a missing trustline reverts the whole pipeline.";
 const scratch = scratchDatabase();
 const NOW = 1_797_900_022;
 /** New for each test: one transaction hash belongs to one deployment. */
@@ -1357,6 +1360,30 @@ describe("a preparation that cannot be protected stores and returns nothing", ()
         : healthy(...keys),
     );
     await expectNotPrepared(await callPrepare(), 402, {});
+  });
+  // The payer's page says these in its own words (`app-path.test.ts`).
+  it("keeps the partner's own text for a payer who can't pay", async () => {
+    const healthy = mock.rpc.simulateTransaction.getMockImplementation()!;
+    const { trigger } = fixture.contracts;
+    mock.rpc.simulateTransaction.mockImplementation(async (tx: Transaction, leeway?: object) =>
+      leeway ? revertedSimulation(103, [{ contract: trigger }]) : healthy(tx),
+    );
+    expect((await json(await callPrepare(), 422)).error).toMatchObject({
+      code: "VALIDATION",
+      message:
+        "The payer's balance is too low for this amount, or the flow doesn't accept the amount. Add funds or change the amount, then prepare the payment again. " +
+        PREREQUISITES,
+    });
+    const entries = mock.rpc._getLedgerEntries.getMockImplementation()!;
+    mock.rpc._getLedgerEntries.mockImplementation(async (...keys: xdr.LedgerKey[]) =>
+      keys[0]!.switch().name === "account"
+        ? { latestLedger: LEDGER, entries: [] }
+        : entries(...keys),
+    );
+    expect((await json(await callPrepare(), 402)).error).toMatchObject({
+      code: "INSUFFICIENT_FUNDS",
+      message: `The \`from\` account does not exist on this network. ${PREREQUISITES}`,
+    });
   });
   it("execution arguments, as on the legacy branch", async () => {
     await json(await callPrepare({ arguments: { version: 1, inputs: [] } }), 422);

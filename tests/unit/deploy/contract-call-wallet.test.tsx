@@ -91,7 +91,10 @@ beforeEach(() => {
         picker = options;
       },
       getAddress: mocks.getAddress,
-      getNetwork: async () => ({ networkPassphrase: TESTNET }),
+      getNetwork: async () => ({
+        networkPassphrase:
+          props.network === "mainnet" ? "Public Global Stellar Network ; September 2015" : TESTNET,
+      }),
       signTransaction: mocks.sign,
       setWallet: mocks.setWallet,
     },

@@ -12,6 +12,8 @@ export const MAX_QUOTE_LEDGERS = 720;
 /** Ends the time bounds before the first ledger in which the contract would refuse the
  * transaction as expired, so a payer pays no fee for one that can only fail. */
 export const SWAP_VALIDITY_SECONDS = 50;
+/** The payment page warns that the quote is about to expire. */
+export const SWAP_EXPIRING_SECONDS = 15;
 /** The page asks for no signature with less than this left (docs/design/2026-12-28-quote-approval.md,
  * "Countdown and signing cut-off"). It must be no shorter than `ACCOUNT_READ_TIMEOUT_MS`
  * (components/deploy/selected-wallet-connection.ts): a browser extension's account is read once more
