@@ -38,6 +38,7 @@ import {
   pay,
   quoteSimulation,
   receive,
+  revertedSimulation,
   swap,
   swapDeployment,
   swapGraph,
@@ -972,7 +973,25 @@ describe("a preparation that cannot be protected stores and returns nothing", ()
         ? { latestLedger: LEDGER, entries: [] }
         : healthy(...keys),
     );
-    await expectNotPrepared(await callPrepare(), 402, {});
+    const error = await expectNotPrepared(await callPrepare(), 402, {});
+    expect(error).toMatchObject({
+      code: "INSUFFICIENT_FUNDS",
+      message: expect.stringMatching(/^Your wallet’s account is not funded on this network yet/),
+    });
+    expect(error.message).not.toMatch(/`|envelope/);
+  });
+  it("an amount above the payer's balance, in the payer's words", async () => {
+    const healthy = mock.rpc.simulateTransaction.getMockImplementation()!;
+    const { trigger } = fixture.contracts;
+    mock.rpc.simulateTransaction.mockImplementation(async (tx: Transaction, leeway?: object) =>
+      leeway ? revertedSimulation(103, [{ contract: trigger }]) : healthy(tx),
+    );
+    const error = await expectNotPrepared(await callPrepare(), 422, {});
+    expect(error).toMatchObject({
+      code: "VALIDATION",
+      message: expect.stringMatching(/^Your balance is too low for this amount/),
+    });
+    expect(error.message).not.toMatch(/`|envelope/);
   });
 });
 

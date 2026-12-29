@@ -397,12 +397,13 @@ export function retryWalletPairing(
  * While a wallet app holds the request, name the account and offer the way back to the app. The
  * way there appears only after `ready()`: a phone may pause this page as soon as the app opens.
  * Hiding the prompt cancels nothing. If it was hidden because sending was slow, it returns once
- * the request is sent, or the way to the app would be lost.
+ * the request is sent, or the way to the app would be lost. `note` is shown while the app has it.
  */
 export function showSigningPrompt(
   walletId: string,
   address: string,
   signal: AbortSignal,
+  note?: string,
 ): { ready: () => void; close: () => void } {
   if (signal.aborted) return { ready: () => {}, close: () => {} };
   const app = findMobileWallet(walletId)?.name;
@@ -433,6 +434,7 @@ export function showSigningPrompt(
           OPEN {app.toUpperCase()} TO SIGN
         </OpenWalletButton>
       )}
+      {sent && note && <p className="text-body-sm text-on-background/80 text-center">{note}</p>}
     </WalletDialog>
   );
   let sent = false;

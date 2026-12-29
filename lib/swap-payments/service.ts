@@ -23,6 +23,7 @@ import { interactiveRpcBudgetExpired } from "@/lib/stellar/interactive-rpc-budge
 import { PROTECTED_SWAP_METHOD } from "@/lib/stellar/protected-swap-call";
 import { simulateSignedSwap } from "@/lib/stellar/signed-swap-simulation";
 import { SWAP_ACTION, createSwapIntent, findSwapIntent, isUnsentSwapIntent } from "./persistence";
+import { payerPrepareFailure } from "./payer-prepare-error";
 import { prepareSwapTransaction } from "./preparation";
 import {
   confirmSwapCandidate,
@@ -138,7 +139,7 @@ export async function prepareSwapPayment(input: {
       payer,
       amountStroops,
     }).catch((error: unknown) => {
-      throw prepareFailure(error);
+      throw caller.path === "app" ? payerPrepareFailure(error) : prepareFailure(error);
     });
     evidence.txHash = prepared.txHash;
     const stored = await createSwapIntent({

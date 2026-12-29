@@ -5,6 +5,19 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- The payment page of a Receive XLM → Swap → Pay USDC flow now counts down to the moment its quote
+  expires (#1398). It warns in the last 15 seconds, and by itself replaces **Approve and sign** with
+  **Get a new quote** 5 seconds before the limit. A new quote shows the previous price beside the new
+  one and what changed, and always needs a new approval. A confirmed payment now stands out, with a
+  large icon, what was paid and a short notice. While a payment waits in the Freighter app, the page
+  says what to do if Freighter shows nothing to approve. The page also explains in plain words that
+  the balance is too low, the account isn't funded, the wallet's account changed, or too many quotes
+  were requested. The partner API's messages are unchanged.
+
+- Every signing screen now checks a browser extension's network when it first connects, not only
+  when it is used again (#1398). A wallet on the wrong network is refused before anything is
+  prepared. If you refuse the connection, the page says so in plain words.
+
 - The payment page of a Receive XLM → Swap → Pay USDC flow now shows a live quote to approve before
   signing (#1397). It shows what you pay, who gets paid, the least they get, the estimate, when
   the quote expires, the network and the contracts, and your wallet is asked only after
