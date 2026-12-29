@@ -190,21 +190,50 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
 ### Step 4 — Pay it and check (3 minutes)
 
 1. On the deployment page, scroll down and tap **OPEN TRIGGER PAGE**.
-2. Enter the amount from your card and tap **CONFIRM AMOUNT**. If you skip this, the page says "Enter a valid
+2. **Look at the button under the amount** and follow the steps for it:
+   - **CONFIRM AMOUNT**: follow **A**. Most cards.
+   - **GET QUOTE** or **CONNECT WALLET & GET QUOTE**: follow **B**. Cards **C29 to C34**.
+
+#### A — Your button says CONFIRM AMOUNT
+
+1. Enter the amount from your card and tap **CONFIRM AMOUNT**. If you skip this, the page says "Enter a valid
    amount".
 
    ![The payment page, with the amount filled in and the Confirm amount button below it](mobile-pay.png)
 
-3. Tap the **CONNECT WALLET &** button, then **Send with** your Main wallet. You don't need to connect again.
-4. Tap **OPEN FREIGHTER TO SIGN** and approve it as before. Freighter can't show the amount clearly on testnet, so
+2. Tap the **CONNECT WALLET &** button, then **Send with** your Main wallet. You don't need to connect again.
+3. Tap **OPEN FREIGHTER TO SIGN** and approve it as before. Freighter can't show the amount clearly on testnet, so
    check it on the Paiflow page first. Then **switch straight back to Chrome**. A "Distribution triggered!" message appears.
 
    ![The payment page after paying: a Distribution triggered message, with the amount still filled in](mobile-paid.png)
 
-5. **Pay only once.** That message disappears after a few seconds and your amount stays filled in. That doesn't
+4. **Pay only once.** That message disappears after a few seconds and your amount stays filled in. That doesn't
    mean it failed.
-6. Tap Chrome's **Back** to return to the deployment page and look at **Live events** (it can take up to a minute). **Say out loud:** did
-   the money go where your card says? How can you tell?
+
+#### B — Your button says GET QUOTE (cards C29 to C34)
+
+Paiflow shows you a price first, called a **quote**. It lasts **50 seconds**. If it runs out, nothing was paid and you
+can get another.
+
+1. Enter the amount from your card and tap the button. If it asks for a wallet, connect **Main** the way you did in
+   step 3. If a yellow warning says the recipient can't receive this payout yet, stop and message us.
+2. Read the quote: it shows what the recipient gets **at least**, and a countdown. The number can differ a little from
+   your card.
+
+   ![An example quote on a phone: what the recipient gets at least, the countdown and the Approve and sign button](mobile-quote.png)
+
+   This is an example. Your addresses and numbers will be different.
+
+3. Tap **APPROVE AND SIGN** within about 45 seconds, then **OPEN FREIGHTER TO SIGN**. Approve as before, before the 50
+   seconds are over, and **switch straight back to Chrome**.
+4. **Nothing to approve in Freighter?** Close it completely, open it again, then get a new quote in Chrome.
+5. If you see **This quote expired**, nothing was paid. Tap **GET A NEW QUOTE** and approve that one.
+6. Wait for **Payment confirmed**. It stays on the page. **Pay only once**: don't tap **Make another payment**.
+
+#### Then, for every card
+
+1. Tap Chrome's **Back** to return to the deployment page and look at **Live events** (it can take up to a minute).
+2. **Say out loud:** did the money go where your card says? How can you tell?
 
 **Stop recording.**
 
@@ -246,11 +275,12 @@ referred you?** That's how we know to pay you.
 | Freighter says **Proceed with caution**, or that the transaction doesn't appear safe | Expected in this test: it can't check anything on testnet. Continue only if it says **Test Net** and the site is `beta.app.paiflow.xyz`.                                                                                         |
 | "Signing outcome is unknown"                                                         | Chrome reloaded the page, so that request can't finish. Don't approve it in Freighter. Wait about 3 minutes, tap **CHECK TRANSACTION STATUS** (or **CHECK DEPLOYMENT STATUS**), and start again only when the page says you can. |
 | Nothing happens after you approve                                                    | Stay on the Chrome page for half a minute. A request that runs out of time clears by itself after about 3 minutes; then try again.                                                                                               |
+| **Checking this payment** or **Payment status unknown**                              | Don't pay again yet. Stay on the page, or tap **CHECK STATUS**, until it says what happened.                                                                                                                                     |
 | **Fund with Friendbot** fails                                                        | Close and reopen Freighter. Tap it again only if the balance is still empty after a minute.                                                                                                                                      |
 | The payment page says the payment failed                                             | Check **Live events** first — the payment sometimes goes through anyway.                                                                                                                                                         |
 | Google sign-in brings you back to the start                                          | Try once more with the right Google account. If it keeps failing, say so on the recording and in the survey.                                                                                                                     |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 
-**Not part of this round:** Ask AI, iPhones, USDC, other blocks than the ones your card needs, and the
+**Not part of this round:** Ask AI, iPhones, USDC (unless your card converts to it), other blocks than the ones your card needs, and the
 Profile page.

@@ -274,6 +274,12 @@ pre.template {
 .report-card.submit { background: var(--pink-soft); border: 1px solid #ffd3e0; }
 .report-card.submit h3 { color: var(--ink); }
 .report-card.submit .url { color: var(--pink); }
+/* two ways to pay: testers follow one */
+.path { border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 8px; padding: 9pt 12pt 2pt; margin: 8pt 0 10pt; break-inside: avoid; }
+.path.quote { background: var(--blue-soft); border-color: #cfe6f7; border-left-color: #00a2fd; }
+h4 { font-family: "Space Grotesk", "Geist", sans-serif; font-size: 11pt; font-weight: 700; margin: 0 0 6pt; break-after: avoid; }
+h4 .tag { display: inline-block; font-size: 10pt; color: #fff; background: var(--ink); border-radius: 4px; padding: 0 6pt; margin-right: 4pt; }
+.path.quote h4 .tag { background: var(--blue); }
 </style>
 </head>
 
@@ -482,8 +488,33 @@ pre.template {
     <div class="test-body">
       <ol class="steps">
         <li>On the deployment page, click <span class="ui">OPEN TRIGGER PAGE</span>.</li>
-        <li>Enter the amount from your card, click <span class="ui">CONFIRM AMOUNT</span>, then the <span class="ui">CONNECT WALLET &amp; …</span> button, and approve with <strong>Main</strong> in Freighter.</li>
-        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute). <strong>Pay only once.</strong> The result message on the trigger page disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed. Check <strong>Live events</strong> before you try again.</li>
+        <li><strong>Look at the button under the amount</strong> and follow the steps for it:
+          <ul class="plain">
+            <li><span class="ui">CONFIRM AMOUNT</span>: follow <strong>A</strong>. Most cards.</li>
+            <li><span class="ui">GET QUOTE</span> or <span class="ui">CONNECT WALLET &amp; GET QUOTE</span>: follow <strong>B</strong>. Cards <strong>C29 to C34</strong>.</li>
+          </ul></li>
+      </ol>
+      <div class="path">
+        <h4><span class="tag">A</span> Your button says CONFIRM AMOUNT</h4>
+        <ol class="steps">
+          <li>Enter the amount from your card, click <span class="ui">CONFIRM AMOUNT</span>, then the <span class="ui">CONNECT WALLET &amp; …</span> button, and approve with <strong>Main</strong> in Freighter.</li>
+          <li><strong>Pay only once.</strong> The result message disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed. Check <strong>Live events</strong> on the deployment page before you try again.</li>
+        </ol>
+      </div>
+      <div class="path quote">
+        <h4><span class="tag">B</span> Your button says GET QUOTE · cards C29 to C34</h4>
+        <p>Paiflow shows you a price first, called a <strong>quote</strong>. It lasts <strong>50 seconds</strong>. If it runs out, nothing was paid and you can get another.</p>
+        <ol class="steps">
+          <li>Enter the amount from your card and click the button. If it asks for a wallet, choose <strong>Freighter</strong> and use <strong>Main</strong>.</li>
+          <li>Read the quote: it shows what the recipient gets <strong>at least</strong>, and a countdown. The number can differ a little from your card.</li>
+          <li>Click <span class="ui">APPROVE AND SIGN</span> within about 45 seconds, then approve in Freighter before the countdown ends.</li>
+          <li>If you see <strong>This quote expired</strong>, nothing was paid. Click <span class="ui">GET A NEW QUOTE</span> and approve that one.</li>
+          <li>Wait for <strong>Payment confirmed</strong>. It stays on the page. <strong>Pay only once</strong>: don’t click <strong>Make another payment</strong>.</li>
+        </ol>
+      </div>
+      <h4>Then, for every card</h4>
+      <ol class="steps">
+        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute).</li>
         <li><strong>Say out loud:</strong> did the money go where your card says? How can you tell? You can also switch Freighter between accounts to look at the balances.</li>
       </ol>
       <p style="font-family:'Space Grotesk';font-weight:700;font-size:13pt;margin-top:6pt">Stop recording.</p>
@@ -510,6 +541,7 @@ pre.template {
     <div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails or the balance stays empty</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search <code>USDC</code> again, or paste the issuer address in 1.5.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span><strong>Checking this payment</strong> or <strong>Payment status unknown</strong></div><div class="try"><span class="k">Try</span>Don’t pay again yet. Wait, or click <span class="ui">CHECK STATUS</span>, until the page says what happened.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Live events stay empty</div><div class="try"><span class="k">Try</span>Wait a minute and reload; the feed can lag behind the network.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The wallet picker offers other wallets</div><div class="try"><span class="k">Try</span>Use <strong>Freighter</strong> for this round.</div></div>
   </div>
