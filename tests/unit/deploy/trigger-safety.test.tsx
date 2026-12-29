@@ -384,7 +384,7 @@ describe("waiting for a desktop wallet (#1387)", () => {
 describe("a page opened before its deployment took protected swaps only (#1399)", () => {
   // The server's answers, pinned in tests/unit/swap-payments/old-trigger-routes.test.ts.
   const message =
-    "This payment page is out of date. Reload the page before you pay. Nothing was signed or sent.";
+    "This payment page is out of date. Reload the page before you pay. This request signed and sent nothing.";
   const refusal = (text: string) => ({
     ok: false,
     status: 422,

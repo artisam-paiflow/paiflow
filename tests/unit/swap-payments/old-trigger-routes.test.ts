@@ -143,6 +143,18 @@ const prepare = () =>
     }),
     ctx(id),
   );
+const invokeQr = async () => {
+  await db.deployment.update({ where: { id }, data: { sourceAccount: OWNER } });
+  mock.rpc._getLedgerEntries.mockResolvedValue(paymentAccountResponse(OWNER));
+  mock.session.mockResolvedValue({ id: ownerId, role: "USER" });
+  mock.qr.mockResolvedValue("<svg/>");
+  return ownerQr(
+    new NextRequest(
+      `https://paiflow.test/api/deployments/${id}/qr?action=invoke&amount=${SWAP_AMOUNT}`,
+    ),
+    ctx(id),
+  );
+};
 const submit = (signedXdr: string) =>
   submitRoute(request(`/api/deployments/${id}/submit-trigger`, { body: { signedXdr } }), ctx(id));
 async function answer(response: Response, status = 200) {
@@ -212,7 +224,7 @@ describe.each(protectedKinds)("a protected swap deployment (%s)", (_kind, setUp)
     expect(error).toMatchObject({
       code: "VALIDATION",
       message:
-        "This payment page is out of date. Reload the page before you pay. Nothing was signed or sent.",
+        "This payment page is out of date. Reload the page before you pay. This request signed and sent nothing.",
     });
     expectNoRpc();
     expect(await db.walletSubmissionPreparation.count({ where: { deploymentId: id } })).toBe(0);
@@ -301,6 +313,14 @@ describe.each(protectedKinds)("a protected swap deployment (%s)", (_kind, setUp)
       await answer(await submit(signedXdr), 422);
       expect(mock.rpc.sendTransaction).not.toHaveBeenCalled();
     });
+  });
+
+  it("the owner's invoke QR code holds no deposit and points to the payment page", async () => {
+    const response = await invokeQr();
+    expect(response.status).toBe(422);
+    expect(await response.text()).toMatch(/^Use the payment page to pay this deployment/);
+    expect(mock.qr).not.toHaveBeenCalled();
+    expectNoRpc();
   });
 
   it("the QR code and the embed's QR code open the payment page", async () => {
@@ -411,6 +431,16 @@ describe("every other flow still prepares and submits, with the same RPC calls",
     expect(mock.rpc._getLedgerEntries).not.toHaveBeenCalled();
     expect(mock.rpc.simulateTransaction).not.toHaveBeenCalled();
     expect(await journals()).toBe(1);
+  });
+
+  it.each(unchanged.slice(0, 3))("%s: the invoke QR code still holds it", async (_n, _m, setUp) => {
+    await setUp();
+    expect((await invokeQr()).status).toBe(200);
+    const [uri] = mock.qr.mock.calls[0] as [string];
+    const tx = decode(new URL(uri).searchParams.get("xdr")!);
+    const operation = tx.operations[0]!;
+    if (operation.type !== "invokeHostFunction") throw new Error("Not a contract call");
+    expect(operation.func.invokeContract().functionName().toString()).toBe("deposit");
   });
 
   it.each<[string, object, RegExp]>([

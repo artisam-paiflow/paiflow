@@ -8,9 +8,10 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 - A Receive XLM → Swap → Pay USDC flow with protected swaps can no longer be paid through the app's
   old payment requests, which had no quote and no minimum (#1399). A payment page left open from
   before this release asks you to reload it when you pay. If you had already signed there, nothing
-  is sent, and the page says the request expired once the network confirms that. A payment that was
-  already sent still reports its result, so nobody is asked to pay twice. All other flows work as
-  before.
+  is sent. The page may first say the result is unknown: after about three minutes, press
+  **Check transaction status** or reload, and it says the request expired. A payment that was
+  already sent still reports its result, so nobody is asked to pay twice. The owner's "invoke" QR
+  link is refused for these flows too. All other flows work as before.
 
 - The payment page of a Receive XLM → Swap → Pay USDC flow now shows a live quote to approve before
   signing (#1397). It shows what you pay, who gets paid, the least they get, the estimate, when

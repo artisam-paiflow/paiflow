@@ -13,14 +13,14 @@ import { recogniseSwapSnapshots } from "./recognition";
 const OUT_OF_DATE = "This payment page is out of date. Reload the page before you pay";
 
 /** From the database row only, never an RPC call. A `refused` deployment takes no payment at all. */
-function takesPlainDeposit(deployment: Deployment): boolean {
+export function takesPlainDeposit(deployment: Deployment): boolean {
   const { kind } = recogniseSwapSnapshots(deployment);
   return kind !== "candidate" && kind !== "refused";
 }
 
 export function assertTakesPlainDeposit(deployment: Deployment): void {
   if (!takesPlainDeposit(deployment))
-    throw new AppError("VALIDATION", `${OUT_OF_DATE}. Nothing was signed or sent.`);
+    throw new AppError("VALIDATION", `${OUT_OF_DATE}. This request signed and sent nothing.`);
 }
 
 /**
