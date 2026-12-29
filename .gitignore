@@ -26,7 +26,7 @@ skills-lock.json
 hackathon-teams/
 
 # Local cross-session memory
-/temp-memory.md
+temp-memory.md
 
 # local-only working notes; CLAUDE.md §17
 /.codex/pending-questions/
