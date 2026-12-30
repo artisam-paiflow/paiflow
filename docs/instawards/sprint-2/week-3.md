@@ -32,10 +32,14 @@ rebuilt around a live quote, and it is on [staging](https://beta.app.paiflow.xyz
 ## Changelog
 
 Generated on 30 December (`pnpm instawards:changelog`) from the public repository. It is generated again when the week closes, with
-the merges made since. Merges after the last public sync, on 29 December, are not in it yet.
+the merges made since. It includes everything up to the public sync of
+30 December.
 
 | Date       | Change                                                                                | Issues | Commit                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | docs(instawards): D3 evidence and week 3 report                                       | #1400  | [`28782e6`](https://github.com/artisam-paiflow/paiflow/commit/28782e66012db25295cfaafe8cd22fd8d02d63c4) |
+| 2026-12-30 | docs(alpha-round-2): ask testers to answer the questions, not just read them          | #1416  | [`90cc8da`](https://github.com/artisam-paiflow/paiflow/commit/90cc8dacd53d2d3d3a102de55300c213a33f28a9) |
+| 2026-12-30 | docs(alpha-round-2): cover the quote payment page and the current USDC rate           | #1414  | [`c6e3d60`](https://github.com/artisam-paiflow/paiflow/commit/c6e3d609bad81e31264c4bc73306e16569f4e068) |
 | 2026-12-29 | docs(alpha-round-2): add the tech background question to the survey                   | #1409  | [`96c5d37`](https://github.com/artisam-paiflow/paiflow/commit/96c5d37f0e3965cf1062f27888de1971da369900) |
 | 2026-12-29 | fix(payments): refuse the plain deposit on the old trigger routes for protected swaps | #1399  | [`9cf3ea1`](https://github.com/artisam-paiflow/paiflow/commit/9cf3ea1e66d8ab16110f7a2c28e1f3a525fec099) |
 | 2026-12-29 | feat(payments): quote countdown, re-quote and price change on the swap payment page   | #1398  | [`54ea9ac`](https://github.com/artisam-paiflow/paiflow/commit/54ea9ac7cb83f1e033efd17a6666dfd33b03f84e) |
@@ -47,7 +51,8 @@ the merges made since. Merges after the last public sync, on 29 December, are no
 | 2026-12-28 | docs(design): quote approval on the payment page                                      | #1395  | [`c5c4e12`](https://github.com/artisam-paiflow/paiflow/commit/c5c4e12fba3ec6cb8dd74bbd3f25474342b7fee0) |
 
 **Outside the SOW.** The merges of Sunday 27 December are maintenance of earlier features and a guide for the alpha testers.
-They are unbilled and not claimed as D3 work.
+The four of 26 December landed after the week 2 changelog was closed, so they are listed here. All are unbilled and not claimed as
+D3 work.
 
 | Date       | Change                                                                          | Issues | Commit                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
@@ -63,6 +68,10 @@ They are unbilled and not claimed as D3 work.
 | 2026-12-27 | fix(auth): make the password reset form work under the CSP                      | #1371  | [`06a5a6d`](https://github.com/artisam-paiflow/paiflow/commit/06a5a6dd53748fadbed53ba0e32c2d4a75c375ca) |
 | 2026-12-27 | fix(deploy): never rewrite the payment amount someone types                     | #1372  | [`0be52bc`](https://github.com/artisam-paiflow/paiflow/commit/0be52bca46ce6f79394577216bc307f5bbb429a4) |
 | 2026-12-27 | fix(admin): show usernames on phones and confirm role changes and deactivation  | #1375  | [`22c6730`](https://github.com/artisam-paiflow/paiflow/commit/22c6730fd70e911d94ff4f038345fb1e7c13f46e) |
+| 2026-12-26 | fix(deploy): release a deploy proven to have expired unsigned                   | #1368  | [`24e7954`](https://github.com/artisam-paiflow/paiflow/commit/24e79543ab624b3988db9b0e80bb89f158046509) |
+| 2026-12-26 | feat(builder): pin the Blocks panel open by default on desktop                  | #1367  | [`89dd30e`](https://github.com/artisam-paiflow/paiflow/commit/89dd30e683a5dbe981d7b45dee237d71f4e34081) |
+| 2026-12-26 | docs(alpha-round-2): raise the reward to ₱200 and the referral to ₱100          | #1366  | [`05d9d5c`](https://github.com/artisam-paiflow/paiflow/commit/05d9d5c339d78f4ae7f574d247c1f5e87cbc6475) |
+| 2026-12-26 | chore(deps): update axios to 1.22 for GHSA-26pv-57r2-4g6r                       | #1364  | [`32f36c7`](https://github.com/artisam-paiflow/paiflow/commit/32f36c71714a7a52b7bc58b91151b8af07e6de57) |
 
 ## Statement of Work progress
 
