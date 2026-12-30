@@ -177,11 +177,11 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
    ![The Select Wallet window, with Freighter first in the list](mobile-select-wallet.png)
 
 4. **First approval: connect.** Freighter first warns **Proceed with caution**, because it can't check sites on
-   testnet. Check that the site is `beta.app.paiflow.xyz` and tap **Continue**. Then say what it's asking and tap
-   **Continue** (or **Connect**). **Switch back to Chrome.**
+   testnet. Check that the site is `beta.app.paiflow.xyz` and tap **Continue**. **Answer out loud:** what is it
+   asking you? Then tap **Continue** (or **Connect**). **Switch back to Chrome.**
 5. **Second approval: sign.** In Chrome, tap **OPEN FREIGHTER TO SIGN**. The same warning
-   comes first: tap **Continue**. Check it says **Test Net**, say what you think you're approving, and tap
-   **Continue** (or **Confirm**).
+   comes first: tap **Continue**. Check it says **Test Net**. **Answer out loud:** what do you think you're
+   being asked to approve? Then tap **Continue** (or **Confirm**).
 
    ![The Approve in Freighter window, with the Open Freighter to sign button](mobile-open-to-sign.png)
 
