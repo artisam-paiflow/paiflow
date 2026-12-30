@@ -65,7 +65,8 @@ Files:
       survey ([`survey.md`](survey.md)) and last in the sign-up form. The sign-up form's phone number is
       now optional.
 - [ ] **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
-      answers and recording, in Google Forms and its sheets, Drive, Loom and local folders.
+      answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
+      private list.
 - [x] **Both PDFs pinned** (done 28 December 2026): the group's pinned welcome message links to the laptop and
       Android phone PDFs on Drive.
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
@@ -157,5 +158,8 @@ testers need it.
       [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
       [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). For later changes, use **Manage
       versions** on the same files, so the links keep working.
+- [ ] **Owner, once [#1423](https://github.com/webnxt-2030/pinkraft/pull/1423) is merged:** replace both PDFs on
+      Drive again, with **Manage versions**. One line changed in each: who sees the survey answers, to match
+      the forms.
 - [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
       amounts on the old one are too high.

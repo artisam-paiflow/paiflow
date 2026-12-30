@@ -33,7 +33,8 @@ flow that does what your card says.
 >   to your account's internal ID, not your name.
 > - **Your wallet's public addresses and transactions**, which are public on testnet anyway, linked to
 >   your account. We never see or store a secret key or recovery phrase.
-> - **Your survey answers**, stored in Google Forms and read by the Paiflow team.
+> - **Your survey answers**, stored in Google Forms and seen only by our team and the people who
+>   review or fund this test.
 
 ---
 
