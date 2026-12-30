@@ -137,8 +137,9 @@ has the reasoning.
 - **An owner-only "invoke" QR link still held a plain `deposit`** for these flows. It is now refused (#1399).
 
 **Seen on 30 December, not explained:** two signing requests on the phone ended without a signature, one of them reported as
-"Transaction cancelled in your wallet" about two seconds after leaving the page. We don't know whether the owner or Freighter
-ended them. The page kept the quote while it was valid, and nothing was paid twice ([14](evidence/d3/14-app-payment-1.txt),
+"Transaction cancelled in your wallet" about two seconds after leaving the page. The owner says they did not cancel
+them, and the cause is not known. It did not come back in an extra 5 XLM payment a few minutes later
+([`5c6f8c13…558853`](https://stellar.expert/explorer/testnet/tx/5c6f8c139e7d5f9b3fb3e8d3a58fa3d06a44f35c177f7a1971ffdbfc7a558853)). The page kept the quote while it was valid, and nothing was paid twice ([14](evidence/d3/14-app-payment-1.txt),
 [15](evidence/d3/15-app-payment-2.txt)).
 
 Follow-ups outside D3: #452, #1401 and #1412, described on the [D3 page](deliverables/d3.md#notes).

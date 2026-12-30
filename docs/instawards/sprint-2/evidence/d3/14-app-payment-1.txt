@@ -51,7 +51,7 @@ This payment took three tries. The first two paid nothing.
          Freighter to the approval screen, without a signature. It was not approved again, and the quote expired at
          02:27:13, when the page blocked signing.
   Try 3  This payment.
-  We don't know whether the owner or Freighter ended try 2. The payer's account has no other transaction between
+  The owner says they did not cancel try 2, and the cause is not known. The payer's account has no other transaction between
   29 December and this payment, failed ones included (Horizon). So nothing was paid twice, or from an expired quote.
 
 Contract events, in order, from the RPC record (addresses shortened):

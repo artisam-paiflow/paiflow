@@ -60,7 +60,11 @@ The first request was cancelled, then the same quote was paid.
   02:31:13      The page said "Transaction cancelled in your wallet." and offered the same quote again, with 0:42 left.
   02:31:18      Approve and sign was pressed again, with 0:36 left.
   02:31:30      The page had the signature and was sending the payment. It was confirmed at 02:31:34.
-  We don't know whether the owner or Freighter cancelled the first request. The payer's account shows one payment only.
+  The owner says they did not cancel the first request, and the cause is not known. This quote was paid once.
+  To see if it came back, the owner made one extra payment of 5 XLM at 02:37 UTC. It went through on its first request:
+  ledger 6514917, signed minimum 18317371, recipient credited 18502394, fee 31803 stroops (RPC and Horizon agree).
+  https://stellar.expert/explorer/testnet/tx/5c6f8c139e7d5f9b3fb3e8d3a58fa3d06a44f35c177f7a1971ffdbfc7a558853
+  It is not one of the two runs that SOW §6.1 asks for.
 
 Contract events, in order, from the RPC record (addresses shortened):
   XLM transfer payer GCVIIR…PAE56 -> trigger CDR232…37W6 = 50000000
