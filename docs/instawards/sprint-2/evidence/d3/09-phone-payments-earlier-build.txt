@@ -1,5 +1,5 @@
 # D3, ADDITIONAL proof (#1397): three protected payments on testnet from a real phone, on an EARLIER build of the page.
-# They do NOT stand in for the two payments that SOW §6.1 asks for. Those are PENDING, on the finished page (see README.md).
+# They do NOT stand in for the two payments that SOW §6.1 asks for. Those were made on the finished page: files 14 and 15.
 # Made on 29 December 2026, 11:27 to 11:30 (UTC+8), on staging (public release commit bcd4ef12).
 # That build had the quote, the approval and the signing of #1397. It did NOT have the countdown, the comparison with
 # the previous quote or the clearer confirmation, which came with #1398 later that day.

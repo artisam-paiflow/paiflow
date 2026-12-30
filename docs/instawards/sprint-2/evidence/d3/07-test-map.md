@@ -41,6 +41,9 @@ submitted:
 
 [How "0" is counted](../../deliverables/d3.md#how-the-sow-wording-is-read) has the two limits in plain words.
 
+The page was also used on testnet with a real wallet, where two requests ended with an expired quote and nothing paid
+([14](14-app-payment-1.txt)). That is one session; the tests above are the evidence for the target.
+
 ## A price change is highlighted on re-quote
 
 | Case                                      | Test                                                                             | Results                         |
@@ -51,6 +54,9 @@ submitted:
 | Only the estimate changed                 | `a new quote > shows a price that went in the estimate alone`                    | [01](01-payment-page-tests.txt) |
 | The new quote needs a new approval        | `a new quote > needs a new approval, and only its own transaction can be signed` | [01](01-payment-page-tests.txt) |
 | The difference itself, to the last stroop | `compareQuotes > 99000000 then 99000001: up by 1`                                | [03](03-quote-terms-tests.txt)  |
+
+On staging the testnet price did not move, so the [screenshot of a new quote](13-new-quote.png) shows an unchanged price. The
+tests above show the changes.
 
 ## The previewed values match the signed transaction
 
@@ -76,6 +82,8 @@ settings.
 The shown expiry is a time of day on the device's clock, so it is compared to within one second.
 
 The transaction that is then sent has the same hash as the one the wallet was given.
+
+A real payment was compared in the same way: see [15](15-app-payment-2.txt).
 
 ## Other flows keep their page
 
