@@ -159,7 +159,7 @@ testers need it.
       [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). For later changes, use **Manage
       versions** on the same files, so the links keep working.
 - [ ] **Owner, once [#1423](https://github.com/webnxt-2030/pinkraft/pull/1423) is merged:** replace both PDFs on
-      Drive again, with **Manage versions**. One line changed in each: who sees the survey answers, to match
-      the forms.
+      Drive again, with **Manage versions**. Two lines changed in each, to match the forms: the recording, and
+      who sees the survey answers.
 - [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
       amounts on the old one are too high.
