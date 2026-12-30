@@ -119,6 +119,9 @@ The people on your card — a partner, a supplier, a driver — are played by wa
 you. **If you're stuck for about three minutes, say what you're stuck on and move on.** That is a useful
 result, and it doesn't affect your reward.
 
+**Answer the questions, don't just read them.** Where a step says **Answer out loud**, say what _you_ think, in
+your own words: "I think … because …". A guess or "I don't know" is fine. There are no wrong answers.
+
 > **Freighter's screens record as black.** The app blocks screen recording to protect your wallet. That's
 > fine and doesn't affect your reward. **Say out loud** what Freighter shows and what you tap.
 
@@ -126,7 +129,7 @@ result, and it doesn't affect your reward.
 
 1. In Chrome, open [beta.paiflow.xyz](https://beta.paiflow.xyz). Look at the page for **ten seconds** without
    scrolling or tapping.
-2. **Say out loud:** what do you think Paiflow does, and who is it for?
+2. **Answer out loud:** what do you think Paiflow does, and who is it for?
 3. Tap **Build a flow**, then **Create account** (below the sign-in box).
 4. Tap **Continue with Google** and pick your Google account. On **Complete your signup**, keep or change the
    **username**, tick the box to accept the **Terms of Service and Privacy Policy**, and tap **Create
@@ -167,18 +170,18 @@ asset. Tap the small arrow in its bar to open it. The example flow can already b
 ### Step 3 — Deploy it (3 minutes)
 
 1. Tap **DEPLOY**. A review page opens. Read it.
-2. **Before you tap DEPLOY TO TESTNET, say out loud:** what do you think will happen? Will anyone receive money
+2. **Before you tap DEPLOY TO TESTNET, answer out loud:** what do you think will happen? Will anyone receive money
    at this point?
 3. Tap **DEPLOY TO TESTNET** and choose **Freighter**.
 
    ![The Select Wallet window, with Freighter first in the list](mobile-select-wallet.png)
 
 4. **First approval: connect.** Freighter first warns **Proceed with caution**, because it can't check sites on
-   testnet. Check that the site is `beta.app.paiflow.xyz` and tap **Continue**. Then say what it's asking and tap
-   **Continue** (or **Connect**). **Switch back to Chrome.**
+   testnet. Check that the site is `beta.app.paiflow.xyz` and tap **Continue**. **Answer out loud:** what is it
+   asking you? Then tap **Continue** (or **Connect**). **Switch back to Chrome.**
 5. **Second approval: sign.** In Chrome, tap **OPEN FREIGHTER TO SIGN**. The same warning
-   comes first: tap **Continue**. Check it says **Test Net**, say what you think you're approving, and tap
-   **Continue** (or **Confirm**).
+   comes first: tap **Continue**. Check it says **Test Net**. **Answer out loud:** what do you think you're
+   being asked to approve? Then tap **Continue** (or **Confirm**).
 
    ![The Approve in Freighter window, with the Open Freighter to sign button](mobile-open-to-sign.png)
 
@@ -233,7 +236,7 @@ can get another.
 #### Then, for every card
 
 1. Tap Chrome's **Back** to return to the deployment page and look at **Live events** (it can take up to a minute).
-2. **Say out loud:** did the money go where your card says? How can you tell?
+2. **Answer out loud:** did the money go where your card says? How can you tell?
 
 **Stop recording.**
 

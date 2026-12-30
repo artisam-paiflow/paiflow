@@ -155,11 +155,14 @@ surprised you. Silence is the one thing we can't learn from. **If you're stuck f
 minutes, say what you're stuck on and move on to the next step.** That is a useful result, and it
 doesn't affect your reward.
 
+**Answer the questions, don't just read them.** Where a step says **Answer out loud**, say what _you_ think, in
+your own words: "I think … because …". A guess or "I don't know" is fine. There are no wrong answers.
+
 ### Step 1 — First look and sign in (3 minutes)
 
 1. Open [beta.paiflow.xyz](https://beta.paiflow.xyz). Look at the page for **ten seconds** without
    scrolling or clicking.
-2. **Say out loud:** what do you think Paiflow does, and who is it for?
+2. **Answer out loud:** what do you think Paiflow does, and who is it for?
 3. Click **Build a flow**, then **Create account** (below the sign-in box).
 4. Click **Continue with Google** and pick the Google account you want to use. On **Complete your
    signup**, keep or change the **username**, tick the box to accept the **Terms of Service and
@@ -193,11 +196,11 @@ mean you're done.
 ### Step 3 — Deploy it (3 minutes)
 
 1. Click **DEPLOY**. A review page opens. Read it.
-2. **Before you click DEPLOY TO TESTNET, say out loud:** what do you think will happen when you
+2. **Before you click DEPLOY TO TESTNET, answer out loud:** what do you think will happen when you
    click it? Will anyone receive money at this point?
 3. Click **DEPLOY TO TESTNET** and choose **Freighter** in the wallet picker. When Freighter pops
-   up, check it says **Testnet** and shows **Main**. **Say out loud what you think you're being
-   asked to approve**, then approve it.
+   up, check it says **Testnet** and shows **Main**. **Answer out loud:** what do you
+   think you're being asked to approve? Then approve it.
 
 - [ ] A "Contract deployed" message appears and you're taken to your flow's deployment page.
       Within about a minute a QR code and an **OPEN TRIGGER PAGE** button appear.
@@ -234,7 +237,7 @@ was paid and you can get another.
 #### Then, for every card
 
 1. Go back to the deployment page and watch **Live events** (it can take up to a minute).
-2. **Say out loud:** did the money go where your card says? How can you tell? You can also switch
+2. **Answer out loud:** did the money go where your card says? How can you tell? You can also switch
    Freighter between accounts to look at the balances.
 
 **Stop recording.**
