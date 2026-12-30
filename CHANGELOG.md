@@ -5,6 +5,13 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix two `pnpm audit` advisories by raising transitive overrides: `ua-parser-js` 2.0.11+ in the
+  wallet dependencies
+  ([GHSA-xmcr-vgrj-vxj8](https://github.com/advisories/GHSA-xmcr-vgrj-vxj8)) and `minimatch`
+  11.0.25+ in the development tooling
+  ([GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)), with the
+  `brace-expansion` 5.1.6+ it requires.
+
 - A Receive XLM → Swap → Pay USDC flow with protected swaps can no longer be paid through the app's
   old payment requests, which had no quote and no minimum (#1399). A payment page left open from
   before this release asks you to reload it when you pay. If you had already signed there, nothing
