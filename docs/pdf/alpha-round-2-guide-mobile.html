@@ -291,6 +291,17 @@ h2.intro { font-size: 18pt; margin: 14pt 0 8pt; break-after: avoid; }
 h3.step { background: var(--dark); color: #fff; border-radius: 8px; padding: 8pt 10pt; }
 .trouble .item { grid-template-columns: 1fr; }
 img.shot { width: 46mm; }
+/* two ways to pay: testers follow one */
+.path { border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 8px; padding: 9pt 12pt 2pt; margin: 8pt 0 10pt; break-inside: avoid; }
+.path.quote { background: var(--blue-soft); border-color: #cfe6f7; border-left-color: #00a2fd; }
+h4 { font-family: "Space Grotesk", "Geist", sans-serif; font-size: 11pt; font-weight: 700; margin: 0 0 6pt; break-after: avoid; }
+h4 .tag { display: inline-block; font-size: 10pt; color: #fff; background: var(--ink); border-radius: 4px; padding: 0 6pt; margin-right: 4pt; }
+.path.quote h4 .tag { background: var(--blue); }
+.path { break-inside: auto; padding: 8pt 9pt 2pt; }
+.path.quote { break-before: page; margin-top: 0; }
+.trouble { gap: 4pt; }
+.trouble .see, .trouble .try { padding: 4.5pt 10pt; }
+.caption { font-size: 9pt; color: var(--muted); margin: 3pt 0 0; }
 </style>
 </head>
 <body>
@@ -411,13 +422,14 @@ img.shot { width: 46mm; }
 <div class="section-head"><span class="num">2</span><h2>Record <small>about 19 minutes</small></h2></div>
 <p><strong>Start recording now</strong>, and keep it running until the end of step 4.</p>
 <p><strong>Think out loud the whole time</strong>: what you’re looking for, what you expect to happen, what surprised you. <strong>If you’re stuck for about three minutes, say what you’re stuck on and move on.</strong> That is a useful result, and it doesn’t affect your reward.</p>
+<p><strong>Answer the questions, don’t just read them.</strong> Where a step says <strong>Answer out loud</strong>, say what <em>you</em> think, in your own words: “I think … because …”. A guess or “I don’t know” is fine. There are no wrong answers.</p>
 <div class="callout warn">
 <p><strong>Freighter’s screens record as black.</strong> The app blocks screen recording to protect your wallet. That’s fine and doesn’t affect your reward. <strong>Say out loud</strong> what Freighter shows and what you tap.</p>
 </div>
 <h3 class="step"><span class="test-id">STEP 1</span> First look and sign in (3 minutes)</h3>
 <ol class="steps">
 <li>In Chrome, open <a href="https://beta.paiflow.xyz">beta.paiflow.xyz</a>. Look at the page for <strong>ten seconds</strong> without scrolling or tapping.</li>
-<li><strong>Say out loud:</strong> what do you think Paiflow does, and who is it for?</li>
+<li><strong>Answer out loud:</strong> what do you think Paiflow does, and who is it for?</li>
 <li>Tap <strong>Build a flow</strong>, then <strong>Create account</strong> (below the sign-in box).</li>
 <li>Tap <strong>Continue with Google</strong> and pick your Google account. On <strong>Complete your signup</strong>, keep or change the <strong>username</strong>, tick the box to accept the <strong>Terms of Service and Privacy Policy</strong>, and tap <strong>Create account</strong>. You land on your dashboard.</li>
 </ol>
@@ -445,11 +457,11 @@ img.shot { width: 46mm; }
 <h3 class="step"><span class="test-id">STEP 3</span> Deploy it (3 minutes)</h3>
 <ol class="steps">
 <li>Tap <strong>DEPLOY</strong>. A review page opens. Read it.</li>
-<li><strong>Before you tap DEPLOY TO TESTNET, say out loud:</strong> what do you think will happen? Will anyone receive money at this point?</li>
+<li><strong>Before you tap DEPLOY TO TESTNET, answer out loud:</strong> what do you think will happen? Will anyone receive money at this point?</li>
 <li>Tap <strong>DEPLOY TO TESTNET</strong> and choose <strong>Freighter</strong>.
 <img class="shot" src="../alpha-round-2/mobile-select-wallet.png" alt="The Select Wallet window, with Freighter first in the list"></li>
-<li><strong>First approval: connect.</strong> Freighter first warns <strong>Proceed with caution</strong>, because it can’t check sites on testnet. Check that the site is <code>beta.app.paiflow.xyz</code> and tap <strong>Continue</strong>. Then say what it’s asking and tap <strong>Continue</strong> (or <strong>Connect</strong>). <strong>Switch back to Chrome.</strong></li>
-<li><strong>Second approval: sign.</strong> In Chrome, tap <strong>OPEN FREIGHTER TO SIGN</strong>. The same warning comes first: tap <strong>Continue</strong>. Check it says <strong>Test Net</strong>, say what you think you’re approving, and tap <strong>Continue</strong> (or <strong>Confirm</strong>).
+<li><strong>First approval: connect.</strong> Freighter first warns <strong>Proceed with caution</strong>, because it can’t check sites on testnet. Check that the site is <code>beta.app.paiflow.xyz</code> and tap <strong>Continue</strong>. <strong>Answer out loud:</strong> what is it asking you? Then tap <strong>Continue</strong> (or <strong>Connect</strong>). <strong>Switch back to Chrome.</strong></li>
+<li><strong>Second approval: sign.</strong> In Chrome, tap <strong>OPEN FREIGHTER TO SIGN</strong>. The same warning comes first: tap <strong>Continue</strong>. Check it says <strong>Test Net</strong>. <strong>Answer out loud:</strong> what do you think you’re being asked to approve? Then tap <strong>Continue</strong> (or <strong>Confirm</strong>).
 <img class="shot" src="../alpha-round-2/mobile-open-to-sign.png" alt="The Approve in Freighter window, with the Open Freighter to sign button"></li>
 <li><strong>Switch straight back to Chrome and stay there.</strong> Paiflow can only finish while it’s on your screen, and each request expires after about 3 minutes.</li>
 </ol>
@@ -459,13 +471,41 @@ img.shot { width: 46mm; }
 <h3 class="step"><span class="test-id">STEP 4</span> Pay it and check (3 minutes)</h3>
 <ol class="steps">
 <li>On the deployment page, scroll down and tap <strong>OPEN TRIGGER PAGE</strong>.</li>
+<li><strong>Look at the button under the amount</strong> and follow the steps for it:
+<ul class="plain">
+<li><strong>CONFIRM AMOUNT</strong>: follow <strong>A</strong>. Most cards.</li>
+<li><strong>GET QUOTE</strong> or <strong>CONNECT WALLET &amp; GET QUOTE</strong>: follow <strong>B</strong>. Cards <strong>C29 to C34</strong>.</li>
+</ul></li>
+</ol>
+<div class="path">
+<h4><span class="tag">A</span> Your button says CONFIRM AMOUNT</h4>
+<ol class="steps">
 <li>Enter the amount from your card and tap <strong>CONFIRM AMOUNT</strong>. If you skip this, the page says “Enter a valid amount”.
 <img class="shot" src="../alpha-round-2/mobile-pay.png" alt="The payment page, with the amount filled in and the Confirm amount button below it"></li>
 <li>Tap the <strong>CONNECT WALLET &amp;</strong> button, then <strong>Send with</strong> your Main wallet. You don’t need to connect again.</li>
 <li>Tap <strong>OPEN FREIGHTER TO SIGN</strong> and approve it as before. Freighter can’t show the amount clearly on testnet, so check it on the Paiflow page first. Then <strong>switch straight back to Chrome</strong>. A “Distribution triggered!” message appears.
 <img class="shot" src="../alpha-round-2/mobile-paid.png" alt="The payment page after paying: a Distribution triggered message, with the amount still filled in"></li>
 <li><strong>Pay only once.</strong> That message disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed.</li>
-<li>Tap Chrome’s <strong>Back</strong> to return to the deployment page and look at <strong>Live events</strong> (it can take up to a minute). <strong>Say out loud:</strong> did the money go where your card says? How can you tell?</li>
+</ol>
+</div>
+<div class="path quote">
+<h4><span class="tag">B</span> Your button says GET QUOTE (cards C29 to C34)</h4>
+<p>Paiflow shows you a price first, called a <strong>quote</strong>. It lasts <strong>50 seconds</strong>. If it runs out, nothing was paid and you can get another.</p>
+<ol class="steps">
+<li>Enter the amount from your card and tap the button. If it asks for a wallet, connect <strong>Main</strong> the way you did in step 3. If a yellow warning says the recipient can’t receive this payout yet, stop and message us.</li>
+<li>Read the quote: it shows what the recipient gets <strong>at least</strong>, and a countdown. The number can differ a little from your card.
+<img class="shot" src="../alpha-round-2/mobile-quote.png" alt="An example quote on a phone: what the recipient gets at least, the countdown and the Approve and sign button">
+<p class="caption">This is an example. Your addresses and numbers will be different.</p></li>
+<li>Tap <strong>APPROVE AND SIGN</strong> within about 45 seconds, then <strong>OPEN FREIGHTER TO SIGN</strong>. Approve as before, before the 50 seconds are over, and <strong>switch straight back to Chrome</strong>.</li>
+<li><strong>Nothing to approve in Freighter?</strong> Close it completely, open it again, then get a new quote in Chrome.</li>
+<li>If you see <strong>This quote expired</strong>, nothing was paid. Tap <strong>GET A NEW QUOTE</strong> and approve that one.</li>
+<li>Wait for <strong>Payment confirmed</strong>. It stays on the page. <strong>Pay only once</strong>: don’t tap <strong>Make another payment</strong>.</li>
+</ol>
+</div>
+<h4>Then, for every card</h4>
+<ol class="steps">
+<li>Tap Chrome’s <strong>Back</strong> to return to the deployment page and look at <strong>Live events</strong> (it can take up to a minute).</li>
+<li><strong>Answer out loud:</strong> did the money go where your card says? How can you tell?</li>
 </ol>
 <p><strong>Stop recording.</strong></p>
 </section>
@@ -497,12 +537,13 @@ img.shot { width: 46mm; }
 <div class="item"><div class="see"><span class="k">You see</span>Freighter says <strong>Proceed with caution</strong>, or that the transaction doesn’t appear safe</div><div class="try"><span class="k">Try</span>Expected in this test: it can’t check anything on testnet. Continue only if it says <strong>Test Net</strong> and the site is <code>beta.app.paiflow.xyz</code>.</div></div>
 <div class="item"><div class="see"><span class="k">You see</span>“Signing outcome is unknown”</div><div class="try"><span class="k">Try</span>Chrome reloaded the page, so that request can’t finish. Don’t approve it in Freighter. Wait about 3 minutes, tap <strong>CHECK TRANSACTION STATUS</strong> (or <strong>CHECK DEPLOYMENT STATUS</strong>), and start again only when the page says you can.</div></div>
 <div class="item"><div class="see"><span class="k">You see</span>Nothing happens after you approve</div><div class="try"><span class="k">Try</span>Stay on the Chrome page for half a minute. A request that runs out of time clears by itself after about 3 minutes; then try again.</div></div>
+<div class="item"><div class="see"><span class="k">You see</span><strong>Checking this payment</strong> or <strong>Payment status unknown</strong></div><div class="try"><span class="k">Try</span>Don’t pay again yet. Stay on the page, or tap <strong>CHECK STATUS</strong>, until it says what happened.</div></div>
 <div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Tap it again only if the balance is still empty after a minute.</div></div>
 <div class="item"><div class="see"><span class="k">You see</span>The payment page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> first — the payment sometimes goes through anyway.</div></div>
 <div class="item"><div class="see"><span class="k">You see</span>Google sign-in brings you back to the start</div><div class="try"><span class="k">Try</span>Try once more with the right Google account. If it keeps failing, say so on the recording and in the survey.</div></div>
 </div>
 <p>Anything else: say it out loud on the recording, then tell us in the survey.</p>
-<p><strong>Not part of this round:</strong> Ask AI, iPhones, USDC, other blocks than the ones your card needs, and the Profile page.</p>
+<p><strong>Not part of this round:</strong> Ask AI, iPhones, USDC (unless your card converts to it), other blocks than the ones your card needs, and the Profile page.</p>
 </section>
 
 </body>

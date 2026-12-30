@@ -44,8 +44,8 @@ Files:
   - [x] **Conversion card C35** (done 21 December 2026): Receive 20 XLM → convert to USDC →
         Split 80 / 20. Deployment `a18135c9-b2a8-4f14-bd90-71a235bf589d` confirmed; the payment
         converted 20 XLM into 11.5846335 USDC, and Recipient A received 9.2677068 USDC and
-        Recipient B 2.3169267 USDC, exactly 80 / 20. The card says "about 9.39 / 2.35": the rate
-        that day was about 0.579 USDC per XLM, against the 0.587 the cards assume.
+        Recipient B 2.3169267 USDC, exactly 80 / 20. The card said "about 9.39 / 2.35": the rate
+        that day was about 0.579 USDC per XLM, against the 0.587 the cards assumed then.
 - [ ] **Release the conversion cards C29–C50.** Until then, send only cards C01–C28. The money
       moves correctly, but two display bugs would mislead testers: the English Preview describes
       only the first step, so no conversion card can reach the guide's "you're done when the
@@ -89,7 +89,9 @@ went; their recordings show whether they finish without help. iPhones aren't par
       source, not from a run.
 - [ ] One new tester finishes the phone guide without help.
 
-Phone testers can get any released card, **C01–C28**.
+Phone testers can get any released card, **C01–C28**. The phone guide's step 4 covers the quote page that
+C29–C34 get, but its setup doesn't add USDC to the recipients yet. Add that before giving a phone tester
+any conversion card.
 
 ## How a tester joins
 
@@ -137,7 +139,18 @@ testers need it.
 - [ ] Count testers, deployments and signed transactions (`scripts/alpha-metrics.ts` over the
       cohort list).
 - [ ] Group the blockers you heard; anything that stops most testers is worth fixing mid-round.
-- [ ] Check the Soroswap rate; the cards' USDC amounts assume about 0.587 USDC per XLM and only
-      say "about".
-- [ ] When Sprint 2's protected swap reaches staging, check the conversion cards (C29–C50) and the
-      guide's step 4 still match what testers see.
+- [ ] Check the Soroswap rate; the cards' USDC amounts assume about 0.372 USDC per XLM (measured
+      29 December 2026) and only say "about".
+- [x] When Sprint 2's protected swap reaches staging, check the conversion cards (C29–C50) and the
+      guide's step 4 still match what testers see (done 29 December 2026). Cards **C29–C34** now get a
+      new payment page, with a quote to approve within 50 seconds and no **CONFIRM AMOUNT** button.
+      Every other card, C35–C50 included, keeps the old page. Step 4 of both guides now has a version for
+      each. The USDC amounts on C29–C50 were lowered from about 0.587 to about 0.372 USDC per XLM. No
+      card's story, XLM amount or recipients changed.
+- [x] **Both PDFs replaced on Drive** (done 30 December 2026, after
+      [#1416](https://github.com/webnxt-2030/pinkraft/pull/1416)): the links in the group now open the merged
+      [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
+      [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). For later changes, use **Manage
+      versions** on the same files, so the links keep working.
+- [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
+      amounts on the old one are too high.

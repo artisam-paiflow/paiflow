@@ -1,0 +1,68 @@
+# D3, SOW §6.1 (#1400): testnet run 1 of 2 through the app, on the finished payment page.
+# Made on 30 December 2026. Transaction dd180b7d6af0d04ef9ea0ba49d48c299ed14690b4e6ace2b7de9866f588eb885, ledger 6514804, SUCCESS.
+# https://stellar.expert/explorer/testnet/tx/dd180b7d6af0d04ef9ea0ba49d48c299ed14690b4e6ace2b7de9866f588eb885
+# How: the finished payment page on staging (public release commit 51f0b21d),
+# https://beta.app.paiflow.xyz/trigger/94f2ecef-5796-4374-9213-2fb2c555aa52, in Chrome on an Android phone (POCO X8 Pro),
+# signed in Freighter mobile over WalletConnect. The project owner approved it in Freighter.
+# Read back the same day from testnet RPC (getTransaction) and Horizon, which agree on the result, the ledger, the fee and
+# the amounts. The signed values were decoded from the signed transaction itself.
+# Raw RPC record (signed envelope removed): 14-app-payment-1.getTransaction.json. Screenshot: 14-app-payment-1-confirmed.png.
+
+Flow      Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, deployed on 18 December for D1: the same flow as D1's payment 09
+Trigger   CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6
+Swapper   CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS
+Payer     CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT, pays the whole swap output
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+Paid by   GCVIIRALATTY322UCE7NSGDCRPYKEDN5CIHHECJKUF45EHITNY4PAE56
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  function          execute_swap_v1 on the trigger, the transaction's only operation
+  amount            100000000   (10 XLM)
+  asset             CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC (XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           36635863   (3.6635863 USDC)
+  expires_at_ledger 6514810     (landed 6 ledgers before it)
+  nonce             beab68d13d268e23ea3b1f881a6f4cb44d8545513d9a9d6a683fe2bf1b7a90a6
+  time bounds       minTime 0, maxTime 2026-12-30 02:28:22 UTC
+  authorization     one source-account entry: this call, with one nested call, the payer's transfer of 10 XLM to
+                    the trigger
+
+Result
+  status            SUCCESS on RPC and Horizon, ledger 6514804, closed 2026-12-30 02:28:02 UTC
+  swap output       37005922 USDC stroops (3.7005922 USDC), at or above the signed minimum of 3.6635863
+  recipient         credited 3.7005922 USDC, the whole output
+  fee charged       40218 stroops (0.0040218 XLM)
+
+What the page showed, against what was signed
+  The approval screen of this payment was not captured: the owner started this try. The page after payment shows:
+  You paid                10 XLM               signed amount 100000000              same
+  Recipient got at least  3.6635863 USDC       signed min_out 36635863              same
+  Recipient               GC5Q…L6O6 (in full)  the ledger's USDC transfer           same
+  Transaction             dd180b7d…8eb885      the transaction's own hash           same
+  Payment 2 (file 15) has the approval screen too, with every value compared.
+
+This payment took three tries. The first two paid nothing.
+  Try 1  Approve and sign was pressed at 02:24:45 UTC and the request was never signed. At the time limit the page said
+         "This quote expired. Paiflow sent nothing. Making sure it can't be paid…", then offered a new quote. Its
+         transaction e7b5da6029f36902157d6cb738ed6babce5469d871cf63436222da1f5b21f7cb is not on the ledger: RPC and
+         Horizon did not find it at 02:32 UTC, minutes after its time limit. The time and the page's words are the
+         tester's notes; no screenshot was kept.
+  Try 2  A new quote at about 02:26:28 (screenshot 13). At 02:26:56, with 0:21 left, the page went back from waiting for
+         Freighter to the approval screen, without a signature. It was not approved again, and the quote expired at
+         02:27:13, when the page blocked signing.
+  Try 3  This payment.
+  The owner says they did not cancel try 2, and the cause is not known. The payer's account has no other transaction between
+  29 December and this payment, failed ones included (Horizon). So nothing was paid twice, or from an expired quote.
+
+Contract events, in order, from the RPC record (addresses shortened):
+  XLM transfer payer GCVIIR…PAE56 -> trigger CDR232…37W6 = 100000000
+  XLM transfer trigger CDR232…37W6 -> swapper CC6IJ3…JRCS = 100000000
+  XLM transfer swapper CC6IJ3…JRCS -> pair CCBX3N…7RQS = 100000000
+  USDC transfer pair CCBX3N…7RQS -> swapper CC6IJ3…JRCS = 37005922
+  pair CCBX3N…7RQS SoroswapPair sync, then swap
+  router CCJUD5…7BRD SoroswapRouter swap = [100000000,37005922]
+  USDC transfer swapper CC6IJ3…JRCS -> payer contract CC6DL6…3XHT = 37005922
+  USDC transfer payer contract CC6DL6…3XHT -> recipient GC5Q65…L6O6 = 37005922
+  payer contract CC6DL6…3XHT pay recipient GC5Q65…L6O6 = 37005922
+  swapper CC6IJ3…JRCS swap XLM USDC = [100000000,37005922]
+  trigger CDR232…37W6 deposit payer GCVIIR…PAE56 = 100000000

@@ -1,0 +1,47 @@
+# D3, ADDITIONAL proof (#1397): three protected payments on testnet from a real phone, on an EARLIER build of the page.
+# They do NOT stand in for the two payments that SOW §6.1 asks for. Those were made on the finished page: files 14 and 15.
+# Made on 29 December 2026, 11:27 to 11:30 (UTC+8), on staging (public release commit bcd4ef12).
+# That build had the quote, the approval and the signing of #1397. It did NOT have the countdown, the comparison with
+# the previous quote or the clearer confirmation, which came with #1398 later that day.
+# How: /trigger/:deploymentId in Chrome on an Android phone (POCO X8 Pro), signed in Freighter mobile over WalletConnect.
+# The project owner approved each payment in Freighter.
+# Read back on 30 December 2026 from testnet RPC (getTransaction) and Horizon, which agree on every figure below.
+# Raw RPC records (signed envelopes removed): 09-phone-payments-earlier-build.getTransaction.json.
+
+https://stellar.expert/explorer/testnet/tx/fb1ec0093b84668c21bb655b9a679ee6d54ad5f7004971e44c6f67d016c4f090
+https://stellar.expert/explorer/testnet/tx/c5f7cc3d78d23a67ae25bcb48049c729264eb7b19c406df68106d49607245601
+https://stellar.expert/explorer/testnet/tx/9fe72feddb01bb31108b6ba3b887825d74bccca1f2119992c0e039e430980766
+
+Flow      Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, deployed on 18 December for D1: the same flow as D1's payment 09
+Trigger   CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6
+Swapper   CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS
+Payer     CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT, pays the whole swap output
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+Paid by   GCVIIRALATTY322UCE7NSGDCRPYKEDN5CIHHECJKUF45EHITNY4PAE56
+
+Amounts are in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC.
+
+                              fb1ec009…c4f090       c5f7cc3d…245601       9fe72fed…980766
+Signed (one execute_swap_v1 call, the transaction's only operation)
+  amount (XLM)                100000000 (10)        200000000 (20)        100000000 (10)
+  min_out (USDC)              36928170 (3.6928170)  73855290 (7.3855290)  36927120 (3.6927120)
+  expires_at_ledger           6498250               6498269               6498283
+  maxTime (UTC)               03:28:22              03:30:00              03:31:11
+  authorization               one source-account entry: this call, with one nested call, the payer's transfer of the
+                              amount to the trigger (the same in all three)
+Result
+  status                      SUCCESS               SUCCESS               SUCCESS
+  ledger                      6498243               6498265               6498275
+  ledger closed (UTC)         03:27:56              03:29:46              03:30:36
+  swap output (USDC)          37301181              74601303              37300121
+  recipient credited (USDC)   37301181 (3.7301181)  74601303 (7.4601303)  37300121 (3.7300121)
+  at or above min_out         yes                   yes                   yes
+  fee charged (XLM)           0.0183288             0.0031803             0.0031803
+
+Timing, for the 50-second validity
+  From the prepare answer to the signed payment received: about 21 s, about 30 s and under 10 s. These come from the
+  server's request log, not from the ledger. The owner kept 50 seconds because of them. They are three runs by one
+  person who knew the page, on one phone.
+
+Not shown by these payments: the finished page, the values that the page displayed (no screenshot was kept here),
+desktop Freighter, Lantern and iPhone.

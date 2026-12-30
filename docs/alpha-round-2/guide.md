@@ -155,11 +155,14 @@ surprised you. Silence is the one thing we can't learn from. **If you're stuck f
 minutes, say what you're stuck on and move on to the next step.** That is a useful result, and it
 doesn't affect your reward.
 
+**Answer the questions, don't just read them.** Where a step says **Answer out loud**, say what _you_ think, in
+your own words: "I think … because …". A guess or "I don't know" is fine. There are no wrong answers.
+
 ### Step 1 — First look and sign in (3 minutes)
 
 1. Open [beta.paiflow.xyz](https://beta.paiflow.xyz). Look at the page for **ten seconds** without
    scrolling or clicking.
-2. **Say out loud:** what do you think Paiflow does, and who is it for?
+2. **Answer out loud:** what do you think Paiflow does, and who is it for?
 3. Click **Build a flow**, then **Create account** (below the sign-in box).
 4. Click **Continue with Google** and pick the Google account you want to use. On **Complete your
    signup**, keep or change the **username**, tick the box to accept the **Terms of Service and
@@ -193,11 +196,11 @@ mean you're done.
 ### Step 3 — Deploy it (3 minutes)
 
 1. Click **DEPLOY**. A review page opens. Read it.
-2. **Before you click DEPLOY TO TESTNET, say out loud:** what do you think will happen when you
+2. **Before you click DEPLOY TO TESTNET, answer out loud:** what do you think will happen when you
    click it? Will anyone receive money at this point?
 3. Click **DEPLOY TO TESTNET** and choose **Freighter** in the wallet picker. When Freighter pops
-   up, check it says **Testnet** and shows **Main**. **Say out loud what you think you're being
-   asked to approve**, then approve it.
+   up, check it says **Testnet** and shows **Main**. **Answer out loud:** what do you
+   think you're being asked to approve? Then approve it.
 
 - [ ] A "Contract deployed" message appears and you're taken to your flow's deployment page.
       Within about a minute a QR code and an **OPEN TRIGGER PAGE** button appear.
@@ -205,12 +208,36 @@ mean you're done.
 ### Step 4 — Pay it and check (3 minutes)
 
 1. On the deployment page, click **OPEN TRIGGER PAGE**.
-2. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
+2. **Look at the button under the amount** and follow the steps for it:
+   - **CONFIRM AMOUNT**: follow **A**. Most cards.
+   - **GET QUOTE** or **CONNECT WALLET & GET QUOTE**: follow **B**. Cards **C29 to C34**.
+
+#### A — Your button says CONFIRM AMOUNT
+
+1. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
    and approve with **Main** in Freighter.
-3. Go back to the deployment page and watch **Live events** (it can take up to a minute).
-   **Pay only once.** The result message on the trigger page disappears after a few seconds and your
-   amount stays filled in. That doesn't mean it failed. Check **Live events** before you try again.
-4. **Say out loud:** did the money go where your card says? How can you tell? You can also switch
+2. **Pay only once.** The result message disappears after a few seconds and your amount stays filled
+   in. That doesn't mean it failed. Check **Live events** on the deployment page before you try again.
+
+#### B — Your button says GET QUOTE (cards C29 to C34)
+
+Paiflow shows you a price first, called a **quote**. It lasts **50 seconds**. If it runs out, nothing
+was paid and you can get another.
+
+1. Enter the amount from your card and click the button. If it asks for a wallet, choose
+   **Freighter** and use **Main**.
+2. Read the quote: it shows what the recipient gets **at least**, and a countdown. The number can
+   differ a little from your card.
+3. Click **APPROVE AND SIGN** within about 45 seconds, then approve in Freighter before the countdown
+   ends.
+4. If you see **This quote expired**, nothing was paid. Click **GET A NEW QUOTE** and approve that one.
+5. Wait for **Payment confirmed**. It stays on the page. **Pay only once**: don't click **Make another
+   payment**.
+
+#### Then, for every card
+
+1. Go back to the deployment page and watch **Live events** (it can take up to a minute).
+2. **Answer out loud:** did the money go where your card says? How can you tell? You can also switch
    Freighter between accounts to look at the balances.
 
 **Stop recording.**
@@ -256,6 +283,7 @@ them to put **your full name** under **Who referred you?** That's how we know to
 | **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                                  |
 | USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search `USDC` again, or paste the issuer address in 1.5.                                      |
 | The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                                |
+| **Checking this payment** or **Payment status unknown**  | Don't pay again yet. Wait, or click **CHECK STATUS**, until the page says what happened.                                              |
 | Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                        |
 | The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                                     |
 
