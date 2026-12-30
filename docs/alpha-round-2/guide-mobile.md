@@ -27,13 +27,14 @@ flow that does what your card says.
 
 > **What we collect.** If any of it concerns you, contact us before you start.
 >
-> - **Your recording**: your screen and your voice. We watch it to see where the app was unclear.
+> - **Your recording**, which you make and share with us. We watch it to see where the app was unclear.
 > - **Your Google name and email**, from signing in with Google, and the username you choose.
 > - **Usage analytics** (PostHog): which screens and buttons you reach, and where errors appear, tied
 >   to your account's internal ID, not your name.
 > - **Your wallet's public addresses and transactions**, which are public on testnet anyway, linked to
 >   your account. We never see or store a secret key or recovery phrase.
-> - **Your survey answers**, stored in Google Forms and read by the Paiflow team.
+> - **Your survey answers**, stored in Google Forms and seen only by our team and the people who
+>   review or fund this test.
 
 ---
 

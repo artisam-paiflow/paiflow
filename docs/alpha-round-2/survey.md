@@ -18,6 +18,22 @@ spreadsheet, and answer checks on question 2 (an email), question 3 (C and two d
 
 ## Section 1 — You and your card
 
+**Privacy** **(required)** — one checkbox, the first item in the form. It has no number, so the question
+numbers below stay the same. The sign-up form has a shorter one that covers only what
+that form asks for.
+
+- Help text:
+
+  > This form asks for your name, Google email, feedback and a link to the test recording you made. We
+  > use what you share to improve Paiflow, find your test account and send your reward.
+  >
+  > It's kept in Google Forms, Google Drive and Loom. Only the Paiflow team and the people who review or
+  > fund this test can see it. If you ask us, we'll delete our copies of the data you've given us.
+  >
+  > How the app itself handles your data: https://beta.paiflow.xyz/privacy.html
+
+- Checkbox: "I've read this and agree to Paiflow using what I share this way."
+
 1. **Your name** **(required)** — short answer.
 2. **The Google email you signed in to Paiflow with** **(required)** — short answer. Help text:
    "So we can find your account."
