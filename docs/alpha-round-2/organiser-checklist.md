@@ -147,11 +147,10 @@ testers need it.
       Every other card, C35–C50 included, keeps the old page. Step 4 of both guides now has a version for
       each. The USDC amounts on C29–C50 were lowered from about 0.587 to about 0.372 USDC per XLM. No
       card's story, XLM amount or recipients changed.
-- [ ] **Owner, once [#1416](https://github.com/webnxt-2030/pinkraft/pull/1416) is merged:** replace both
-      PDFs on Drive with the new [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
-      [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). Use **Manage versions** on the
-      existing files, so the links in the group keep working. Don't wait for cards C29–C50: the new PDFs
-      are right for C01–C28 too, and they ask testers to answer the questions instead of only reading them
-      aloud.
+- [x] **Both PDFs replaced on Drive** (done 30 December 2026, after
+      [#1416](https://github.com/webnxt-2030/pinkraft/pull/1416)): the links in the group now open the merged
+      [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
+      [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). For later changes, use **Manage
+      versions** on the same files, so the links keep working.
 - [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
       amounts on the old one are too high.
