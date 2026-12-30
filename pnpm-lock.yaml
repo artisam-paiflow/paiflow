@@ -10,7 +10,7 @@ overrides:
   follow-redirects: ">=1.16.2 <2"
   ws: ">=8.23.0 <9"
   form-data: ">=4.0.6 <5"
-  ua-parser-js: ">=2.0.10 <3"
+  ua-parser-js: ">=2.0.11 <3"
   uuid: ">=11.1.1 <12"
   postcss: ">=8.5.23 <9"
   js-yaml: ">=4.3.2 <5"
@@ -35,8 +35,8 @@ overrides:
   effect: ">=3.22.1 <4"
   "@creit.tech/stellar-wallets-kit>@walletconnect/sign-client": 2.26.0
   "@creit.tech/stellar-wallets-kit>@walletconnect/modal": 2.7.0
-  minimatch: ">=11.0.8 <12"
-  minimatch@11>brace-expansion: ">=5.0.12 <6"
+  minimatch: ">=11.0.25 <12"
+  minimatch@11>brace-expansion: ">=5.1.6 <6"
   cross-spawn@7: ">=7.1.1 <8"
   semver@7: ">=7.8.6 <8"
   terser@5: ">=5.51.3 <6"
@@ -1096,10 +1096,10 @@ packages:
         integrity: sha512-JH8ZL/ywcJyR9MmJ5BNqZllXNZQqQbnVZOqpPQqE1vHiFgAw4NHbvE0FOduNU8IX9babitBT46571OnPTT0Zcw==,
       }
 
-  "@isaacs/nonrecursive-glob-match@1.1.0":
+  "@isaacs/nonrecursive-glob-match@1.1.13":
     resolution:
       {
-        integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==,
+        integrity: sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==,
       }
 
   "@jridgewell/gen-mapping@0.3.13":
@@ -3660,10 +3660,10 @@ packages:
         integrity: sha512-kc9+BgR3zz9+cjbwM8ODoUB4fs3X3I5A/HtX7LZKxCLaMrEeDFoBpnhZY//DTS1VZBSs6S5v46RZRbZjRFspEg==,
       }
 
-  brace-expansion@5.0.12:
+  brace-expansion@5.1.6:
     resolution:
       {
-        integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==,
+        integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==,
       }
     engines: { node: 20 || >=22 }
 
@@ -5558,10 +5558,10 @@ packages:
         integrity: sha512-JIYlbt6g8i5jKfJ3xz7rF0LXmv2TkDxBLUkiBeZ7bAx4GnnNMr8xFpGnOxn6GhTEHx3SjRrZEoU+j04prX1ktg==,
       }
 
-  minimatch@11.0.13:
+  minimatch@11.0.25:
     resolution:
       {
-        integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==,
+        integrity: sha512-Oru0C4Ixg+f5WOkcNlaA3a3ZSsLFuCcAlQ0WLA38XtPK55REJF5HwH2nU/c2uCwdDf4vpzrXsYQ/Bx4oigVlVA==,
       }
     engines: { node: 20 || >=22 }
 
@@ -7056,10 +7056,10 @@ packages:
         integrity: sha512-RwKDW2p3iyWn4UbaxpP2+VxwqXh0jpvdxsYpZ5j/MLLiQOfbsV5shpgQiw93+KMYQPcteeMQ289MaAFzs3G9pw==,
       }
 
-  ua-parser-js@2.0.10:
+  ua-parser-js@2.0.11:
     resolution:
       {
-        integrity: sha512-t+3Ktbq0Ies2vaSezfOaWiolH4OigQIO1dk+1xDpOydB1COVPocVYOrEV5rqZ0kFY9XYG1v9LutCyMgYBpABcw==,
+        integrity: sha512-psggL9R6FzKvSinyTHEMZZWqFFqmcEidWD38AJm6/Axk0TUyrIyeK/MKUhZCf/2xCVRqAgr1fBNspE1bxmUTyg==,
       }
     hasBin: true
 
@@ -7824,7 +7824,7 @@ snapshots:
     dependencies:
       "@eslint/object-schema": 2.1.7
       debug: 4.4.3
-      minimatch: 11.0.13
+      minimatch: 11.0.25
     transitivePeerDependencies:
       - supports-color
 
@@ -7845,7 +7845,7 @@ snapshots:
       ignore: 5.3.2
       import-fresh: 3.3.1
       js-yaml: 4.3.2
-      minimatch: 11.0.13
+      minimatch: 11.0.25
       strip-json-comments: 3.1.1
     transitivePeerDependencies:
       - supports-color
@@ -8057,7 +8057,7 @@ snapshots:
 
   "@ioredis/commands@1.5.1": {}
 
-  "@isaacs/nonrecursive-glob-match@1.1.0": {}
+  "@isaacs/nonrecursive-glob-match@1.1.13": {}
 
   "@jridgewell/gen-mapping@0.3.13":
     dependencies:
@@ -9452,12 +9452,12 @@ snapshots:
   "@trezor/env-utils@1.4.2(tslib@2.8.1)":
     dependencies:
       tslib: 2.8.1
-      ua-parser-js: 2.0.10
+      ua-parser-js: 2.0.11
 
   "@trezor/env-utils@1.5.0(tslib@2.8.1)":
     dependencies:
       tslib: 2.8.1
-      ua-parser-js: 2.0.10
+      ua-parser-js: 2.0.11
 
   "@trezor/protobuf@1.4.2(tslib@2.8.1)":
     dependencies:
@@ -10149,7 +10149,7 @@ snapshots:
 
   borsh@2.0.0: {}
 
-  brace-expansion@5.0.12:
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -10607,7 +10607,7 @@ snapshots:
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
       lodash.merge: 4.6.2
-      minimatch: 11.0.13
+      minimatch: 11.0.25
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -11232,10 +11232,10 @@ snapshots:
 
   minimalistic-crypto-utils@1.0.1: {}
 
-  minimatch@11.0.13:
+  minimatch@11.0.25:
     dependencies:
-      "@isaacs/nonrecursive-glob-match": 1.1.0
-      brace-expansion: 5.0.12
+      "@isaacs/nonrecursive-glob-match": 1.1.13
+      brace-expansion: 5.1.6
 
   minimist@1.2.8: {}
 
@@ -12116,7 +12116,7 @@ snapshots:
       "@gerrit0/mini-shiki": 3.23.0
       lunr: 2.3.9
       markdown-it: 14.3.3
-      minimatch: 11.0.13
+      minimatch: 11.0.25
       typescript: 5.9.3
       yaml: 2.9.0
 
@@ -12126,7 +12126,7 @@ snapshots:
 
   ua-is-frozen@0.1.2: {}
 
-  ua-parser-js@2.0.10:
+  ua-parser-js@2.0.11:
     dependencies:
       detect-europe-js: 0.1.2
       is-standalone-pwa: 0.1.1
