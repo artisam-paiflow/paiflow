@@ -1,0 +1,39 @@
+# Full test suite and other checks on the D3 code
+
+The full Vitest suite passed: 9,488 tests passed, 28 were skipped and 0 failed (9,516 tests in 542 files). It ran
+on 30 December 2026, from 07:32 to 07:36 (UTC+8), on private commit b4e4ec8b, locally, because hosted CI is down.
+That commit has the same files as public 96c5d37f, except for the alpha testers' guides under docs/. While it ran, only
+these evidence pages were being edited in the same folder.
+
+It is the command that CI runs (pnpm test:ci), in four parts one after the other with four workers each, because the
+machine has little memory. The totals come from the four JUnit files, summarised by scripts/vitest-junit-summary.ts:
+
+| Project | Files | Passed | Failed | Skipped |
+| ------- | ----: | -----: | -----: | ------: |
+| dom     |    97 |  1,170 |      0 |       0 |
+| node    |   445 |  8,318 |      0 |      28 |
+
+The JUnit files are left out here because of their size.
+
+The 28 skipped tests are in six older files, none of them a D3 file. They need a database or files that are set up by
+hand, and CI skips them too:
+
+  12  tests/unit/api/request-daily-integration.test.ts
+   7  tests/unit/stellar/legacy-submission-db.test.ts
+   5  tests/unit/api/request-history-integration.test.ts
+   2  tests/unit/api/webhook-idempotency-postgres.test.ts
+   1  tests/unit/acceptance/conditional-v2-packets.test.ts
+   1  tests/unit/acceptance/conditional-v2-joined.test.ts
+
+Other checks on the same commit, on Node v22.23.4 with a disposable PostgreSQL 16 and Redis 7. All passed:
+
+  pnpm typecheck
+  pnpm lint                       no warnings or errors
+  pnpm sdk:docs:check, sdk:typecheck, sdk:test, sdk:test:package
+  pnpm audit                      1 low advisory, already accepted in package.json
+  pnpm db:migrate:deploy, then the payroll migration check, then pnpm db:seed
+  pnpm build                      the production build
+  pnpm test:sse-shutdown
+
+Not run: the contract (Rust) checks and the container image, because D3 changed neither; and the browser tests
+(Playwright), which CI doesn't run either.

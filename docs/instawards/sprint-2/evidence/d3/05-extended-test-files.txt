@@ -1,0 +1,385 @@
+# Existing test files that D3 changed. Most tests here are older; README.md says which lines are D3's
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 22 test files in README.md>
+# Commit b4e4ec8b (private; its code and tests are those of public 96c5d37f). 30 December 2026, 07:39 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC and the wallets are made up: no network, no transaction.
+# Whole run: 22 test files passed, 765 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 357 tests passed.
+
+## tests/unit/swap-payments/api-path.test.ts: 142 passed
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > wait=true: accepts the prepared transaction and returns its result 690ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > wait=false: answers PENDING once the network has it 327ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > wait=true: reports a payment that failed on-chain 435ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > re-reads the contracts and simulates exactly the signed bytes before sending 279ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > stores the intent the record describes, and returns only the legacy response fields 108ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > two open intents for one payer can both be prepared, and both paid 499ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > ignores an Idempotency-Key: every preparation is a fresh quote 173ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > accepts an amount with leading zeros, as before, and stores the plain number 90ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > audits the preparation and the send as API executions, without an envelope 248ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > prepare, sign, submit > SDK 0.3.0 parses the prepare and submit responses 466ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > a well-formed swap payment Paiflow never prepared 146ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > another nonce 143ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another deployment 161ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another payer 122ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another action 110ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > an intent of another network 129ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > two intents with the same nonce, which cannot be told apart 156ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > a nonce that is not bytes 140ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > a payer that is not an address 133ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > no stored intent: refused with no RPC call at all > a payer address of a type the SDK cannot read 147ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > amount: a different XLM amount 144ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > tokens: a different input token 148ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > tokens: a different output token 147ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > minimum: a min_out one stroop lower 142ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > expiry: a later expires_at_ledger 137ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > time_bounds: a later maxTime 162ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > auth: an authorization without the nested transfer 169ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > envelope: a raised fee 145ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > envelope: an added memo 139ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > envelope: another sequence number 150ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > expiry: altered and expired 154ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > expiry: the prepared transaction, unsigned and expired 139ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > expiry: the prepared transaction, signed by another key and expired 149ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > is sent one second before maxTime 211ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > altered after preparation, then signed by the payer: refused by name, no RPC call > fails closed on a stored intent it cannot read 134ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the payer's signature: refused with no RPC call > unsigned 164ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the payer's signature: refused with no RPC call > signed by another key 150ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the payer's signature: refused with no RPC call > signed for another network 167ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > not a protected swap payment: refused with no RPC call > a plain deposit into this deployment's trigger 76ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > not a protected swap payment: refused with no RPC call > another function of the trigger 67ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > not a protected swap payment: refused with no RPC call > the prepared call sent to another contract 128ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > not a protected swap payment: refused with no RPC call > the prepared call with a second operation 136ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > not a protected swap payment: refused with no RPC call > a body intent, and an envelope that does not decode, without an audit row 153ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > TRIGGER, landed: from the database 94ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > API_EXECUTE, landed: from the database 87ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > landed after its result was last read 108ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > known only from its ingested event 84ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > known only from the audit log 95ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > stored but never sent: UNKNOWN, not paid and not on its way 102ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > turned down by the network: REJECTED 98ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > a failed lookup is an error, not a refusal 108ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > on a deployment record that does not match its flow 151ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > submitted for another deployment does not count: refused, and nothing is revealed 123ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > ingested for another deployment does not count: refused, and nothing is revealed 120ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > audited for another deployment does not count: refused, and nothing is revealed 132ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > the deploy transaction does not count: refused, and nothing is revealed 132ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a plain deposit that was already submitted here: its status, never a send > only prepared does not count: refused, and nothing is revealed 119ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > wiring: the live swapper no longer runs the trusted code 298ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > recipient: the live Pay contract pays someone else 293ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > wiring: the stored intent was prepared for another code hash 171ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > an RPC failure on the ledger read is an error, not a refusal 269ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: a failing simulation 280ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: a resource shortfall 300ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: a fee shortfall 271ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > simulation: an RPC error 286ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the last checks before a first send: nothing is sent and the intent stays payable > a deployment that closes while the payment is being checked 184ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation, ?wait=true: a payment the payer broadcast is reported as paid 395ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation, ?wait=false: a payment the payer broadcast is reported as paid 412ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry, ?wait=true: a payment the payer broadcast is reported as paid 377ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry, ?wait=false: a payment the payer broadcast is reported as paid 354ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring, ?wait=true: a payment the payer broadcast is reported as paid 367ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring, ?wait=false: a payment the payer broadcast is reported as paid 377ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient, ?wait=true: a payment the payer broadcast is reported as paid 352ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient, ?wait=false: a payment the payer broadcast is reported as paid 382ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor, ?wait=true: a payment the payer broadcast is reported as paid 352ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor, ?wait=false: a payment the payer broadcast is reported as paid 386ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: a payment that failed on-chain is reported as failed 336ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: a payment that failed on-chain is reported as failed 350ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: a payment that failed on-chain is reported as failed 371ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: a payment that failed on-chain is reported as failed 383ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: a payment that failed on-chain is reported as failed 375ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation, ?wait=true: a payment the network does not have is refused by name, with its reason and hash 199ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation, ?wait=false: a payment the network does not have is refused by name, with its reason and hash 171ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry, ?wait=true: a payment the network does not have is refused by name, with its reason and hash 142ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry, ?wait=false: a payment the network does not have is refused by name, with its reason and hash 136ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring, ?wait=true: a payment the network does not have is refused by name, with its reason and hash 170ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring, ?wait=false: a payment the network does not have is refused by name, with its reason and hash 161ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient, ?wait=true: a payment the network does not have is refused by name, with its reason and hash 170ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient, ?wait=false: a payment the network does not have is refused by name, with its reason and hash 158ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor, ?wait=true: a payment the network does not have is refused by name, with its reason and hash 157ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor, ?wait=false: a payment the network does not have is refused by name, with its reason and hash 154ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > a closed deployment: the conflict keeps its reason and names the hash 183ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > maxTime passes between the expiry check and the shared submission's own > not found: refused with its reason and the hash 159ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > maxTime passes between the expiry check and the shared submission's own > landed: reported as paid 279ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: when the lookup throws, the result is unconfirmed and not refused 162ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > simulation: when the lookup is unclear, the result is unconfirmed and not refused 172ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: when the lookup throws, the result is unconfirmed and not refused 141ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > expiry: when the lookup is unclear, the result is unconfirmed and not refused 144ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: when the lookup throws, the result is unconfirmed and not refused 167ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > wiring: when the lookup is unclear, the result is unconfirmed and not refused 170ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: when the lookup throws, the result is unconfirmed and not refused 167ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > recipient: when the lookup is unclear, the result is unconfirmed and not refused 164ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: when the lookup throws, the result is unconfirmed and not refused 152ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > floor: when the lookup is unclear, the result is unconfirmed and not refused 142ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > a deployment that closes meanwhile: the payment is still reported 277ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > an RPC failure in a check is not a refusal, so nothing is looked up 161ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > a payment that passes every check is sent without a lookup 211ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > one another request claims during the lookup is on its way, not refused 177ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the prepared transaction itself is looked up once before it is refused (decision 16) > one another request claims just after a failed check is on its way, not refused 165ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > already sent: one send, however often it is submitted > returns the stored status without re-checking or simulating 547ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > already sent: one send, however often it is submitted > two simultaneous submits of one signed transaction send it once 281ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > already sent: one send, however often it is submitted > a request whose twin landed first gets the payment's status, not a refusal 517ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > already sent: one send, however often it is submitted > a retry after an ambiguous send does not send again 489ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > already sent: one send, however often it is submitted > an RPC failure while looking up a sent payment is not recorded as a refusal 299ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > already sent: one send, however often it is submitted > another transaction with a sent payment's nonce is refused, not sent 267ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > wiring: a live contract that does not run the trusted code 70ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > recipient: a live Pay contract that pays someone else 73ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > wiring: a deployment record that does not match its flow, with no RPC call 138ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > an RPC failure on the ledger read is an error, never the legacy path 60ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > a simulation that reverts 69ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > a payer account that does not exist 73ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > keeps the partner's own text for a payer who can't pay 107ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > a preparation that cannot be protected stores and returns nothing > execution arguments, as on the legacy branch 53ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > Receive -> Pay: prepares and submits the plain deposit 207ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > an old swap deployment: prepares and submits the plain deposit 218ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > a swap deployment whose trigger build is unknown: prepares and submits the plain deposit 173ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > Swap -> Split: prepares and submits the plain deposit 180ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > Swap -> Pay -> Pay: prepares and submits the plain deposit 180ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > Receive -> Pay: still refuses execute_swap_v1 63ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > an old swap deployment: still refuses execute_swap_v1 84ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > a swap deployment whose trigger build is unknown: still refuses execute_swap_v1 60ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > Swap -> Split: still refuses execute_swap_v1 65ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > Swap -> Pay -> Pay: still refuses execute_swap_v1 69ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > policy-v1: its own branch runs first 107ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > every other deployment keeps its path, with no new RPC call > version 2: its own branch runs first, and a conditional deployment needs it 171ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > whose requests they are > a deployment_token is named in the audit log, and its waits share its own places 1619ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > whose requests they are > a developer_token is named in the audit log, and its waits share its own places 1569ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > whose requests they are > an unexpected error keeps its own text out of the audit log 134ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the same service without a token, for the app routes (#1334) > prepares and sends as a trigger payment 169ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the same service without a token, for the app routes (#1334) > reports an expired payment the payer broadcast 230ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the same service without a token, for the app routes (#1334) > reports a plain deposit it already submitted, from that transaction's own allowance 69ms
+✓ |node| tests/unit/swap-payments/api-path.test.ts > the same service without a token, for the app routes (#1334) > audits a refusal with no user and no token 51ms
+
+## tests/unit/swap-payments/existing-submission-routes.test.ts: 27 passed
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > submit-trigger refuses it 280ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > submit-invoke refuses it 173ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > deploy submit refuses it 125ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > app configuration/submit does not find the swap's intent 140ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 configuration/submit does not find the swap's intent 175ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 funding/submit (schedule) does not find the swap's intent 159ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 funding/submit (webhook) does not find the swap's intent 106ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 schedule/pause/submit does not find the swap's intent 109ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 schedule/resume/submit does not find the swap's intent 111ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 schedule/retrieve/submit does not find the swap's intent 113ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 subscription/cancel/submit does not find the swap's intent 116ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 subscription/reactivate/submit does not find the swap's intent 118ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action payment.execute with this exact hash cannot send it 113ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action configuration.mutate with this exact hash cannot send it 96ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action subscription.cancel with this exact hash cannot send it 98ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action subscription.reactivate with this exact hash cannot send it 86ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.pause with this exact hash cannot send it 98ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.resume with this exact hash cannot send it 88ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.retrieve with this exact hash cannot send it 81ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action schedule.fund with this exact hash cannot send it 90ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > even an intent of action webhook.fund with this exact hash cannot send it 77ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 execute/submit, policy-v1 branch, does not find it 156ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > v1 execute/submit, version-2 branch, does not find it 156ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > hosted-execution/submit has no payment form for this deployment 74ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > subscription-allowance/submit accepts only the approval it prepared 102ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > deploy submit refuses it for a deployment waiting for its own signature 114ms
+✓ |node| tests/unit/swap-payments/existing-submission-routes.test.ts > a signed execute_swap_v1 payment on the existing submission routes > template-instance submit refuses it, in the service both routes share 101ms
+
+## tests/unit/api/tx-status.test.ts: 27 passed
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > ingests the deployment's events once the transaction succeeds 29ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > still reports SUCCESS when ingestion throws 5ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > still reports SUCCESS when ingestion outruns its deadline 7ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > reports EXPIRED only for a missing transaction proven unable to land 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > never checks expiry once SUCCESS is known 4ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > never checks expiry once FAILED is known 3ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > does not poll while the transaction is still pending 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > still answers with the status for a txHash it did not submit 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > runs none of the deployment bookkeeping for a txHash it did not submit 4ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > asks the binding question with the deployment id and the txHash 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > does no database work while the transaction is still pending 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > rejects a malformed txHash before reaching the network or the database 3ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > lowercases the hash so it matches the form the audit rows carry 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > still answers when the submit lookup itself fails 3ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > records the ledger close time, not the time we ingested 5ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > does the confirmation bookkeeping once across repeated SUCCESS polls 8ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > gives the claim back when the submit lookup fails, so the next poll retries 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > takes the claim as a short lease and keeps it only once the lookup has answered 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > leaves the claim on its lease when the lookup fails 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > does not release a claim it never took 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > still records the allowance event when the graph read fails 2ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > still does the bookkeeping when the claim itself errors 1ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > rate-limits on the ip alone before the per-deployment bucket 3ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > does not attribute an unrecorded SUCCESS outcome to its owner 13ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > does not attribute an unrecorded FAILED outcome to its owner 5ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > attributes the outcome to the signer's user when the signer was signed in 3ms
+✓ |node| tests/unit/api/tx-status.test.ts > GET /api/deployments/[id]/tx-status > keys an anonymous signer on the wallet with no person profile 1ms
+
+## tests/unit/tx-status-poll.test.ts: 16 passed
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > polls scoped approval status and returns the ledger-proven expiry message 68ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > resolves EXPIRED without reporting a poll failure 4ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > resolves SUCCESS and asks for the right transaction 3ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > keeps polling through a 429 and resolves SUCCESS (#434) 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > keeps polling through a 500 and resolves SUCCESS 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > backs off 2s, 4s, then 8s while the endpoint keeps refusing 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > returns to the 2s interval once the endpoint answers again 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > reports a timeout, not an HTTP error, when every answer in the budget is a 429 3ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > times out without an http_status when the transaction simply stays pending 7ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > still rejects at once on a 4xx that will never succeed 3ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > rejects on a network error and reports it with the tx hash 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > resolves FAILED with the network's message 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > rejects promptly on an abort between checks, without an analytics event 3ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > hands the signal to fetch, and an abort mid-flight is not reported as a network error 2ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > rejects without fetching when the signal is already aborted 1ms
+✓ |node| tests/unit/tx-status-poll.test.ts > pollTxStatus > takes a longer budget from its caller, and keeps 60 seconds otherwise 7ms
+
+## tests/unit/deploy/contract-call-wallet.test.tsx: 41 passed
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > preserves a same-deployment legacy prepare reservation before opening a wallet 362ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > preserves a same-deployment legacy transactions reservation before opening a wallet 30ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > preserves a same-deployment legacy invalid reservation before opening a wallet 40ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > ignores unrelated legacy reservations and permits a normal subscription action 93ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > refuses testnet actions with another server network before asking desktop to sign 82ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > refuses mainnet actions with another server network before asking desktop to sign 85ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > waits for selection and confirms through the supplied endpoints and server passphrase 114ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > ignores duplicate clicks, repeated choices and the post-selection close event 24ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > picker dismissal permits a deliberate retry without preparing or signing 88ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > signing rejection never submits and reports the existing transaction error 78ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract actions using the shared selected connection > does not call success for failed finality 74ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > ignores stale picker callbacks after deployment changes 76ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > ignores stale picker callbacks after network changes 66ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > ignores stale picker callbacks after arguments changes 67ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > ignores stale picker callbacks after disabled changes 64ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > ignores stale picker callbacks after unmount changes 68ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > cannot sign a prepared action whose arguments changed during preparation 64ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > cannot submit a signature returned after unmount 66ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > reconciles a dispatched hash after navigation without waiting for its HTTP response 88ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > preserves status polling on unmount without showing stale success 70ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > keeps the same logical attempt through unrelated parent callback rerenders 70ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action attempt ownership > an abandoned signature holds its identity and blocks a replacement action 88ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > saves only the computed hash before dispatch and never polls a substituted response hash 69ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > blocks replacement after a post-dispatch argument change until authoritative finality 96ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > retains an unknown hash through unmount/remount and permits only read-only recovery 134ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > does not repeat a lost submission after polling fails; status retry clears only terminal FAILED 100ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > loads a persisted marker after reload without preparing, signing or submitting 10ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > refuses corrupt recovery storage without deleting it or opening a wallet 7ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > never dispatches when its hash cannot be durably saved 69ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > retains a signing HOLD when the desktop wallet returns an invalid envelope 75ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > contract action dispatch recovery > fails closed before wallet selection when Web Locks are unavailable 23ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > WalletConnect contract actions > uses the selected topic despite an older same-account session and validates before submit 74ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > WalletConnect contract actions > does not submit a response rejected by signed-envelope validation 73ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > WalletConnect contract actions > rejects session removal while its signature response is pending 78ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > allowance protocol cross-surface admission > blocks a generic action without copying, polling, or clearing the allowance intent 21ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > allowance protocol cross-surface admission > checks the allowance marker again inside the shared lock before wallet access 15ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > allowance protocol cross-surface admission > rejects an allowance marker that appears during wallet approval before generic admission 70ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > allowance protocol cross-surface admission > fails closed on corrupt allowance state 11ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > allowance protocol cross-surface admission > refreshes availability when allowance-specific reconciliation clears its marker 18ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > the extension's account was switched before signing (#1384) > asks freighter for nothing, records nothing, and can retry 67ms
+✓ |dom| tests/unit/deploy/contract-call-wallet.test.tsx > the extension's account was switched before signing (#1384) > asks lantern for nothing, records nothing, and can retry 105ms
+
+## tests/unit/deploy/selected-wallet-connection.test.ts: 18 passed
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > requests the freshly approved topic even with an older same-account session first 56ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > refuses before requesting when the selected session becomes expired 7ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > refuses before requesting when the selected session becomes missing 4ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > refuses before requesting when the selected session becomes account 2ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > refuses before requesting when the selected session becomes method 3ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > refuses a wrong server network or account without requesting a signature 4ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > revalidates the selected session after the wallet answers 6ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > refuses a response signed by another wallet 14ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > exact approved WalletConnect signing > rejects completion after the owning attempt is aborted 9ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > desktop signer selection > reselects the chosen module after an awaited account check 2ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > desktop post-sign connection admission > refuses a signed result after account changes during wallet review 2ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > desktop post-sign connection admission > refuses a signed result after network changes during wallet review 1ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > desktop post-sign connection admission > refuses a signed result after network-error changes during wallet review 1ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > desktop post-sign connection admission > refuses a signed result after abort-account changes during wallet review 1ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > desktop post-sign connection admission > refuses a signed result after abort-network changes during wallet review 1ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > Lantern selected grant binding > does not let an old surface use a reconnected same-account grant 3ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > Lantern late signed result admission > refuses completion when a grant changes during sign 56ms
+✓ |node| tests/unit/deploy/selected-wallet-connection.test.ts > Lantern late signed result admission > refuses completion when a grant changes during post-sign-address 55ms
+
+## tests/unit/deploy/wallet-reuse.test.tsx: 31 passed
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > signs again on a phone with no new connection 100ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > signs again on a desktop with no new connection 21ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > offers the wallet app only once the request has been sent, and opens it in the tap 333ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > offers Hide once the request is sent, or if sending is slow, and never loses the way back 67ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > points to the phone when the wallet was connected by QR code 31ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > forgets a connection that is expired and asks to connect again 68ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > forgets a connection that is disconnected and asks to connect again 45ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > forgets a connection that is wrong network and asks to connect again 65ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > forgets a connection that is missing method and asks to connect again 60ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > forgets a connection that is changed account and asks to connect again 52ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > refuses when the connection ends before signing 17ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > refuses when the connection ends during signing 12ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > asks again when another tab forgot or replaced the wallet shown 59ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > keeps a connection this tab can't see because another tab made it 13ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > never reuses a wallet the screen didn't show 12ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a WalletConnect connection > refuses to finish something another account started 9ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > never signs with a first connection it could not check the network of 10ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > skips the picker and reads the current account and network 9ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > shows a changed account and signs with it only after the user agrees 27ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > stops if the account changes again after the user agreed 20ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > cancels, or goes to the picker, when the user doesn't want the changed account 68ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > falls back to the picker when the extension is missing, locked or refuses 11ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > asks to switch network, on the first connection as on a later one 18ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > says in plain words why a first connection failed: Freighter's own module after a refusal 15ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > says in plain words why a first connection failed: a refusal by its code 10ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > says in plain words why a first connection failed: Lantern's refusal 9ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > says in plain words why a first connection failed: another failure, as it is 9ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > says in plain words why a first connection failed: Lantern's other failures, as they are 9ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > refuses another account for an earlier transaction without offering to swap 10ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > does not bring back a wallet forgotten elsewhere while it was being read 7ms
+✓ |dom| tests/unit/deploy/wallet-reuse.test.tsx > reusing a browser extension > holds on to the Lantern grant it just read, and passes on its network error 17ms
+
+## tests/unit/deploy/trigger-safety.test.tsx: 40 passed
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > the extension's account was switched before signing (#1384) > payment asks freighter for nothing, records nothing, and can retry 589ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > the extension's account was switched before signing (#1384) > payment asks lantern for nothing, records nothing, and can retry 126ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > the extension's account was switched before signing (#1384) > allowance asks freighter for nothing, records nothing, and can retry 111ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > the extension's account was switched before signing (#1384) > allowance asks lantern for nothing, records nothing, and can retry 117ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > blocks a same-deployment legacy preparation without clearing it: {} 34ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > blocks a same-deployment legacy preparation without clearing it: {"mode":"allowance","templateKind":"SUBSCRIPTION"} 17ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > allows ordinary trigger signing despite unrelated legacy reservations 30ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > rejects a mismatched server network before asking the wallet to sign 33ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > validates every wallet response and persists only its computed hash before a single dispatch 43ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > retains PENDING as unknown without allowing another payment 46ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > retains NOT_FOUND as unknown without allowing another payment 35ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > recovers an existing hash without wallet, preparation or resubmission 10ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > manual checking after unknown finality never prepares or signs again 52ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > releases a failed transaction only after authoritative FAILED and reports its on-chain stage 36ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > cannot submit a signed response that fails cryptographic/body binding 37ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > fails closed if the public hash cannot be durably saved 30ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > does not open a wallet without origin-wide transaction coordination 18ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger dispatch admission and read-only recovery > checks legacy allowance state before permitting ordinary payments 21ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > waiting for a desktop wallet (#1387) > names the wallet, opens no dialog, and frees the page once expiry is proven 40ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > waiting for a desktop wallet (#1387) > checks a record found after a reload when the user returns, without waiting text 34ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > a page opened before its deployment took protected swaps only (#1399) > shows the refusal when it prepares, and asks the wallet for nothing 20ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > a page opened before its deployment took protected swaps only (#1399) > already signed: follows the payment, says it expired, and frees the page 74ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > refuses a late signature after amount changes 39ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > refuses a late signature after network changes 33ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > refuses a late signature after deployment changes 24ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > refuses a late signature after mode changes 26ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > refuses a late signature after disabled changes 38ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > refuses a late signature after unmount changes 35ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > ignores an old preparation response and releases its pre-dispatch lock 40ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > a pending HTTP response cannot hide dispatch or permit a replacement after argument edits 40ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > keeps dispatched reconciliation alive across unmount/remount and never replays the write 41ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger attempt lifetime > rejects duplicate clicks synchronously before busy state rerenders 28ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > public allowance keeps its established scoped protocol > preserves immediate definitive refusal and stores no second opaque intent 30ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > public allowance keeps its established scoped protocol > uses the saved intent for status while preserving unknown finality 27ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > public allowance keeps its established scoped protocol > starts intent-specific recovery when a submit response hangs and keeps its sole marker 26ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > public allowance keeps its established scoped protocol > honors a late definite pre-send refusal without abandoning the established status proof 29ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger and scoped allowance identity before signing > persists only the owning protocol before an unknown signing outcome: {} 58ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger and scoped allowance identity before signing > persists only the owning protocol before an unknown signing outcome: {"mode":"allowance","templateKind":"SUBSCRIPTION"} 52ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger and scoped allowance identity before signing > allows ordinary explicit cancellation without a stranded reservation: {} 30ms
+✓ |dom| tests/unit/deploy/trigger-safety.test.tsx > trigger and scoped allowance identity before signing > allows ordinary explicit cancellation without a stranded reservation: {"mode":"allowance","templateKind":"SUBSCRIPTION"} 22ms
+
+## tests/unit/deploy/conditional-hosted-payment-pages.test.tsx: 5 passed
+✓ |dom| tests/unit/deploy/conditional-hosted-payment-pages.test.tsx > conditional hosted trigger page > routes metadata-verified generation to the one form explicitly 26ms
+✓ |dom| tests/unit/deploy/conditional-hosted-payment-pages.test.tsx > conditional hosted trigger page > retains generic receipt access without private name when disabled 2ms
+✓ |dom| tests/unit/deploy/conditional-hosted-payment-pages.test.tsx > conditional hosted trigger page > retains generic receipt access without private name when retiring 1ms
+✓ |dom| tests/unit/deploy/conditional-hosted-payment-pages.test.tsx > conditional hosted trigger page > retains generic receipt access without private name when retired 1ms
+✓ |dom| tests/unit/deploy/conditional-hosted-payment-pages.test.tsx > conditional hosted trigger page > refuses malformed metadata before any legacy fallback 4ms
+
+## tests/unit/hosted-execution/conditional-trigger-gate.test.tsx: 5 passed
+✓ |dom| tests/unit/hosted-execution/conditional-trigger-gate.test.tsx > refuses explicit conditional/unknown generation before legacy form fallback 6ms
+✓ |dom| tests/unit/hosted-execution/conditional-trigger-gate.test.tsx > refuses explicit conditional/unknown generation before legacy form fallback 1ms
+✓ |dom| tests/unit/hosted-execution/conditional-trigger-gate.test.tsx > refuses explicit conditional/unknown generation before legacy form fallback 1ms
+✓ |dom| tests/unit/hosted-execution/conditional-trigger-gate.test.tsx > retains ordinary legacy form eligibility 7ms
+✓ |dom| tests/unit/hosted-execution/conditional-trigger-gate.test.tsx > retains explicit v1 hosted eligibility 3ms
+
+## tests/unit/hosted-execution/public-projection.test.tsx: 5 passed
+✓ |dom| tests/unit/hosted-execution/public-projection.test.tsx > hosted server-page projection > passes only explicit public form identity and opted-in display name 8ms
+✓ |dom| tests/unit/hosted-execution/public-projection.test.tsx > hosted server-page projection > retains receipt recovery but publishes no name or active form when disabled 2ms
+✓ |dom| tests/unit/hosted-execution/public-projection.test.tsx > hosted server-page projection > retains receipt recovery but publishes no name or active form when retiring 3ms
+✓ |dom| tests/unit/hosted-execution/public-projection.test.tsx > hosted server-page projection > retains receipt recovery but publishes no name or active form when retired 2ms
+✓ |dom| tests/unit/hosted-execution/public-projection.test.tsx > hosted server-page projection > does not advertise a policy form through embed unless explicitly enabled 2ms

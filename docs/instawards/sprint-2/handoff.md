@@ -11,14 +11,14 @@ per deliverable, each listing the evidence that section 6.1 promises, with a lin
 [beta.app.paiflow.xyz](https://beta.app.paiflow.xyz), which [paiflow.xyz](https://paiflow.xyz)
 points to. All of it runs on Stellar **testnet**; mainnet is out of scope for this Instaward.
 
-**Status, 23 December 2026: Deliverables 1 and 2 are evidenced; Deliverables 3 and 4 are not started.**
+**Status, 30 December 2026: Deliverables 1, 2 and 3 are evidenced; Deliverable 4 is not started.**
 Each evidence slot is filled in as its deliverable closes.
 
 | SOW §6.2 row  | What it is                                                                                   | Status      | Detail page              |
 | ------------- | -------------------------------------------------------------------------------------------- | ----------- | ------------------------ |
 | Deliverable 1 | Guaranteed Minimum Payout: the payer-approved minimum and quote expiry enforced on-chain     | Evidenced   | [D1](deliverables/d1.md) |
 | Deliverable 2 | Verified Payments: prepared and signed swap transactions checked against the approved intent | Evidenced   | [D2](deliverables/d2.md) |
-| Deliverable 3 | Quote-Bound Transactions: quote approval at payment time, expiry and re-quote                | Not started | [D3](deliverables/d3.md) |
+| Deliverable 3 | Quote-Bound Transactions: quote approval at payment time, expiry and re-quote                | Evidenced   | [D3](deliverables/d3.md) |
 | Deliverable 4 | API & SDK Support for Protected Swaps: API, OpenAPI, SDK release, example, five testnet runs | Not started | [D4](deliverables/d4.md) |
 
 Each deliverable page has a traceability table: every clause of the SOW, the change that
@@ -57,12 +57,19 @@ metrics below.
 SOW §6.1: "Repository links or PRs; screenshots; UI and integration test results; testnet
 transaction hashes".
 
-| Evidence                        | Link    | What to look for                                                                                                               |
-| ------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Repository links or PRs         | Pending | Quote approval at payment time, the extended preview, expiry and re-quote handling                                             |
-| Screenshots                     | Pending | The preview in each state: fresh quote, expiring (countdown near zero), expired with signing blocked, and re-quoted            |
-| UI and integration test results | Pending | An expired quote can't be signed; a price change is highlighted on re-quote; the previewed values match the signed transaction |
-| Testnet transaction hashes      | Pending | At least two runs through the app, each with its own hash                                                                      |
+| Evidence                        | Link                                                                                                                                                                                                                                                                                                                                                 | What to look for                                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Repository links or PRs         | The payment page [`swap-payment-form.tsx`](https://github.com/artisam-paiflow/paiflow/blob/96c5d37f/components/deploy/swap-payment-form.tsx), its preview [`swap-quote-preview.tsx`](https://github.com/artisam-paiflow/paiflow/blob/96c5d37f/components/deploy/swap-quote-preview.tsx); commits on the [D3 page](deliverables/d3.md#traceability)   | Quote approval at payment time, the extended preview, expiry and re-quote handling                                             |
+| Screenshots                     | On staging: [fresh](evidence/d3/10-fresh-quote.png), [expiring](evidence/d3/11-expiring-quote.png), [expired](evidence/d3/12-expired-quote.png), [re-quoted](evidence/d3/13-new-quote.png)                                                                                                                                                           | The preview in each state: fresh quote, expiring (countdown near zero), expired with signing blocked, and re-quoted            |
+| UI and integration test results | [Test map](evidence/d3/07-test-map.md), then the results it points to: [the page](evidence/d3/01-payment-page-tests.txt) and [the page with the server](evidence/d3/02-page-with-server-tests.txt)                                                                                                                                                   | An expired quote can't be signed; a price change is highlighted on re-quote; the previewed values match the signed transaction |
+| Testnet transaction hashes      | [`dd180b7d…8eb885`](https://stellar.expert/explorer/testnet/tx/dd180b7d6af0d04ef9ea0ba49d48c299ed14690b4e6ace2b7de9866f588eb885) ([14](evidence/d3/14-app-payment-1.txt)), [`ad73c4b5…618374`](https://stellar.expert/explorer/testnet/tx/ad73c4b5255475793ec92c2a0771aab722ee1a31a0bb7ab480424fb67b618374) ([15](evidence/d3/15-app-payment-2.txt)) | At least two runs through the app, each with its own hash                                                                      |
+
+The two runs were made on an Android phone with Freighter. The re-quoted screenshot shows an unchanged price, because the testnet
+price did not move; the tests show the price changes. Swap → Split flows are not covered: they keep the plain `deposit`.
+
+**Extra proof, not the two runs above:** three real payments from a phone with Freighter on 29 December, on an earlier build of the page without the
+countdown and the price comparison: [`fb1ec009…c4f090`](https://stellar.expert/explorer/testnet/tx/fb1ec0093b84668c21bb655b9a679ee6d54ad5f7004971e44c6f67d016c4f090), [`c5f7cc3d…245601`](https://stellar.expert/explorer/testnet/tx/c5f7cc3d78d23a67ae25bcb48049c729264eb7b19c406df68106d49607245601) and [`9fe72fed…980766`](https://stellar.expert/explorer/testnet/tx/9fe72feddb01bb31108b6ba3b887825d74bccca1f2119992c0e039e430980766)
+([09](evidence/d3/09-phone-payments-earlier-build.txt)).
 
 ## Deliverable 4 — API & SDK Support for Protected Swaps
 
@@ -90,8 +97,8 @@ is checked by an automated test that deliberately attempts the failure.
 | Expired quotes executed on-chain                                    | 0 (contract tests)                             | 0       | [01](evidence/d1/01-swapper-contract-tests.txt), [02](evidence/d1/02-trigger-contract-tests.txt), [03](evidence/d1/03-end-to-end-contract-tests.txt), [16](evidence/d1/16-expired-quote-failure.txt) (refused on testnet) |
 | USDC payments made after a rejected or failed swap                  | 0 (end-to-end contract test)                   | 0       | [03](evidence/d1/03-end-to-end-contract-tests.txt), [23](evidence/d1/23-below-minimum-failure.txt) (testnet: router refused, nothing paid)                                                                                |
 | Altered or mismatched swap transactions submitted to RPC            | 0 (one test per new check, app and API)        | 0       | [08](evidence/d2/08-check-matrix.md), [02](evidence/d2/02-api-path-tests.txt), [03](evidence/d2/03-app-path-tests.txt)                                                                                                    |
-| Expired quotes signable in the app                                  | 0 (UI test)                                    | Pending | Pending                                                                                                                                                                                                                   |
-| Previewed values match the signed transaction                       | 100% (integration test)                        | Pending | Pending                                                                                                                                                                                                                   |
+| Expired quotes signable in the app                                  | 0 (UI test)                                    | 0       | [07](evidence/d3/07-test-map.md), [01](evidence/d3/01-payment-page-tests.txt)                                                                                                                                             |
+| Previewed values match the signed transaction                       | 100% (integration test)                        | 100%    | [07](evidence/d3/07-test-map.md), [02](evidence/d3/02-page-with-server-tests.txt)                                                                                                                                         |
 | API/SDK support for approved minimum, expiry and validation errors  | Released (SDK version on npm, OpenAPI updated) | Pending | Pending                                                                                                                                                                                                                   |
 | Successful testnet runs through the API/SDK, each with its own hash | ≥ 5                                            | Pending | Pending                                                                                                                                                                                                                   |
 | End-to-end demo with a rejected case                                | 1 recording                                    | Pending | Pending                                                                                                                                                                                                                   |

@@ -1,0 +1,80 @@
+# D3, SOW §6.1 (#1400): testnet run 2 of 2 through the app, on the finished payment page.
+# Made on 30 December 2026. Transaction ad73c4b5255475793ec92c2a0771aab722ee1a31a0bb7ab480424fb67b618374, ledger 6514846, SUCCESS.
+# https://stellar.expert/explorer/testnet/tx/ad73c4b5255475793ec92c2a0771aab722ee1a31a0bb7ab480424fb67b618374
+# How: the finished payment page on staging (public release commit 51f0b21d),
+# https://beta.app.paiflow.xyz/trigger/94f2ecef-5796-4374-9213-2fb2c555aa52, in Chrome on an Android phone (POCO X8 Pro),
+# signed in Freighter mobile over WalletConnect. The project owner approved it in Freighter.
+# Read back the same day from testnet RPC (getTransaction) and Horizon, which agree on the result, the ledger, the fee and
+# the amounts. The signed values were decoded from the signed transaction itself.
+# Raw RPC record (signed envelope removed): 15-app-payment-2.getTransaction.json. Screenshots: 15-app-payment-2-preview.png
+# (before approval), 15-app-payment-2-wallet-step.png (waiting for Freighter, on the
+# first request for this quote, see the end), 15-app-payment-2-confirmed.png (paid).
+
+Flow      Receive XLM -> Swap XLM to USDC (Soroswap) -> Pay, deployed on 18 December for D1: the same flow as D1's payment 09
+Trigger   CDR232DGLPHIGOH4MQNQZHKZZSYTGSIBAKXY627OLPBEEA56ENAS37W6
+Swapper   CC6IJ3GNN7GP757K76KZROXMKU2ITVC3CEUTLTEQJQEF36TY7GF3JRCS
+Payer     CC6DL6KDU7SBVWVCX6X6LNGB4JXOCQPPTE74BSSWSGCTYOF7RUWC3XHT, pays the whole swap output
+Recipient GC5Q654OUY2FMR6TVBCTQYNGZLGX4ZCGUJ5XDE2UMBSLYYHTNIN3L6O6
+Paid by   GCVIIRALATTY322UCE7NSGDCRPYKEDN5CIHHECJKUF45EHITNY4PAE56
+
+What the payer signed (amounts in stroops: 10,000,000 stroops = 1 XLM, or 1 USDC)
+  function          execute_swap_v1 on the trigger, the transaction's only operation
+  amount            50000000   (5 XLM)
+  asset             CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC (XLM)
+  asset_out         CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA (USDC)
+  min_out           18317457   (1.8317457 USDC)
+  expires_at_ledger 6514852     (landed 6 ledgers before it)
+  nonce             7dc923311bc3f933cd931f5acfb0f6c8a13e909fd30ddefd937171aea3e4dc52
+  time bounds       minTime 0, maxTime 2026-12-30 02:31:56 UTC
+  authorization     one source-account entry: this call, with one nested call, the payer's transfer of 5 XLM to
+                    the trigger
+
+Result
+  status            SUCCESS on RPC and Horizon, ledger 6514846, closed 2026-12-30 02:31:32 UTC
+  swap output       18502481 USDC stroops (1.8502481 USDC), at or above the signed minimum of 1.8317457
+  recipient         credited 1.8502481 USDC, the whole output
+  fee charged       31803 stroops (0.0031803 XLM)
+
+What the page showed before approval, against the signed transaction. The page's text was saved at the same moment as
+the screenshot, which shows only its first part.
+  In the signed transaction
+    You pay                 5 XLM               amount 50000000                  same
+    Approved minimum        1.8317457 USDC      min_out 18317457                 same
+    Paying wallet           GCVIIR…PAE56        the transaction's source         same
+    Trigger contract        CDR232…37W6         the contract called              same
+    XLM token               CDLZFC…CYSC         asset                            same
+    USDC token              CBIELT…DAMA         asset_out                        same
+    Quote expires           10:31:55 (UTC+8)    maxTime 10:31:56 (UTC+8)         1 second early
+    Network                 TESTNET             signed for the test network      same
+  Not in the signed call, so compared with what happened on the ledger
+    Recipient               GC5Q65…L6O6         USDC transfer to this address    same
+    Estimated from the swap 1.8502481 USDC      swap output 18502481             same
+    Swap contract           CC6IJ3…JRCS         swap event                       same
+    Pay contract            CC6DL6…3XHT         pay event                        same
+  All addresses were compared in full. The second is on purpose: the page counts from before it asked for the quote, so
+  it can only show less time than is left.
+  After payment the page showed 5 XLM paid, at least 1.8317457 USDC received, the same recipient and this hash.
+
+The first request was cancelled, then the same quote was paid.
+  02:31:11 UTC  Chrome was left for Freighter, with the request waiting.
+  02:31:13      The page said "Transaction cancelled in your wallet." and offered the same quote again, with 0:42 left.
+  02:31:18      Approve and sign was pressed again, with 0:36 left.
+  02:31:30      The page had the signature and was sending the payment. It was confirmed at 02:31:34.
+  The owner says they did not cancel the first request, and the cause is not known. This quote was paid once.
+  To see if it came back, the owner made one extra payment of 5 XLM at 02:37 UTC. It went through on its first request:
+  ledger 6514917, signed minimum 18317371, recipient credited 18502394, fee 31803 stroops (RPC and Horizon agree).
+  https://stellar.expert/explorer/testnet/tx/5c6f8c139e7d5f9b3fb3e8d3a58fa3d06a44f35c177f7a1971ffdbfc7a558853
+  It is not one of the two runs that SOW §6.1 asks for.
+
+Contract events, in order, from the RPC record (addresses shortened):
+  XLM transfer payer GCVIIR…PAE56 -> trigger CDR232…37W6 = 50000000
+  XLM transfer trigger CDR232…37W6 -> swapper CC6IJ3…JRCS = 50000000
+  XLM transfer swapper CC6IJ3…JRCS -> pair CCBX3N…7RQS = 50000000
+  USDC transfer pair CCBX3N…7RQS -> swapper CC6IJ3…JRCS = 18502481
+  pair CCBX3N…7RQS SoroswapPair sync, then swap
+  router CCJUD5…7BRD SoroswapRouter swap = [50000000,18502481]
+  USDC transfer swapper CC6IJ3…JRCS -> payer contract CC6DL6…3XHT = 18502481
+  USDC transfer payer contract CC6DL6…3XHT -> recipient GC5Q65…L6O6 = 18502481
+  payer contract CC6DL6…3XHT pay recipient GC5Q65…L6O6 = 18502481
+  swapper CC6IJ3…JRCS swap XLM USDC = [50000000,18502481]
+  trigger CDR232…37W6 deposit payer GCVIIR…PAE56 = 50000000

@@ -1,0 +1,165 @@
+# The payment page: quote, approval, countdown, expiry, new quote, price change, signing and result
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 22 test files in README.md>
+# Commit b4e4ec8b (private; its code and tests are those of public 96c5d37f). 30 December 2026, 07:39 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC and the wallets are made up: no network, no transaction.
+# Whole run: 22 test files passed, 765 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 153 tests passed.
+
+## tests/unit/deploy/swap-payment-form.test.tsx: 137 passed
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > quotes only after the wallet is connected, and asks for a signature only after approval 640ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > shows all seven items of the SOW's preview, and the network chip 92ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > shows the recipient's own minimum first, and what stays in the Pay contract 58ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > explains a fixed Pay that may leave something 53ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > keeps the recipient's trustline warning before the quote and before approval 128ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > refuses the amount "" with its own message 45ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > refuses the amount "0" with its own message 57ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > refuses the amount "1,5" with its own message 54ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > refuses the amount "abc" with its own message 56ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > fills the amount from a link and starts nothing 27ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > names the action for the wallet it has 66ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > shows why a quote was refused, and keeps the amount 86ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > says that a quote limit was reached, and how long to wait: {"retry-after":"37"} 55ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > says that a quote limit was reached, and how long to wait: {"retry-after":"1"} 78ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > says that a quote limit was reached, and how long to wait: {} 80ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > says that a quote limit was reached, and how long to wait: {"retry-after":"soon"} 75ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > asks for one quote and one signature however often a button is pressed 104ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > refuses a quote for another amount than the one asked for 31ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > quote and approval > can be cancelled while the wallet or the quote doesn't answer 52ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a press after the cut-off, before the page noticed 96ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > still signs just before the cut-off 131ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a slow account check after the press 96ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > the cut-off is no shorter than an extension's last account read 6ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a page paused during the extension's last account read, answered on resume 135ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a prepare response handled minutes late 119ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a slow prepare response counts from before the request 130ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a page resumed after expiry, whose timers were paused 60ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a device clock that is hours ahead 69ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a device clock that is hours behind 67ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > an expired quote is never given to the wallet > a device clock set back while the quote is shown 87ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > goes from fresh to expiring to expired by itself, each looking different without color 112ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > shows the seconds left, and tells screen readers only twice 326ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > replaces the sign button at the cut-off with no press, for the pointer and the keyboard 67ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > has no sign button in the very frame that says the quote expired 128ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > leaves a payer who is reading where they are 104ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > notices on return to a paused page, before any press 65ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > keeps counting to the time limit while the wallet has the request 107ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the countdown > drops an old problem when the quote expires 166ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > is never asked for by the page itself 73ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > shows a price that went up 122ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > shows a price that went down 123ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > shows a price that went unchanged 111ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > shows a price that went in the estimate alone 89ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > needs a new approval, and only its own transaction can be signed 131ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > compares with the last quote, not the first 123ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > compares nothing on a first quote, or after the amount changed 169ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > compares nothing once the amount was changed and changed back 103ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > after a reload, compares only for the same amount 100ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > after a reload, compares only for another amount from a new link 116ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > still compares after a failed attempt to get one 184ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > still compares after a failed attempt and a reload 187ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > does not compare with a quote that was cancelled before it was shown 76ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a new quote > starts no comparison with a payment that was already made 149ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > catches a wallet on another network on its first connection, before a quote 56ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > explains a refused connection without the wallet kit's own text 37ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > names the quote's account when the wallet switched to another, and signs once it is back 131ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > says how to go on when Lantern's extension ended its connection after the quote 139ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > says how to go on when freighter doesn't confirm its account 117ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > says how to go on when lantern doesn't confirm its account 95ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > does not say to connect again when the account changed while it was signing 118ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > what the wallet reports, in words that fit this screen > does not say to connect again when the network changed while it was signing 110ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a confirmed payment > stands out with an icon, one line and one toast 88ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a confirmed payment > is not announced again after a reload, but still shown 92ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a confirmed payment > is announced when it confirms after a reload 20ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a confirmed payment > has none of that for FAILED 75ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a confirmed payment > has none of that for EXPIRED 81ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the time limit with the wallet open > ends the wait, never submits a late signature, and lets the payer start again once expiry is proven 261ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the time limit with the wallet open > notices on return to a page whose timers were paused, before a waiting signature is used 84ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the time limit with the wallet open > does not submit a signature that arrives after the limit but before the page noticed 87ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the time limit with the wallet open > submits a signature that arrives after the cut-off but in time 70ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > the time limit with the wallet open > a refusal after the limit no longer releases the record 65ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > at once after the wallet's own refusal, with a new connection for the same payer 124ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not with another account for the same quote 93ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > at once when the wallet was never asked 81ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not after an unclear wallet error, until the network gives a final answer 127ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not while another tab is paying this deployment 103ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > says so when another tab holds the lock, and asks for nothing 113ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > points at the other tab's payment, not at this quote, when that tab holds the lock 110ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not when stored status can't be read 41ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not while an approval on this deployment is unresolved: before the quote 51ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not while an approval on this deployment is unresolved: before the signature 99ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > not when stored status became unreadable after the wallet was asked 81ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > connects again when the wallet was forgotten without this page noticing 66ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > when the payer may pay again > gives up the quote when its wallet is forgotten 88ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > SUCCESS undefined is final 137ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > FAILED ONCHAIN_FAILED is final 117ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > REJECTED EXPIRED is final 89ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > UNKNOWN keeps the record and follows the network 89ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > RPC_REJECTED keeps the record and follows the network 87ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > a refusal keeps the record and follows the network 136ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > a conflict keeps the record and follows the network 80ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > 429 keeps the record and follows the network 84ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > 500 keeps the record and follows the network 92ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > not JSON keeps the record and follows the network 141ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > another hash keeps the record and follows the network 111ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > no answer keeps the record and follows the network 79ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > a payment nobody can vouch for stays unknown until it is checked 84ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > checks again by itself when the payer returns to the page 93ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > submission answers > keeps the result until the payer deliberately starts another payment 89ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > reload > while a quote is shown: restores the amount and asks for approval again 53ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > reload > while the wallet is open: follows the record, and never uses that signature 85ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > reload > after submitting: follows the payment to its end and shows it 92ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > reload > shows the hash alone without this tab's copy, and never trusts a copy of another payment 21ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > reload > keeps a final result that arrives after the payer left the page 84ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > reload > stores no transaction, signed or not 71ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > Lantern's own frame > signs after approval; a refusal releases the record and the next attempt reads the account again 107ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > Lantern's own frame > is not asked to sign after a slow account read, such as while it waits to be unlocked 93ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > Lantern's own frame > is not asked to sign when the page was paused during the read, answered on resume 60ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > Lantern's own frame > does not sign with another account for the same quote 86ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > Lantern's own frame > passes the attempt's abort signal to the wallet 70ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > shows the quote first, then asks the approved session and pays 95ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > says what to do when Freighter shows nothing, in the dialog and behind it, and frees nothing 261ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > drops the advice when the payer changes the amount 91ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > gives no advice once Freighter answered: a refusal in time, or an unclear error 126ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > drops the advice when a refusal arrives after the limit, and still frees nothing 97ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > drops the advice when a signature arrives after the limit, and still frees nothing 121ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > gives no advice for an answer that came while the page was paused past the limit 125ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > gives no advice when the quote expired without Freighter being asked 53ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > gives no advice when the limit passed just before Freighter would have been asked 63ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > says how to go on when the session ended while the quote was shown 70ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > does not say to connect again when the session ended while it was signing 71ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > gives no Freighter advice for another wallet app 84ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > closes its dialog at the time limit, and never submits a late signature 88ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > lets the payer go on at once after a refusal in the app 103ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > a phone wallet over WalletConnect > records nothing when the session ended while the quote was shown 104ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > gives no phone advice for Freighter's browser extension 86ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > layout > keeps the main button in view, before and after the quote expires 95ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > layout > puts a price change before the terms 82ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > layout > puts the recipient straight after the guaranteed minimum and its note 39ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > layout > puts the trustline warning before the terms 59ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > amount 230ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > quote, with focus on its heading 397ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > expiring quote 253ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > expired quote 181ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > new quote with a price change 253ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > paid 197ms
+✓ |dom| tests/unit/deploy/swap-payment-form.test.tsx > accessibility > refused deployment: no way to pay 71ms
+
+## tests/unit/deploy/use-quote-countdown.test.tsx: 4 passed
+✓ |dom| tests/unit/deploy/use-quote-countdown.test.tsx > changes phase by itself at 15 seconds, and at the cut-off 5 seconds before the limit 44ms
+✓ |dom| tests/unit/deploy/use-quote-countdown.test.tsx > never shows more time than is left, at any moment 34ms
+✓ |dom| tests/unit/deploy/use-quote-countdown.test.tsx > catches up when a paused page becomes visible, with no timer having run 9ms
+✓ |dom| tests/unit/deploy/use-quote-countdown.test.tsx > starts again for a new quote, and stops without one 11ms
+
+## tests/unit/deploy/before-wallet-request.test.ts: 12 passed
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > a browser extension > signs as before without the hook 43ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > a browser extension > runs the hook after its last account read, in the same task as the request 9ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > a browser extension > never asks the wallet when the hook refuses, and releases the record 12ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > Lantern's extension > signs as before without the hook 28ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > Lantern's extension > runs the hook after its last account read, in the same task as the request 16ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > Lantern's extension > never asks the wallet when the hook refuses, and releases the record 5ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > Lantern's own frame > signs as before without the hook 18ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > Lantern's own frame > runs the hook after its last account read, in the same task as the request 11ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > Lantern's own frame > never asks the wallet when the hook refuses, and releases the record 5ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > WalletConnect > signs as before without the hook 18ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > WalletConnect > runs the hook after its last account read, in the same task as the request 11ms
+✓ |node| tests/unit/deploy/before-wallet-request.test.ts > WalletConnect > never asks the wallet when the hook refuses, and releases the record 4ms
