@@ -35,10 +35,10 @@ server routes and through the developer API.
 ## Changelog
 
 Generated at the week's close on 26 December (`pnpm instawards:changelog`) from the history prepared for the
-public repository, which is published together with this page. The #1348 title is shortened. Some merges outside
-the SOW are not listed.
+public repository, which is published together with this page. The #1348 title is shortened. The merge that closed
+this report (#1363) is not listed. Four other merges of 26 December are in [week 3](week-3.md#changelog).
 
-Regrouped on 31 December 2026; no deliverable claims changed.
+Regrouped on 31 December 2026, when #1358, #1359 and #1360 were added; no deliverable claims changed.
 
 ### Deliverable 2: Verified Payments
 
@@ -47,6 +47,7 @@ The parts of #1348 that improve features from before D2 are unbilled; see
 
 | Date       | Change                                                                     | Issues | Commit                                                                                                  |
 | ---------- | -------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | docs(instawards): say what the trigger page does before D3                 | #1360  | [`26215d7`](https://github.com/artisam-paiflow/paiflow/commit/26215d71777fcbd71f51509d3416207b94a689dc) |
 | 2026-12-23 | docs(instawards): state two D2 limits on the D2 page                       | #1355  | [`618d423`](https://github.com/artisam-paiflow/paiflow/commit/618d4238c69b2c4bab9eafab736209c3c5086f25) |
 | 2026-12-23 | docs(instawards): clarify D2 scope and test steps                          | #1354  | [`5452fed`](https://github.com/artisam-paiflow/paiflow/commit/5452fedf8fbf397c8bc6b2d9b1f647b0320e2760) |
 | 2026-12-23 | docs(instawards): D2 evidence and week 2 report                            | #1350  | [`b03255c`](https://github.com/artisam-paiflow/paiflow/commit/b03255c42fa100247ab06c5d658e25ba9b5ff255) |
@@ -65,6 +66,8 @@ Work on Paiflow outside this week's deliverable. It is unbilled and isn't part o
 
 | Date       | Change                                                                            | Issues | Commit                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | fix(payments): release a payment proven to have expired unsigned                  | #1359  | [`7bb343e`](https://github.com/artisam-paiflow/paiflow/commit/7bb343ef8d316dcade4e5d2443b0847c44256667) |
+| 2026-12-23 | fix(wallet): open the chosen wallet app directly on phones                        | #1358  | [`9f64269`](https://github.com/artisam-paiflow/paiflow/commit/9f642690b621c652b2a0f39cda2098b3eb496246) |
 | 2026-12-23 | docs(alpha-round-2): make the reward a flat ₱150 for every tester                 | #1353  | [`7fc893d`](https://github.com/artisam-paiflow/paiflow/commit/7fc893df7e1f7b7f1caa38b07519ddda5466175f) |
 | 2026-12-23 | docs(alpha-round-2): raise the reward to ₱150 and add a ₱30 referral              | #1352  | [`c6097e7`](https://github.com/artisam-paiflow/paiflow/commit/c6097e779d59c5bf6bb2d02786fe35b2d4d2cdcd) |
 | 2026-12-23 | chore(deps): fix es-toolkit and axios audit advisories                            | #1351  | [`e1a8e93`](https://github.com/artisam-paiflow/paiflow/commit/e1a8e93a77f4d3f918d225fca2df5a9d26cffbad) |
