@@ -32,8 +32,6 @@ Files:
 - [x] **Try sign-up once** with a fresh Google account (done 18 December 2026, during the C09 dry
       run): Create account → one Google pick → dashboard. The new account was marked
       wallet-signed-only, and its Receive → Split flow deployed.
-  - [ ] An On Schedule flow is refused for that account. Not checked live yet; the limit comes off
-        for every Google account once #1326 ships, and then this step goes.
 - [x] **Staging healthy** (checked 2026-12-18, version `c331c99`). `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
 - [x] **End-to-end dry runs** on staging with a real Freighter wallet, following the PDF exactly:
@@ -64,9 +62,6 @@ Files:
 - [x] **Privacy checkbox in both live forms** (added by hand 30 December 2026): required, first in the
       survey ([`survey.md`](survey.md)) and last in the sign-up form. The sign-up form's phone number is
       now optional.
-- [ ] **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
-      answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
-      private list.
 - [x] **Both PDFs pinned** (done 28 December 2026): the group's pinned welcome message links to the laptop and
       Android phone PDFs on Drive.
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
@@ -128,25 +123,19 @@ testers need it.
 
 ## After each submission
 
-- [ ] The recording link opens and has screen plus voice → release ₱200.
-- [ ] **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
-      real person other than the tester, send that person ₱100 now, once per tester referred, and
-      note it in your private list. Same rule as the tester's own reward: a submitted survey and a
-      working recording, however far they got. A sign-up alone earns nothing. The referrer
-      doesn't have to be a tester.
-- [ ] Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
-- [ ] Find their account from the Google email in the survey, and add its internal ID under their
-      pseudonym to the cohort list, so the metrics count it. Keep names and emails out of the repo:
-      the committed cohort list is pseudonymous.
-- [ ] Note the deployment link, how far they got, and the main blocker in one line.
+1. The recording link opens and has screen plus voice → release ₱200.
+2. **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
+   real person other than the tester, send that person ₱100 now, once per tester referred, and
+   note it in your private list. Same rule as the tester's own reward: a submitted survey and a
+   working recording, however far they got. A sign-up alone earns nothing. The referrer
+   doesn't have to be a tester.
+3. Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
+4. Find their account from the Google email in the survey, and keep its saved PostHog evidence, so its
+   internal ID can go into the cohort list [after the round](#after-the-round-after-9-january-2027).
+5. Note the deployment link, how far they got, and the main blocker in one line.
 
-## Weekly
+## Done during the round
 
-- [ ] Count testers, deployments and signed transactions (`scripts/alpha-metrics.ts` over the
-      cohort list).
-- [ ] Group the blockers you heard; anything that stops most testers is worth fixing mid-round.
-- [ ] Check the Soroswap rate; the cards' USDC amounts assume about 0.372 USDC per XLM (measured
-      29 December 2026) and only say "about".
 - [x] When Sprint 2's protected swap reaches staging, check the conversion cards (C29–C50) and the
       guide's step 4 still match what testers see (done 29 December 2026). Cards **C29–C34** now get a
       new payment page, with a quote to approve within 50 seconds and no **CONFIRM AMOUNT** button.
@@ -158,8 +147,17 @@ testers need it.
       [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
       [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). For later changes, use **Manage
       versions** on the same files, so the links keep working.
-- [ ] **Owner, once [#1423](https://github.com/webnxt-2030/pinkraft/pull/1423) is merged:** replace both PDFs on
-      Drive again, with **Manage versions**. Two lines changed in each, to match the forms: the recording, and
-      who sees the survey answers.
-- [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
-      amounts on the old one are too high.
+- [x] **Both PDFs replaced on Drive again** (done 30 December 2026, after
+      [#1423](https://github.com/webnxt-2030/pinkraft/pull/1423)), with **Manage versions**. Two lines changed in
+      each, to match the forms: the recording, and who sees the survey answers. The same links now open the
+      merged files.
+
+## After the round (after 9 January 2027)
+
+- [ ] **Count testers, deployments and signed transactions**, once. Build a round 2 cohort list from the
+      testers' internal account IDs, under their pseudonyms, in its own file, separate from round 1's
+      [`alpha-testers.json`](../instawards/evidence/alpha-testers.json). Keep names and emails out of the repo.
+      Then run `scripts/alpha-metrics.ts` with `--cohort` pointing to the new file.
+- **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
+  answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
+  private list.
