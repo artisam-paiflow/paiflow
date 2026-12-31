@@ -38,23 +38,37 @@ Generated at the week's close on 26 December (`pnpm instawards:changelog`) from 
 public repository, which is published together with this page. The #1348 title is shortened. Some merges outside
 the SOW are not listed.
 
+Regrouped on 31 December 2026; no deliverable claims changed.
+
+### Deliverable 2: Verified Payments
+
+The parts of #1348 that improve features from before D2 are unbilled; see
+[Issues found and fixed](#issues-found-and-fixed).
+
+| Date       | Change                                                                     | Issues | Commit                                                                                                  |
+| ---------- | -------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | docs(instawards): state two D2 limits on the D2 page                       | #1355  | [`618d423`](https://github.com/artisam-paiflow/paiflow/commit/618d4238c69b2c4bab9eafab736209c3c5086f25) |
+| 2026-12-23 | docs(instawards): clarify D2 scope and test steps                          | #1354  | [`5452fed`](https://github.com/artisam-paiflow/paiflow/commit/5452fedf8fbf397c8bc6b2d9b1f647b0320e2760) |
+| 2026-12-23 | docs(instawards): D2 evidence and week 2 report                            | #1350  | [`b03255c`](https://github.com/artisam-paiflow/paiflow/commit/b03255c42fa100247ab06c5d658e25ba9b5ff255) |
+| 2026-12-22 | fix(d2): small fixes to protected swaps                                    | #1348  | [`37931c1`](https://github.com/artisam-paiflow/paiflow/commit/37931c1addfe7a01329ea8f57511c0e1209bd65c) |
+| 2026-12-22 | fix(d2): limit swap preparations per address and report an overdue backlog | #1345  | [`ee5b16b`](https://github.com/artisam-paiflow/paiflow/commit/ee5b16b9186a60308798a0258dd3130882a066e8) |
+| 2026-12-22 | feat(d2): add public app routes for protected swap payments (#1334)        | #1334  | [`6c4021c`](https://github.com/artisam-paiflow/paiflow/commit/6c4021c528e75858b7cdd95c11e1f29a637d836c) |
+| 2026-12-22 | fix(d2): close expired swap intents fast enough for public routes          | #1343  | [`c760f10`](https://github.com/artisam-paiflow/paiflow/commit/c760f10927bb563301f614155b2d0245b90b4ac9) |
+| 2026-12-22 | feat(d2): protected swap by default on the v1 execute routes               | #1333  | [`b92f34f`](https://github.com/artisam-paiflow/paiflow/commit/b92f34fa5658b7acdd207126e7b423a0585cb0a8) |
+| 2026-12-22 | feat(d2): protected swap transaction builder and verifier                  | #1332  | [`3ac508c`](https://github.com/artisam-paiflow/paiflow/commit/3ac508c28976b3866ac4193d69c7bcf37939cf72) |
+| 2026-12-22 | feat(d2): swap intent schema and protected-swap recognition                | #1331  | [`127fd05`](https://github.com/artisam-paiflow/paiflow/commit/127fd05a72e97a3b4a7a8eadc68505730130c19a) |
+| 2026-12-22 | docs(d2): design record for verified swap payments                         | #1330  | [`1cfcd8d`](https://github.com/artisam-paiflow/paiflow/commit/1cfcd8d11c83bd458bc1f90375e127f2a232ce78) |
+
+### Maintenance and improvements
+
+Work on Paiflow outside this week's deliverable. It is unbilled and isn't part of the D2 claim.
+
 | Date       | Change                                                                            | Issues | Commit                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
-| 2026-12-23 | docs(instawards): state two D2 limits on the D2 page                              | #1355  | [`618d423`](https://github.com/artisam-paiflow/paiflow/commit/618d4238c69b2c4bab9eafab736209c3c5086f25) |
-| 2026-12-23 | docs(instawards): clarify D2 scope and test steps                                 | #1354  | [`5452fed`](https://github.com/artisam-paiflow/paiflow/commit/5452fedf8fbf397c8bc6b2d9b1f647b0320e2760) |
 | 2026-12-23 | docs(alpha-round-2): make the reward a flat ₱150 for every tester                 | #1353  | [`7fc893d`](https://github.com/artisam-paiflow/paiflow/commit/7fc893df7e1f7b7f1caa38b07519ddda5466175f) |
 | 2026-12-23 | docs(alpha-round-2): raise the reward to ₱150 and add a ₱30 referral              | #1352  | [`c6097e7`](https://github.com/artisam-paiflow/paiflow/commit/c6097e779d59c5bf6bb2d02786fe35b2d4d2cdcd) |
 | 2026-12-23 | chore(deps): fix es-toolkit and axios audit advisories                            | #1351  | [`e1a8e93`](https://github.com/artisam-paiflow/paiflow/commit/e1a8e93a77f4d3f918d225fca2df5a9d26cffbad) |
-| 2026-12-23 | docs(instawards): D2 evidence and week 2 report                                   | #1350  | [`b03255c`](https://github.com/artisam-paiflow/paiflow/commit/b03255c42fa100247ab06c5d658e25ba9b5ff255) |
-| 2026-12-22 | fix(d2): small fixes to protected swaps                                           | #1348  | [`37931c1`](https://github.com/artisam-paiflow/paiflow/commit/37931c1addfe7a01329ea8f57511c0e1209bd65c) |
-| 2026-12-22 | fix(d2): limit swap preparations per address and report an overdue backlog        | #1345  | [`ee5b16b`](https://github.com/artisam-paiflow/paiflow/commit/ee5b16b9186a60308798a0258dd3130882a066e8) |
-| 2026-12-22 | feat(d2): add public app routes for protected swap payments (#1334)               | #1334  | [`6c4021c`](https://github.com/artisam-paiflow/paiflow/commit/6c4021c528e75858b7cdd95c11e1f29a637d836c) |
-| 2026-12-22 | fix(d2): close expired swap intents fast enough for public routes                 | #1343  | [`c760f10`](https://github.com/artisam-paiflow/paiflow/commit/c760f10927bb563301f614155b2d0245b90b4ac9) |
 | 2026-12-22 | fix(deps): update parse5 to 8.1.1 for GHSA-wp8c-jm64-5g84                         | #1342  | [`3d57530`](https://github.com/artisam-paiflow/paiflow/commit/3d57530bc61c6f0ba668ece0208914b075d3eca1) |
-| 2026-12-22 | feat(d2): protected swap by default on the v1 execute routes                      | #1333  | [`b92f34f`](https://github.com/artisam-paiflow/paiflow/commit/b92f34fa5658b7acdd207126e7b423a0585cb0a8) |
-| 2026-12-22 | feat(d2): protected swap transaction builder and verifier                         | #1332  | [`3ac508c`](https://github.com/artisam-paiflow/paiflow/commit/3ac508c28976b3866ac4193d69c7bcf37939cf72) |
-| 2026-12-22 | feat(d2): swap intent schema and protected-swap recognition                       | #1331  | [`127fd05`](https://github.com/artisam-paiflow/paiflow/commit/127fd05a72e97a3b4a7a8eadc68505730130c19a) |
-| 2026-12-22 | docs(d2): design record for verified swap payments                                | #1330  | [`1cfcd8d`](https://github.com/artisam-paiflow/paiflow/commit/1cfcd8d11c83bd458bc1f90375e127f2a232ce78) |
 | 2026-12-21 | docs(alpha-round-2): correct the Freighter testnet step; USDC issuer on one line  | #1336  | [`71bd44c`](https://github.com/artisam-paiflow/paiflow/commit/71bd44cc6fc2f56fff7d0bc6c640b4302e9bec78) |
 | 2026-12-21 | docs(alpha-round-2): tick completed checklist steps and describe how testers join | #1327  | [`7fd8c3f`](https://github.com/artisam-paiflow/paiflow/commit/7fd8c3f18b1c15dc61588801c7d9d0cd81119b62) |
 
