@@ -123,16 +123,16 @@ testers need it.
 
 ## After each submission
 
-- [ ] The recording link opens and has screen plus voice → release ₱200.
-- [ ] **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
-      real person other than the tester, send that person ₱100 now, once per tester referred, and
-      note it in your private list. Same rule as the tester's own reward: a submitted survey and a
-      working recording, however far they got. A sign-up alone earns nothing. The referrer
-      doesn't have to be a tester.
-- [ ] Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
-- [ ] Find their account from the Google email in the survey, and keep its saved PostHog evidence, so its
-      internal ID can go into the cohort list [after the round](#after-the-round-after-9-january-2027).
-- [ ] Note the deployment link, how far they got, and the main blocker in one line.
+1. The recording link opens and has screen plus voice → release ₱200.
+2. **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
+   real person other than the tester, send that person ₱100 now, once per tester referred, and
+   note it in your private list. Same rule as the tester's own reward: a submitted survey and a
+   working recording, however far they got. A sign-up alone earns nothing. The referrer
+   doesn't have to be a tester.
+3. Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
+4. Find their account from the Google email in the survey, and keep its saved PostHog evidence, so its
+   internal ID can go into the cohort list [after the round](#after-the-round-after-9-january-2027).
+5. Note the deployment link, how far they got, and the main blocker in one line.
 
 ## Done during the round
 
@@ -158,6 +158,6 @@ testers need it.
       testers' internal account IDs, under their pseudonyms, in its own file, separate from round 1's
       [`alpha-testers.json`](../instawards/evidence/alpha-testers.json). Keep names and emails out of the repo.
       Then run `scripts/alpha-metrics.ts` with `--cohort` pointing to the new file.
-- [ ] **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
-      answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
-      private list.
+- **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
+  answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
+  private list.
