@@ -139,11 +139,8 @@ testers need it.
       internal ID can go into the cohort list [after the round](#after-the-round-after-9-january-2027).
 - [ ] Note the deployment link, how far they got, and the main blocker in one line.
 
-## Weekly
+## Done during the round
 
-- [ ] Group the blockers you heard; anything that stops most testers is worth fixing mid-round.
-- [ ] Check the Soroswap rate; the cards' USDC amounts assume about 0.372 USDC per XLM (measured
-      29 December 2026) and only say "about".
 - [x] When Sprint 2's protected swap reaches staging, check the conversion cards (C29–C50) and the
       guide's step 4 still match what testers see (done 29 December 2026). Cards **C29–C34** now get a
       new payment page, with a quote to approve within 50 seconds and no **CONFIRM AMOUNT** button.
@@ -159,8 +156,6 @@ testers need it.
       [#1423](https://github.com/webnxt-2030/pinkraft/pull/1423)), with **Manage versions**. Two lines changed in
       each, to match the forms: the recording, and who sees the survey answers. The same links now open the
       merged files.
-- [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
-      amounts on the old one are too high.
 
 ## After the round (after 9 January 2027)
 
