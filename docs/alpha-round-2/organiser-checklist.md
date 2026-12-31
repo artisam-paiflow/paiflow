@@ -32,8 +32,6 @@ Files:
 - [x] **Try sign-up once** with a fresh Google account (done 18 December 2026, during the C09 dry
       run): Create account → one Google pick → dashboard. The new account was marked
       wallet-signed-only, and its Receive → Split flow deployed.
-  - [ ] An On Schedule flow is refused for that account. Not checked live yet; the limit comes off
-        for every Google account once #1326 ships, and then this step goes.
 - [x] **Staging healthy** (checked 2026-12-18, version `c331c99`). `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
 - [x] **End-to-end dry runs** on staging with a real Freighter wallet, following the PDF exactly:
@@ -64,9 +62,6 @@ Files:
 - [x] **Privacy checkbox in both live forms** (added by hand 30 December 2026): required, first in the
       survey ([`survey.md`](survey.md)) and last in the sign-up form. The sign-up form's phone number is
       now optional.
-- [ ] **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
-      answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
-      private list.
 - [x] **Both PDFs pinned** (done 28 December 2026): the group's pinned welcome message links to the laptop and
       Android phone PDFs on Drive.
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
@@ -163,3 +158,6 @@ testers need it.
       testers' internal account IDs, under their pseudonyms, in its own file, separate from round 1's
       [`alpha-testers.json`](../instawards/evidence/alpha-testers.json). Keep names and emails out of the repo.
       Then run `scripts/alpha-metrics.ts` with `--cohort` pointing to the new file.
+- [ ] **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
+      answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
+      private list.
