@@ -5,6 +5,13 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix three `pnpm audit` advisories by raising transitive overrides: `ws` 8.23.4+ in the wallet
+  dependencies
+  ([GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w),
+  [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525)) and `js-yaml` 4.3.3+ in
+  the development tooling
+  ([GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)).
+
 - Fix two `pnpm audit` advisories by raising transitive overrides: `ua-parser-js` 2.0.11+ in the
   wallet dependencies
   ([GHSA-xmcr-vgrj-vxj8](https://github.com/advisories/GHSA-xmcr-vgrj-vxj8)) and `minimatch`
