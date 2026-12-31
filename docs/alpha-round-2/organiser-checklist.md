@@ -135,15 +135,12 @@ testers need it.
       working recording, however far they got. A sign-up alone earns nothing. The referrer
       doesn't have to be a tester.
 - [ ] Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
-- [ ] Find their account from the Google email in the survey, and add its internal ID under their
-      pseudonym to the cohort list, so the metrics count it. Keep names and emails out of the repo:
-      the committed cohort list is pseudonymous.
+- [ ] Find their account from the Google email in the survey, and keep its saved PostHog evidence, so its
+      internal ID can go into the cohort list [after the round](#after-the-round-after-9-january-2027).
 - [ ] Note the deployment link, how far they got, and the main blocker in one line.
 
 ## Weekly
 
-- [ ] Count testers, deployments and signed transactions (`scripts/alpha-metrics.ts` over the
-      cohort list).
 - [ ] Group the blockers you heard; anything that stops most testers is worth fixing mid-round.
 - [ ] Check the Soroswap rate; the cards' USDC amounts assume about 0.372 USDC per XLM (measured
       29 December 2026) and only say "about".
@@ -164,3 +161,10 @@ testers need it.
       merged files.
 - [ ] **Owner, if a conversion card (C29–C50) already went out or was printed:** send its new text. The USDC
       amounts on the old one are too high.
+
+## After the round (after 9 January 2027)
+
+- [ ] **Count testers, deployments and signed transactions**, once. Build a round 2 cohort list from the
+      testers' internal account IDs, under their pseudonyms, in its own file, separate from round 1's
+      [`alpha-testers.json`](../instawards/evidence/alpha-testers.json). Keep names and emails out of the repo.
+      Then run `scripts/alpha-metrics.ts` with `--cohort` pointing to the new file.
