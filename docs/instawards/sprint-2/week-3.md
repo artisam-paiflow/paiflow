@@ -4,7 +4,7 @@
 
 **Deliverable:** [D3 — Quote-Bound Transactions](deliverables/d3.md) · **Evidence:** [evidence index](evidence/README.md)
 
-_As of 30 December 2026. D3 is complete and evidenced._
+_Closed on 31 December 2026, before the end of its window. D3 is complete and evidenced._
 
 ## Summary
 
@@ -27,35 +27,46 @@ rebuilt around a live quote, and it is on [staging](https://beta.app.paiflow.xyz
 - **Also, three earlier phone payments.** They were made on 29 December with Freighter, on an earlier build of the page without the countdown or the
   price comparison: [`fb1ec009…c4f090`](https://stellar.expert/explorer/testnet/tx/fb1ec0093b84668c21bb655b9a679ee6d54ad5f7004971e44c6f67d016c4f090), [`c5f7cc3d…245601`](https://stellar.expert/explorer/testnet/tx/c5f7cc3d78d23a67ae25bcb48049c729264eb7b19c406df68106d49607245601) and [`9fe72fed…980766`](https://stellar.expert/explorer/testnet/tx/9fe72feddb01bb31108b6ba3b887825d74bccca1f2119992c0e039e430980766). They are extra proof, and are not the two runs that the SOW asks for.
 
-**Not tested yet** on the finished page: desktop Freighter, Lantern and iPhone with a real wallet.
+**Not tested yet** on the finished page: Lantern and iPhone with a real wallet.
 
 ## Changelog
 
-Generated on 30 December (`pnpm instawards:changelog`) from the public repository. It is generated again when the week closes, with
-the merges made since. It includes everything up to the public sync of
-30 December.
+Generated at the week's close on 31 December (`pnpm instawards:changelog`) from the history prepared for the
+public repository, which is published together with this page, then sorted into two tables. It includes everything merged up to
+#1425. Later merges go in the [week 4](week-4.md#changelog) changelog. The merge that closes this report is not listed, as in
+weeks 1 and 2.
+
+### Deliverable 3: Quote-Bound Transactions
 
 | Date       | Change                                                                                | Issues | Commit                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
 | 2026-12-30 | docs(instawards): D3 evidence and week 3 report                                       | #1400  | [`28782e6`](https://github.com/artisam-paiflow/paiflow/commit/28782e66012db25295cfaafe8cd22fd8d02d63c4) |
-| 2026-12-30 | docs(alpha-round-2): ask testers to answer the questions, not just read them          | #1416  | [`90cc8da`](https://github.com/artisam-paiflow/paiflow/commit/90cc8dacd53d2d3d3a102de55300c213a33f28a9) |
-| 2026-12-30 | docs(alpha-round-2): cover the quote payment page and the current USDC rate           | #1414  | [`c6e3d60`](https://github.com/artisam-paiflow/paiflow/commit/c6e3d609bad81e31264c4bc73306e16569f4e068) |
-| 2026-12-29 | docs(alpha-round-2): add the tech background question to the survey                   | #1409  | [`96c5d37`](https://github.com/artisam-paiflow/paiflow/commit/96c5d37f0e3965cf1062f27888de1971da369900) |
 | 2026-12-29 | fix(payments): refuse the plain deposit on the old trigger routes for protected swaps | #1399  | [`9cf3ea1`](https://github.com/artisam-paiflow/paiflow/commit/9cf3ea1e66d8ab16110f7a2c28e1f3a525fec099) |
 | 2026-12-29 | feat(payments): quote countdown, re-quote and price change on the swap payment page   | #1398  | [`54ea9ac`](https://github.com/artisam-paiflow/paiflow/commit/54ea9ac7cb83f1e033efd17a6666dfd33b03f84e) |
-| 2026-12-29 | docs: remove FEU Tech working notes and ignore temp-memory.md everywhere              | #1407  | [`818b166`](https://github.com/artisam-paiflow/paiflow/commit/818b166cd374da323dc25009836b87f5aaca09b6) |
-| 2026-12-28 | docs(alpha-round-2): end the round on 9 January and allow reusing cards               | #1406  | [`6105ffc`](https://github.com/artisam-paiflow/paiflow/commit/6105ffcb2c2a1df9f46e4917caad54943b6c86fa) |
-| 2026-12-28 | docs(alpha-round-2): point testers to the tutorial video                              | #1405  | [`9a89ed8`](https://github.com/artisam-paiflow/paiflow/commit/9a89ed889dea023aabea490860bb0915b1f9de76) |
 | 2026-12-28 | feat(payments): approve a live quote before paying a protected swap                   | #1397  | [`266d878`](https://github.com/artisam-paiflow/paiflow/commit/266d8786394a2e052b1b5aed0e809d35eaebc30b) |
 | 2026-12-28 | feat(swap): return quote terms and prove a swap payment's final result                | #1396  | [`831c3d7`](https://github.com/artisam-paiflow/paiflow/commit/831c3d7384f6940fcebfb67b6078cbe67a9a58a5) |
 | 2026-12-28 | docs(design): quote approval on the payment page                                      | #1395  | [`c5c4e12`](https://github.com/artisam-paiflow/paiflow/commit/c5c4e12fba3ec6cb8dd74bbd3f25474342b7fee0) |
 
-**Outside the SOW.** The merges of Sunday 27 December are maintenance of earlier features and a guide for the alpha testers.
-The four of 26 December landed after the week 2 changelog was closed, so they are listed here. All are unbilled and not claimed as
-D3 work.
+### Maintenance and improvements
+
+Work on Paiflow outside this week's deliverable. It is unbilled and isn't part of the D3 claim.
+
+Sunday 27 December counts toward this week. The four merges of 26 December landed after the week 2 changelog was
+closed, so they are listed here.
 
 | Date       | Change                                                                          | Issues | Commit                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | chore(deps): fix ws and js-yaml audit advisories                                | #1425  | [`b549427`](https://github.com/artisam-paiflow/paiflow/commit/b5494274cc35121135772a04efc67ffbef58a320) |
+| 2026-12-30 | docs(alpha-round-2): add the privacy checkbox and match the guides to it        | #1423  | [`c639a76`](https://github.com/artisam-paiflow/paiflow/commit/c639a765ff9f79c268e8d1221f3859d5b7f06348) |
+| 2026-12-30 | chore(deps): fix ua-parser-js and minimatch audit advisories                    | #1420  | [`48a2274`](https://github.com/artisam-paiflow/paiflow/commit/48a2274bea670a032c5b6d86f1757fa6bbe1ef0e) |
+| 2026-12-30 | docs(alpha-round-2): record that both guide PDFs are replaced on Drive          | #1418  | [`625c12c`](https://github.com/artisam-paiflow/paiflow/commit/625c12ce9398018c5191a6585c82e8720ee8120e) |
+| 2026-12-30 | docs(instawards): bring the week 3 changelog up to 30 December                  | #1417  | [`5e7f6fc`](https://github.com/artisam-paiflow/paiflow/commit/5e7f6fc72cc5127036451fa04b015daf8e1d08bb) |
+| 2026-12-30 | docs(alpha-round-2): ask testers to answer the questions, not just read them    | #1416  | [`90cc8da`](https://github.com/artisam-paiflow/paiflow/commit/90cc8dacd53d2d3d3a102de55300c213a33f28a9) |
+| 2026-12-30 | docs(alpha-round-2): cover the quote payment page and the current USDC rate     | #1414  | [`c6e3d60`](https://github.com/artisam-paiflow/paiflow/commit/c6e3d609bad81e31264c4bc73306e16569f4e068) |
+| 2026-12-29 | docs(alpha-round-2): add the tech background question to the survey             | #1409  | [`96c5d37`](https://github.com/artisam-paiflow/paiflow/commit/96c5d37f0e3965cf1062f27888de1971da369900) |
+| 2026-12-29 | docs: remove FEU Tech working notes and ignore temp-memory.md everywhere        | #1407  | [`818b166`](https://github.com/artisam-paiflow/paiflow/commit/818b166cd374da323dc25009836b87f5aaca09b6) |
+| 2026-12-28 | docs(alpha-round-2): end the round on 9 January and allow reusing cards         | #1406  | [`6105ffc`](https://github.com/artisam-paiflow/paiflow/commit/6105ffcb2c2a1df9f46e4917caad54943b6c86fa) |
+| 2026-12-28 | docs(alpha-round-2): point testers to the tutorial video                        | #1405  | [`9a89ed8`](https://github.com/artisam-paiflow/paiflow/commit/9a89ed889dea023aabea490860bb0915b1f9de76) |
 | 2026-12-27 | docs(alpha-round-2): draft the Android phone guide and correct the laptop guide | #1390  | [`d050c47`](https://github.com/artisam-paiflow/paiflow/commit/d050c4758e2379d4582d03e5707b1701d0cf4b21) |
 | 2026-12-27 | fix(dashboard): show recent deployments as cards on phones                      | #1392  | [`57d32f2`](https://github.com/artisam-paiflow/paiflow/commit/57d32f2366a25498b4b0fa5da72e86b09e48d7a5) |
 | 2026-12-27 | fix(wallet): show the payment page's wallet step and notice an expired request  | #1387  | [`4ae91a4`](https://github.com/artisam-paiflow/paiflow/commit/4ae91a416d318a90023306ac3f09c0e61013c1c2) |
@@ -93,7 +104,7 @@ Expected output (SOW §5.1): The approved-quote flow working in the app. Screens
 
 ## Evidence added
 
-Test results and records added so far, all listed in the [evidence index](evidence/README.md) and the
+Test results and records added this week, all listed in the [evidence index](evidence/README.md) and the
 [D3 evidence folder](evidence/d3/README.md).
 
 | Item                                                                                                                                                           | Type                               | Link                                                                                                                                                                                                                                                                                                                                               |
