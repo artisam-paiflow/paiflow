@@ -2,7 +2,7 @@ import { track } from "@/lib/analytics/client";
 
 export type TxPollResult = { status: string; errorMessage?: string };
 
-const BUDGET_MS = 60_000;
+export const TX_POLL_BUDGET_MS = 60_000;
 const POLL_INTERVAL_MS = 2_000;
 const MAX_BACKOFF_MS = 8_000;
 
@@ -39,6 +39,8 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
  * Resolves on SUCCESS, FAILED or EXPIRED (the server proved on chain that it can never land);
  * rejects when its fate could not be learned.
  *
+ * `budgetMs` is for a caller that knows the answer may take longer than usual.
+ *
  * React-free on purpose: vitest runs under node with no jsdom, so the loop
  * lives here and `usePollTxStatus` only wraps it.
  */
@@ -47,8 +49,9 @@ export async function pollTxStatus(
   txHash: string,
   signal?: AbortSignal,
   statusPath?: string,
+  budgetMs: number = TX_POLL_BUDGET_MS,
 ): Promise<TxPollResult> {
-  const deadline = Date.now() + BUDGET_MS;
+  const deadline = Date.now() + budgetMs;
   let delay = POLL_INTERVAL_MS;
   let consecutiveRetries = 0;
   let lastRetryableStatus: number | undefined;

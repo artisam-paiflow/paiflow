@@ -1,7 +1,7 @@
 {
   "round": "alpha round 2",
-  "generated": "2026-12-18",
-  "usdcPerXlmAssumed": 0.587,
+  "generated": "2026-12-29",
+  "usdcPerXlmAssumed": 0.372,
   "note": "Answer key for the organiser. 'graph' is one valid way to build each card, validated with lib/flows/validate.ts; testers may build it differently. Addresses in 'graph' are placeholders standing for Main / Recipient A / Recipient B.",
   "cards": [
     {
@@ -2054,7 +2054,7 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 5.87 USDC"
+          "receives": "about 3.72 USDC"
         }
       ],
       "graph": {
@@ -2127,7 +2127,7 @@
       "expect": [
         {
           "account": "Recipient B",
-          "receives": "about 11.74 USDC"
+          "receives": "about 7.44 USDC"
         }
       ],
       "graph": {
@@ -2200,7 +2200,7 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 8.81 USDC"
+          "receives": "about 5.58 USDC"
         }
       ],
       "graph": {
@@ -2273,7 +2273,7 @@
       "expect": [
         {
           "account": "Recipient B",
-          "receives": "about 7.04 USDC"
+          "receives": "about 4.46 USDC"
         }
       ],
       "graph": {
@@ -2346,7 +2346,7 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 17.61 USDC"
+          "receives": "about 11.16 USDC"
         }
       ],
       "graph": {
@@ -2419,7 +2419,7 @@
       "expect": [
         {
           "account": "Recipient B",
-          "receives": "about 14.68 USDC"
+          "receives": "about 9.3 USDC"
         }
       ],
       "graph": {
@@ -2496,11 +2496,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 9.39 USDC"
+          "receives": "about 5.95 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 2.35 USDC"
+          "receives": "about 1.49 USDC"
         }
       ],
       "graph": {
@@ -2588,11 +2588,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 2.93 USDC"
+          "receives": "about 1.86 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 2.93 USDC"
+          "receives": "about 1.86 USDC"
         }
       ],
       "graph": {
@@ -2680,11 +2680,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 12.33 USDC"
+          "receives": "about 7.81 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 5.28 USDC"
+          "receives": "about 3.35 USDC"
         }
       ],
       "graph": {
@@ -2772,11 +2772,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 5.28 USDC"
+          "receives": "about 3.35 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 3.52 USDC"
+          "receives": "about 2.23 USDC"
         }
       ],
       "graph": {
@@ -2864,11 +2864,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 13.21 USDC"
+          "receives": "about 8.37 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 1.47 USDC"
+          "receives": "about 0.93 USDC"
         }
       ],
       "graph": {
@@ -2956,11 +2956,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 5.81 USDC"
+          "receives": "about 3.68 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 4.75 USDC"
+          "receives": "about 3.01 USDC"
         }
       ],
       "graph": {
@@ -3052,7 +3052,7 @@
         },
         {
           "account": "Recipient B",
-          "receives": "about 8.22 USDC"
+          "receives": "about 5.21 USDC"
         }
       ],
       "graph": {
@@ -3151,7 +3151,7 @@
         },
         {
           "account": "Recipient B",
-          "receives": "about 9.98 USDC"
+          "receives": "about 6.32 USDC"
         }
       ],
       "graph": {
@@ -3250,7 +3250,7 @@
         },
         {
           "account": "Recipient A",
-          "receives": "about 5.87 USDC"
+          "receives": "about 3.72 USDC"
         }
       ],
       "graph": {
@@ -3349,7 +3349,7 @@
         },
         {
           "account": "Recipient A",
-          "receives": "about 11.74 USDC"
+          "receives": "about 7.44 USDC"
         }
       ],
       "graph": {
@@ -3448,7 +3448,7 @@
         },
         {
           "account": "Recipient B",
-          "receives": "about 4.7 USDC"
+          "receives": "about 2.98 USDC"
         }
       ],
       "graph": {
@@ -3543,11 +3543,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 1.17 USDC"
+          "receives": "about 0.74 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 10.57 USDC"
+          "receives": "about 6.7 USDC"
         }
       ],
       "graph": {
@@ -3643,11 +3643,11 @@
       "expect": [
         {
           "account": "Recipient B",
-          "receives": "about 2.64 USDC"
+          "receives": "about 1.67 USDC"
         },
         {
           "account": "Recipient A",
-          "receives": "about 14.97 USDC"
+          "receives": "about 9.49 USDC"
         }
       ],
       "graph": {
@@ -3743,11 +3743,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 1.17 USDC"
+          "receives": "about 0.74 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 22.31 USDC"
+          "receives": "about 14.14 USDC"
         }
       ],
       "graph": {
@@ -3843,11 +3843,11 @@
       "expect": [
         {
           "account": "Recipient B",
-          "receives": "about 2.93 USDC"
+          "receives": "about 1.86 USDC"
         },
         {
           "account": "Recipient A",
-          "receives": "about 11.74 USDC"
+          "receives": "about 7.44 USDC"
         }
       ],
       "graph": {
@@ -3943,11 +3943,11 @@
       "expect": [
         {
           "account": "Recipient A",
-          "receives": "about 2.35 USDC"
+          "receives": "about 1.49 USDC"
         },
         {
           "account": "Recipient B",
-          "receives": "about 7.04 USDC"
+          "receives": "about 4.46 USDC"
         }
       ],
       "graph": {

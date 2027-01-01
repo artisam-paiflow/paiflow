@@ -1,6 +1,6 @@
 # Alpha round 2 — organiser checklist
 
-Round window: **18 December 2026 – 16 January 2027** (30 days). Target: **50 testers**, about 12 a
+Round window: **18 December 2026 – 9 January 2027** (23 days). Target: **50 testers**, about 15 a
 week; the 24 December – 1 January holidays fall inside the window. Reward: **₱200** each, plus
 **₱100** to the referrer for each person they referred who finishes. Budget: at most about ₱15,000
 (50 × ₱200, plus ₱100 each if all 50 were referred). Everything runs on **staging**
@@ -12,8 +12,8 @@ Files:
   [`../pdf/alpha-round-2-guide.html`](../pdf/alpha-round-2-guide.html) — what testers follow.
 - [`guide-mobile.md`](guide-mobile.md) and
   [`../pdf/alpha-round-2-guide-mobile.html`](../pdf/alpha-round-2-guide-mobile.html) — the Android phone
-  version. **Draft: not for testers yet** (see [Android phone testers](#android-phone-testers)).
-- [`scenario-cards.md`](scenario-cards.md) — 50 cards, one per tester;
+  version (see [Android phone testers](#android-phone-testers)).
+- [`scenario-cards.md`](scenario-cards.md) — 50 cards; a card can be given out again;
   [`scenario-cards.json`](scenario-cards.json) — answer key.
 - [`survey.md`](survey.md) — the Google Form spec;
   [`create-survey-form.gs`](create-survey-form.gs) — Apps Script that builds it.
@@ -32,8 +32,6 @@ Files:
 - [x] **Try sign-up once** with a fresh Google account (done 18 December 2026, during the C09 dry
       run): Create account → one Google pick → dashboard. The new account was marked
       wallet-signed-only, and its Receive → Split flow deployed.
-  - [ ] An On Schedule flow is refused for that account. Not checked live yet; the limit comes off
-        for every Google account once #1326 ships, and then this step goes.
 - [x] **Staging healthy** (checked 2026-12-18, version `c331c99`). `https://beta.app.paiflow.xyz/api/health` shows `ok` for db, redis and
       rpc.
 - [x] **End-to-end dry runs** on staging with a real Freighter wallet, following the PDF exactly:
@@ -44,8 +42,8 @@ Files:
   - [x] **Conversion card C35** (done 21 December 2026): Receive 20 XLM → convert to USDC →
         Split 80 / 20. Deployment `a18135c9-b2a8-4f14-bd90-71a235bf589d` confirmed; the payment
         converted 20 XLM into 11.5846335 USDC, and Recipient A received 9.2677068 USDC and
-        Recipient B 2.3169267 USDC, exactly 80 / 20. The card says "about 9.39 / 2.35": the rate
-        that day was about 0.579 USDC per XLM, against the 0.587 the cards assume.
+        Recipient B 2.3169267 USDC, exactly 80 / 20. The card said "about 9.39 / 2.35": the rate
+        that day was about 0.579 USDC per XLM, against the 0.587 the cards assumed then.
 - [ ] **Release the conversion cards C29–C50.** Until then, send only cards C01–C28. The money
       moves correctly, but two display bugs would mislead testers: the English Preview describes
       only the first step, so no conversion card can reach the guide's "you're done when the
@@ -55,13 +53,26 @@ Files:
 - [x] **Survey** built by running [`create-survey-form.gs`](create-survey-form.gs) (instructions at
       the top of the file); open it once as a tester would, then put its link into the guide
       (Markdown and HTML) and re-render the PDF.
+- [x] **Tutorial question in the live survey** (done 28 December 2026): "Did you watch the tutorial
+      video?" (question 10 in [`survey.md`](survey.md)). Added by hand, because the script only creates
+      new forms. The 10 responses already in don't have an answer to it.
+- [x] **Tech background question in the live survey** (done 29 December 2026): "Do you have a tech
+      background?" (question 5 in [`survey.md`](survey.md)). Also added by hand. The 11 responses
+      already in don't have an answer to it.
+- [x] **Privacy checkbox in both live forms** (added by hand 30 December 2026): required, first in the
+      survey ([`survey.md`](survey.md)) and last in the sign-up form. The sign-up form's phone number is
+      now optional.
+- [x] **Both PDFs pinned** (done 28 December 2026): the group's pinned welcome message links to the laptop and
+      Android phone PDFs on Drive.
 - [x] **Analytics** (checked 18 December 2026, during the C09 dry run). Staging sends events to
       PostHog for a signed-in user, and the privacy checks from #808 pass, so each tester's activity
       can be counted. #808 itself is still open.
 
 ## Android phone testers
 
-Phones aren't open to testers until every box here is ticked. iPhones aren't part of this round.
+**Open to testers since 28 December 2026.** The owner released the phone guide with the last two boxes still
+open. Setup isn't recorded, so ask the first phone testers directly how installing the app and creating the wallet
+went; their recordings show whether they finish without help. iPhones aren't part of this round.
 
 - [x] **XLM-only card C09 on a phone** (done 27 December 2026, staging `761a38d`, Android 16, Chrome 159,
       Freighter 1.33.30): built, deployed and paid on the phone. Deployment
@@ -79,15 +90,19 @@ Phones aren't open to testers until every box here is ticked. iPhones aren't par
       source, not from a run.
 - [ ] One new tester finishes the phone guide without help.
 
-Phone testers can get any released card, **C01–C28**.
+Phone testers can get any released card, **C01–C28**. The phone guide's step 4 covers the quote page that
+C29–C34 get, but its setup doesn't add USDC to the recipients yet. Add that before giving a phone tester
+any conversion card.
 
 ## How a tester joins
 
 1. **Sign-up form.** You or a referrer share the alpha sign-up form (a Google Form; responses land
    in a spreadsheet in the team's Drive).
 2. **WhatsApp group.** After submitting the form, the tester sees the group's invite link and joins.
-3. **Guide.** The group's pinned welcome message carries the PDF guide, so every tester gets it
-   there.
+   Some people can't join the group. The form gives them the guide links too, so compare the sign-up sheet
+   with the group and send a card to anyone missing.
+3. **Guide.** The group's pinned welcome message carries both PDF guides, laptop and Android phone, so
+   every tester gets them there.
 4. **Scenario card.** You send each tester their own card privately (see below).
 5. **Account.** Testers create their own account with Google from Create account on
    `beta.app.paiflow.xyz`, so there is no login to send.
@@ -100,31 +115,49 @@ testers need it.
 ## For each tester
 
 1. **Pick the next unused card** and note it, with the tester's name and a pseudonym
-   (`tester-NN`), in your **private** list. Don't reuse a card.
-2. **Send privately** (one message to that tester only): their card's text. The PDF is already
-   pinned in the group.
+   (`tester-NN`), in your **private** list. Once every released
+   card has gone out, give them out again, to people unlikely to compare notes.
+2. **Send privately** (one message to that tester only): their card's text. Tell them which
+   pinned guide to use: laptop or Android phone. Phone testers get cards C01–C28 only.
 3. **Follow up** after a few days if no survey has arrived.
 
 ## After each submission
 
-- [ ] The recording link opens and has screen plus voice → release ₱200.
-- [ ] **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
-      real person other than the tester, send that person ₱100 now, once per tester referred, and
-      note it in your private list. Same rule as the tester's own reward: a submitted survey and a
-      working recording, however far they got. A sign-up alone earns nothing. The referrer
-      doesn't have to be a tester.
-- [ ] Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
-- [ ] Find their account from the Google email in the survey, and add its internal ID under their
-      pseudonym to the cohort list, so the metrics count it. Keep names and emails out of the repo:
-      the committed cohort list is pseudonymous.
-- [ ] Note the deployment link, how far they got, and the main blocker in one line.
+1. The recording link opens and has screen plus voice → release ₱200.
+2. **Referral:** look up the tester in the sign-up spreadsheet. If **Who referred you?** names a
+   real person other than the tester, send that person ₱100 now, once per tester referred, and
+   note it in your private list. Same rule as the tester's own reward: a submitted survey and a
+   working recording, however far they got. A sign-up alone earns nothing. The referrer
+   doesn't have to be a tester.
+3. Move the recording to the team's storage (Loom or Drive) and note the link with the tester.
+4. Find their account from the Google email in the survey, and keep its saved PostHog evidence, so its
+   internal ID can go into the cohort list [after the round](#after-the-round-after-9-january-2027).
+5. Note the deployment link, how far they got, and the main blocker in one line.
 
-## Weekly
+## Done during the round
 
-- [ ] Count testers, deployments and signed transactions (`scripts/alpha-metrics.ts` over the
-      cohort list).
-- [ ] Group the blockers you heard; anything that stops most testers is worth fixing mid-round.
-- [ ] Check the Soroswap rate; the cards' USDC amounts assume about 0.587 USDC per XLM and only
-      say "about".
-- [ ] When Sprint 2's protected swap reaches staging, check the conversion cards (C29–C50) and the
-      guide's step 4 still match what testers see.
+- [x] When Sprint 2's protected swap reaches staging, check the conversion cards (C29–C50) and the
+      guide's step 4 still match what testers see (done 29 December 2026). Cards **C29–C34** now get a
+      new payment page, with a quote to approve within 50 seconds and no **CONFIRM AMOUNT** button.
+      Every other card, C35–C50 included, keeps the old page. Step 4 of both guides now has a version for
+      each. The USDC amounts on C29–C50 were lowered from about 0.587 to about 0.372 USDC per XLM. No
+      card's story, XLM amount or recipients changed.
+- [x] **Both PDFs replaced on Drive** (done 30 December 2026, after
+      [#1416](https://github.com/webnxt-2030/pinkraft/pull/1416)): the links in the group now open the merged
+      [`alpha-round-2-guide.pdf`](../alpha-round-2-guide.pdf) and
+      [`alpha-round-2-guide-mobile.pdf`](../alpha-round-2-guide-mobile.pdf). For later changes, use **Manage
+      versions** on the same files, so the links keep working.
+- [x] **Both PDFs replaced on Drive again** (done 30 December 2026, after
+      [#1423](https://github.com/webnxt-2030/pinkraft/pull/1423)), with **Manage versions**. Two lines changed in
+      each, to match the forms: the recording, and who sees the survey answers. The same links now open the
+      merged files.
+
+## After the round (after 9 January 2027)
+
+- [ ] **Count testers, deployments and signed transactions**, once. Build a round 2 cohort list from the
+      testers' internal account IDs, under their pseudonyms, in its own file, separate from round 1's
+      [`alpha-testers.json`](../instawards/evidence/alpha-testers.json). Keep names and emails out of the repo.
+      Then run `scripts/alpha-metrics.ts` with `--cohort` pointing to the new file.
+- **If a tester asks, delete our copies of their data**, as both forms promise: their sign-up, survey
+  answers and recording, in Google Forms and its sheets, Drive, Loom, local folders and your
+  private list.

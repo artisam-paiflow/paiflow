@@ -12,6 +12,7 @@ import { enforceRateLimit, clientIp } from "@/lib/rate-limit";
 import { audit, needsSubmitRow } from "@/lib/audit";
 import { hasExecutionPolicies } from "@/lib/api/v1/execution-schema";
 import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
+import { submittedBeforeProtection } from "@/lib/swap-payments/plain-deposit";
 
 async function POSTHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandler(async () => {
@@ -35,6 +36,15 @@ async function POSTHandler(req: NextRequest, ctx: { params: Promise<{ id: string
         "VALIDATION",
         "Policy-v1 payments require the exact execution preparation flow",
       );
+    // A protected swap deployment ends here: this route never sends anything to one.
+    const earlier = await submittedBeforeProtection(d, body.signedXdr);
+    if (earlier) {
+      if (earlier.status === "FAILED")
+        throw new AppError("UPSTREAM_RPC", "Transaction failed on-chain");
+      // Anything short of a result on the ledger stays pending, as for any other replay here.
+      const status = earlier.status === "SUCCESS" ? {} : { status: "PENDING" };
+      return NextResponse.json({ data: { txHash: earlier.txHash, ...status } });
+    }
 
     const pipeline = d.pipelineSnapshot as Array<{
       nodeId: string;

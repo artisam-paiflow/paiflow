@@ -16,7 +16,7 @@ import {
   lanternProviderFailure,
 } from "@/lib/stellar/lantern-wallet-error";
 import { assertSignedWalletTransaction } from "@/lib/stellar/wallet-signature";
-import { walletNeverAsked } from "@/lib/wallet-signing-recovery";
+import { walletNeverAsked, type BeforeWalletRequest } from "@/lib/wallet-signing-recovery";
 import {
   LanternModule as UpstreamLanternModule,
   LANTERN_ID,
@@ -153,7 +153,9 @@ export class LanternModule implements ModuleInterface {
 
   async signTransaction(
     transactionXdr: string,
-    options?: Parameters<ModuleInterface["signTransaction"]>[1],
+    options?: Parameters<ModuleInterface["signTransaction"]>[1] & {
+      beforeRequest?: BeforeWalletRequest;
+    },
   ): Promise<{ signedTxXdr: string; signerAddress: string }> {
     const generation = this.generation;
     const connection = this.connection;
@@ -180,6 +182,7 @@ export class LanternModule implements ModuleInterface {
       await this.getAddress({ skipRequestAccess: true });
       check();
       assertLanternTransactionSource(transactionXdr, address, options.networkPassphrase);
+      options.beforeRequest?.();
       asked = true;
       const response = await this.upstream.signTransaction(transactionXdr, {
         address,

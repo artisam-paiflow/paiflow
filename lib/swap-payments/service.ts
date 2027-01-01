@@ -23,6 +23,7 @@ import { interactiveRpcBudgetExpired } from "@/lib/stellar/interactive-rpc-budge
 import { PROTECTED_SWAP_METHOD } from "@/lib/stellar/protected-swap-call";
 import { simulateSignedSwap } from "@/lib/stellar/signed-swap-simulation";
 import { SWAP_ACTION, createSwapIntent, findSwapIntent, isUnsentSwapIntent } from "./persistence";
+import { payerPrepareFailure } from "./payer-prepare-error";
 import { prepareSwapTransaction } from "./preparation";
 import {
   confirmSwapCandidate,
@@ -111,7 +112,8 @@ const recognitionRefused = ({ check, message }: SwapPaymentRefusal) =>
 
 /**
  * Quote, build, check and store one protected swap payment, and return its unsigned
- * transaction. Nothing is returned for signing unless its intent is stored.
+ * transaction with the intent as stored. Nothing is returned for signing unless it is stored.
+ * `prepared` is the partner API's whole response; the intent is for the caller, not the client.
  */
 export async function prepareSwapPayment(input: {
   deployment: Deployment;
@@ -119,7 +121,7 @@ export async function prepareSwapPayment(input: {
   payer: string;
   amountStroops: string;
   caller: SwapPaymentCaller;
-}): Promise<ExecutePrepared> {
+}): Promise<{ prepared: ExecutePrepared; intent: SwapIntent }> {
   const { deployment, recognition, payer, caller } = input;
   // The request may carry leading zeros; the intent stores the plain number.
   const amountStroops = BigInt(input.amountStroops).toString();
@@ -137,7 +139,7 @@ export async function prepareSwapPayment(input: {
       payer,
       amountStroops,
     }).catch((error: unknown) => {
-      throw prepareFailure(error);
+      throw caller.path === "app" ? payerPrepareFailure(error) : prepareFailure(error);
     });
     evidence.txHash = prepared.txHash;
     const stored = await createSwapIntent({
@@ -165,10 +167,13 @@ export async function prepareSwapPayment(input: {
     }
     // Only these four: SDK 0.3.0 refuses an intent or hash without a policy-v1 `execution`.
     return {
-      xdr: prepared.xdr,
-      networkPassphrase: stellarPassphrase(),
-      network: env().STELLAR_NETWORK,
-      expiresAt: new Date(Number(stored.maxTime) * 1000).toISOString(),
+      prepared: {
+        xdr: prepared.xdr,
+        networkPassphrase: stellarPassphrase(),
+        network: env().STELLAR_NETWORK,
+        expiresAt: new Date(Number(stored.maxTime) * 1000).toISOString(),
+      },
+      intent: SwapIntentSchema.parse(stored.executionIntent),
     };
   } catch (error) {
     await auditRefusal("SWAP_PAYMENT_PREPARE_REFUSED", input, evidence, error);

@@ -1,0 +1,17 @@
+# The same page with the real server routes and a real database: previewed values against the transaction
+# Command: pnpm exec vitest run --maxWorkers=4 --reporter=verbose --reporter=junit <the 22 test files in README.md>
+# Commit b4e4ec8b (private; its code and tests are those of public 96c5d37f). 30 December 2026, 07:39 (UTC+8). Node v22.23.4, Vitest 4.1.12.
+# Hosted CI is down, so this was run locally, against a disposable PostgreSQL 16. Stellar RPC and the wallets are made up: no network, no transaction.
+# Whole run: 22 test files passed, 765 tests passed, 0 failed, 0 skipped. Its lines are sorted by test file here, unchanged.
+# This file: 9 tests passed.
+
+## tests/unit/deploy/swap-payment-page.test.tsx: 9 passed
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > a protected swap deployment > the previewed values match the transaction the wallet is given and the stored payment: Pay the full amount 3406ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > a protected swap deployment > the previewed values match the transaction the wallet is given and the stored payment: Pay 12.5% 2592ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > a protected swap deployment > the previewed values match the transaction the wallet is given and the stored payment: Pay a fixed amount below the minimum 2485ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > a protected swap deployment > the previewed values match the transaction the wallet is given and the stored payment: Pay a fixed amount above it 2538ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > which screen a deployment gets > a deployment whose record doesn't match: a message, and no way to pay 79ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > which screen a deployment gets > another network, or a retired deployment: not found 68ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > which screen a deployment gets > an old swap deployment keeps today's screen 93ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > which screen a deployment gets > Receive → Pay keeps today's screen 62ms
+✓ |dom| tests/unit/deploy/swap-payment-page.test.tsx > which screen a deployment gets > Swap → Split keeps today's screen 102ms

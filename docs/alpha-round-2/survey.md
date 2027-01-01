@@ -14,9 +14,25 @@ Form settings: **don't** collect email addresses automatically (question 2 asks 
 matters), **don't** require sign-in, one response per person is enough. The script also adds a
 progress bar, a thank-you message that mentions the ₱200 and the ₱100 referral, a responses
 spreadsheet, and answer checks on question 2 (an email), question 3 (C and two digits) and question
-6 (a link).
+7 (a link).
 
 ## Section 1 — You and your card
+
+**Privacy** **(required)** — one checkbox, the first item in the form. It has no number, so the question
+numbers below stay the same. The sign-up form has a shorter one that covers only what
+that form asks for.
+
+- Help text:
+
+  > This form asks for your name, Google email, feedback and a link to the test recording you made. We
+  > use what you share to improve Paiflow, find your test account and send your reward.
+  >
+  > It's kept in Google Forms, Google Drive and Loom. Only the Paiflow team and the people who review or
+  > fund this test can see it. If you ask us, we'll delete our copies of the data you've given us.
+  >
+  > How the app itself handles your data: https://beta.paiflow.xyz/privacy.html
+
+- Checkbox: "I've read this and agree to Paiflow using what I share this way."
 
 1. **Your name** **(required)** — short answer.
 2. **The Google email you signed in to Paiflow with** **(required)** — short answer. Help text:
@@ -24,47 +40,52 @@ spreadsheet, and answer checks on question 2 (an email), question 3 (C and two d
 3. **Your card number**, for example C08 **(required)** — short answer.
 4. **What best describes you?** — multiple choice: student · software developer · business owner or
    freelancer · works in finance · crypto user · other.
-5. **Before today, had you used a crypto wallet?** — multiple choice: never · once or twice ·
+5. **Do you have a tech background?** **(required)** — multiple choice: yes, I work or have worked in
+   tech · yes, I'm studying or studied a tech course · a little, I've taught myself some coding · no.
+   Help text: "For example, you studied or are studying Computer Science, IT or Engineering, or you've
+   worked as a software developer. Being good with apps and gadgets doesn't count."
+6. **Before today, had you used a crypto wallet?** — multiple choice: never · once or twice ·
    regularly.
 
 ## Section 2 — Links
 
-6. **Link to your recording** **(required)** — short answer. Help text: "Anyone with the link must
+7. **Link to your recording** **(required)** — short answer. Help text: "Anyone with the link must
    be able to view it."
-7. **Address of your deployment page**, or "none" if you didn't get that far **(required)** — short
+8. **Address of your deployment page**, or "none" if you didn't get that far **(required)** — short
    answer.
-8. **How far did you get?** **(required)** — multiple choice: signed in · built the flow (DEPLOY no
+9. **How far did you get?** **(required)** — multiple choice: signed in · built the flow (DEPLOY no
    longer grey) · deployed it · paid it and saw the money arrive.
+10. **Did you watch the tutorial video?** — multiple choice: yes, all of it · part of it · no.
 
 ## Section 3 — Ratings (1 = very hard, 5 = very easy)
 
-9. Understanding what Paiflow does from the first page.
-10. Turning your card's situation into a flow.
-11. Understanding what Freighter asked you to approve.
-12. Checking that the money went to the right people.
+11. Understanding what Paiflow does from the first page.
+12. Turning your card's situation into a flow.
+13. Understanding what Freighter asked you to approve.
+14. Checking that the money went to the right people.
 
 ## Section 4 — What happened
 
-13. **Where did you get stuck or slow down the most?** **(required)** — paragraph.
-14. **Was there a moment you weren't sure whether money had moved?** What would have made it
+15. **Where did you get stuck or slow down the most?** **(required)** — paragraph.
+16. **Was there a moment you weren't sure whether money had moved?** What would have made it
     clear? — paragraph.
-15. **How did you feel when your payment went through, or when it didn't?** — paragraph.
+17. **How did you feel when your payment went through, or when it didn't?** — paragraph.
 
 ## Section 5 — Your thoughts on Paiflow
 
-16. **In one sentence, what does Paiflow do?** **(required)** — paragraph. Help text: "In your own
+18. **In one sentence, what does Paiflow do?** **(required)** — paragraph. Help text: "In your own
     words. There's no wrong answer."
-17. **The flow you built today: when would you, or someone you know, actually use something like
+19. **The flow you built today: when would you, or someone you know, actually use something like
     it?** — paragraph.
-18. **What was the most useful or interesting part?** — paragraph.
-19. **Would you trust a tool like this with real money?** Why or why not? — paragraph.
-20. **How likely are you to recommend Paiflow to a friend or colleague?** **(required)** — linear
+20. **What was the most useful or interesting part?** — paragraph.
+21. **Would you trust a tool like this with real money?** Why or why not? — paragraph.
+22. **How likely are you to recommend Paiflow to a friend or colleague?** **(required)** — linear
     scale 0–10, labels "0 = not at all likely", "10 = extremely likely".
-21. **What would make you use Paiflow again?** — paragraph.
-22. **Is there anything you wanted Paiflow to do that it didn't, or anything else to tell us?** —
+23. **What would make you use Paiflow again?** — paragraph.
+24. **Is there anything you wanted Paiflow to do that it didn't, or anything else to tell us?** —
     paragraph.
 
-Question 20 is the standard Net Promoter Score question. Score it as the percentage of 9–10
+Question 22 is the standard Net Promoter Score question. Score it as the percentage of 9–10
 answers minus the percentage of 0–6 answers (7–8 count toward the total only), so rounds can be
 compared on one number.
 

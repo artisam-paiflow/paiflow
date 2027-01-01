@@ -24,4 +24,6 @@
   - [D1 evidence](evidence/d1/README.md)
   - [D2 evidence](evidence/d2/README.md)
     - [D2 check matrix](evidence/d2/08-check-matrix.md)
+  - [D3 evidence](evidence/d3/README.md)
+    - [D3 test map](evidence/d3/07-test-map.md)
 - [Instawards Phase 1 (Sprint 1)](https://paiflow.gitbook.io/paiflow-docs)

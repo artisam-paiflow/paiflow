@@ -1,10 +1,10 @@
 # Alpha round 2 — scenario cards
 
-Fifty cards, one per tester. Send each tester **one** card together with the guide, by copying
+Fifty cards. The same card can go to more than one tester. Send each tester **one** card together with the guide, by copying
 the text between the rules. Cards never name blocks: working out the flow is part of the test.
 Answer key (one valid way to build each, plus the expected results):
 [`scenario-cards.json`](scenario-cards.json). Cards C29–C50 convert XLM to USDC; the USDC
-amounts are estimates at the 18 December 2026 testnet rate (about 0.587 USDC per XLM) and
+amounts are estimates at the 29 December 2026 testnet rate (about 0.372 USDC per XLM) and
 will move.
 
 | Card | Title                          | Pay    | Converts | Accounts used                  |
@@ -493,7 +493,7 @@ will move.
 
 **Test it** by paying **10 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 5.87 USDC.
+**When it works:** Recipient A receives about 3.72 USDC.
 
 ---
 
@@ -507,7 +507,7 @@ will move.
 
 **Test it** by paying **20 XLM** from **Main**.
 
-**When it works:** Recipient B receives about 11.74 USDC.
+**When it works:** Recipient B receives about 7.44 USDC.
 
 ---
 
@@ -521,7 +521,7 @@ will move.
 
 **Test it** by paying **15 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 8.81 USDC.
+**When it works:** Recipient A receives about 5.58 USDC.
 
 ---
 
@@ -535,7 +535,7 @@ will move.
 
 **Test it** by paying **12 XLM** from **Main**.
 
-**When it works:** Recipient B receives about 7.04 USDC.
+**When it works:** Recipient B receives about 4.46 USDC.
 
 ---
 
@@ -549,7 +549,7 @@ will move.
 
 **Test it** by paying **30 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 17.61 USDC.
+**When it works:** Recipient A receives about 11.16 USDC.
 
 ---
 
@@ -563,7 +563,7 @@ will move.
 
 **Test it** by paying **25 XLM** from **Main**.
 
-**When it works:** Recipient B receives about 14.68 USDC.
+**When it works:** Recipient B receives about 9.3 USDC.
 
 ---
 
@@ -578,7 +578,7 @@ will move.
 
 **Test it** by paying **20 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 9.39 USDC; Recipient B receives about 2.35 USDC.
+**When it works:** Recipient A receives about 5.95 USDC; Recipient B receives about 1.49 USDC.
 
 ---
 
@@ -593,7 +593,7 @@ will move.
 
 **Test it** by paying **10 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 2.93 USDC; Recipient B receives about 2.93 USDC.
+**When it works:** Recipient A receives about 1.86 USDC; Recipient B receives about 1.86 USDC.
 
 ---
 
@@ -608,7 +608,7 @@ will move.
 
 **Test it** by paying **30 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 12.33 USDC; Recipient B receives about 5.28 USDC.
+**When it works:** Recipient A receives about 7.81 USDC; Recipient B receives about 3.35 USDC.
 
 ---
 
@@ -623,7 +623,7 @@ will move.
 
 **Test it** by paying **15 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 5.28 USDC; Recipient B receives about 3.52 USDC.
+**When it works:** Recipient A receives about 3.35 USDC; Recipient B receives about 2.23 USDC.
 
 ---
 
@@ -638,7 +638,7 @@ will move.
 
 **Test it** by paying **25 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 13.21 USDC; Recipient B receives about 1.47 USDC.
+**When it works:** Recipient A receives about 8.37 USDC; Recipient B receives about 0.93 USDC.
 
 ---
 
@@ -653,7 +653,7 @@ will move.
 
 **Test it** by paying **18 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 5.81 USDC; Recipient B receives about 4.75 USDC.
+**When it works:** Recipient A receives about 3.68 USDC; Recipient B receives about 3.01 USDC.
 
 ---
 
@@ -668,7 +668,7 @@ will move.
 
 **Test it** by paying **15 XLM** from **Main**.
 
-**When it works:** Main receives 1 XLM; Recipient B receives about 8.22 USDC.
+**When it works:** Main receives 1 XLM; Recipient B receives about 5.21 USDC.
 
 ---
 
@@ -683,7 +683,7 @@ will move.
 
 **Test it** by paying **20 XLM** from **Main**.
 
-**When it works:** Recipient A receives 3 XLM; Recipient B receives about 9.98 USDC.
+**When it works:** Recipient A receives 3 XLM; Recipient B receives about 6.32 USDC.
 
 ---
 
@@ -698,7 +698,7 @@ will move.
 
 **Test it** by paying **12 XLM** from **Main**.
 
-**When it works:** Main receives 2 XLM; Recipient A receives about 5.87 USDC.
+**When it works:** Main receives 2 XLM; Recipient A receives about 3.72 USDC.
 
 ---
 
@@ -713,7 +713,7 @@ will move.
 
 **Test it** by paying **24 XLM** from **Main**.
 
-**When it works:** Recipient B receives 4 XLM; Recipient A receives about 11.74 USDC.
+**When it works:** Recipient B receives 4 XLM; Recipient A receives about 7.44 USDC.
 
 ---
 
@@ -728,7 +728,7 @@ will move.
 
 **Test it** by paying **10 XLM** from **Main**.
 
-**When it works:** Main receives 2 XLM; Recipient B receives about 4.7 USDC.
+**When it works:** Main receives 2 XLM; Recipient B receives about 2.98 USDC.
 
 ---
 
@@ -743,7 +743,7 @@ will move.
 
 **Test it** by paying **20 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 1.17 USDC; Recipient B receives about 10.57 USDC.
+**When it works:** Recipient A receives about 0.74 USDC; Recipient B receives about 6.7 USDC.
 
 ---
 
@@ -758,7 +758,7 @@ will move.
 
 **Test it** by paying **30 XLM** from **Main**.
 
-**When it works:** Recipient B receives about 2.64 USDC; Recipient A receives about 14.97 USDC.
+**When it works:** Recipient B receives about 1.67 USDC; Recipient A receives about 9.49 USDC.
 
 ---
 
@@ -773,7 +773,7 @@ will move.
 
 **Test it** by paying **40 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 1.17 USDC; Recipient B receives about 22.31 USDC.
+**When it works:** Recipient A receives about 0.74 USDC; Recipient B receives about 14.14 USDC.
 
 ---
 
@@ -788,7 +788,7 @@ will move.
 
 **Test it** by paying **25 XLM** from **Main**.
 
-**When it works:** Recipient B receives about 2.93 USDC; Recipient A receives about 11.74 USDC.
+**When it works:** Recipient B receives about 1.86 USDC; Recipient A receives about 7.44 USDC.
 
 ---
 
@@ -803,6 +803,6 @@ will move.
 
 **Test it** by paying **16 XLM** from **Main**.
 
-**When it works:** Recipient A receives about 2.35 USDC; Recipient B receives about 7.04 USDC.
+**When it works:** Recipient A receives about 1.49 USDC; Recipient B receives about 4.46 USDC.
 
 ---

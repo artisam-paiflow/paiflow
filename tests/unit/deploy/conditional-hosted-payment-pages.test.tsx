@@ -28,6 +28,10 @@ vi.mock("@/app/trigger/[deploymentId]/trigger-client", () => ({
   },
 }));
 vi.mock("@/lib/stellar/trustline-check", () => ({ checkPayoutTrustlines: vi.fn() }));
+vi.mock("@/components/deploy/swap-payment-form", () => ({
+  default: () => null,
+  SwapPaymentUnavailable: () => null,
+}));
 import TriggerPage from "@/app/trigger/[deploymentId]/page";
 const id = "12281228-1228-4228-8228-122812281228";
 let deployment: Record<string, unknown>;

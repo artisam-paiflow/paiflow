@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WalletKit } from "@/components/deploy/wallet-kit";
 import { readSavedWallet, saveWallet, type SavedWallet } from "@/components/deploy/saved-wallet";
 import { connectSelectedWallet } from "@/components/deploy/selected-wallet-connection";
+import { classifyError } from "@/lib/analytics/classify-error";
+import { friendlyError } from "@/lib/friendly-error";
 import { LanternWalletError } from "@/lib/stellar/lantern-wallet-error";
 
 const toast = vi.hoisted(() => ({ info: vi.fn() }));
@@ -123,6 +125,9 @@ describe("reusing a WalletConnect connection", () => {
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /open freighter to sign/i }));
     expect(open).toHaveBeenCalledOnce();
+    // Only the screen that asks for advice in this dialog gets it.
+    expect(dialog.textContent).not.toMatch(/nothing to approve/i);
+    expect(connection.signingNote).toBeUndefined();
     await act(async () => answer({ signedXDR: "signed" }));
     await signed;
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -287,6 +292,14 @@ describe("reusing a browser extension", () => {
     };
   }
 
+  it("never signs with a first connection it could not check the network of", async () => {
+    const { shared, kit, choose } = fixture();
+    kit.getNetwork.mockRejectedValue(new Error("No network"));
+    const { result } = await start(shared, null);
+    await choose("freighter");
+    await expect(result).rejects.toThrow("No network");
+  });
+
   it("skips the picker and reads the current account and network", async () => {
     const { shared, kit } = fixture();
     const connection = (await (await start(shared, saved)).result)!;
@@ -353,13 +366,64 @@ describe("reusing a browser extension", () => {
     expect(readSavedWallet("testnet")).toEqual(saved);
   });
 
-  it("asks to switch network and connect again", async () => {
-    const { shared, kit } = fixture(A, PUBLIC);
+  it("asks to switch network, on the first connection as on a later one", async () => {
+    const { shared, kit, choose } = fixture(A, PUBLIC);
     const { result } = await start(shared, saved);
-    await expect(result).rejects.toThrow(/Switch it to testnet, then connect again/);
+    await expect(result).rejects.toThrow(
+      /^Freighter is on another network. Switch it to testnet, then try again.$/,
+    );
     expect(readSavedWallet("testnet")).toBeNull();
     expect(kit.openModal).not.toHaveBeenCalled();
+    const first = await start(shared, null);
+    await choose("freighter");
+    await expect(first.result).rejects.toThrow(/^Freighter is on another network. Switch it to t/);
+    // Not saved either, or the screen would offer a wallet that can't sign here.
+    expect(readSavedWallet("testnet")).toBeNull();
     expect(kit.signTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, string, unknown, RegExp]>([
+    [
+      "Freighter's own module after a refusal",
+      "freighter",
+      { code: -3, message: "Getting the address is not allowed, please request access first." },
+      /^Freighter didn’t accept the connection. Nothing was signed./,
+    ],
+    [
+      "a refusal by its code",
+      "freighter",
+      { code: -4, message: "The user rejected this request." },
+      /^Freighter didn’t accept the connection/,
+    ],
+    [
+      "Lantern's refusal",
+      "lantern",
+      new LanternWalletError("LANTERN_REJECTED"),
+      /^Lantern didn’t accept the connection/,
+    ],
+    [
+      "another failure, as it is",
+      "freighter",
+      { code: -1, message: "Freighter is not connected" },
+      /^Freighter is not connected$/,
+    ],
+    [
+      "Lantern's other failures, as they are",
+      "lantern",
+      new LanternWalletError("LANTERN_BUSY"),
+      /^Lantern is handling another request/,
+    ],
+  ])("says in plain words why a first connection failed: %s", async (_name, id, error, text) => {
+    const { shared, kit, choose } = fixture();
+    localStorage.clear();
+    kit.getAddress.mockRejectedValue(error);
+    const { result } = await start(shared, null);
+    await choose(id);
+    const failure = await result.catch((e: unknown) => e);
+    expect(friendlyError(failure).message).toMatch(text);
+    if (text.source.includes("accept"))
+      expect(classifyError(failure).errorClass).toBe("user_rejected");
+    expect(readSavedWallet("testnet")).toBeNull();
   });
 
   it("refuses another account for an earlier transaction without offering to swap", async () => {

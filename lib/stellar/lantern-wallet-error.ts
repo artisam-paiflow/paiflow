@@ -75,6 +75,9 @@ export function lanternProviderFailure(error: unknown): LanternWalletError {
   }
 }
 
+/** In every wallet's message for this, so that a screen with no button to connect can tell. */
+export const ACCOUNT_UNCONFIRMED = "didn’t confirm its account.";
+
 /** Codes whose usual text already fits a wallet that was not asked to sign anything. */
 const CLEAR_BEFORE_REQUEST: readonly LanternWalletErrorCode[] = [
   "LANTERN_WRONG_ACCOUNT",
@@ -93,6 +96,6 @@ export function lanternFailureBeforeRequest(error: unknown): LanternWalletError 
   const { code } = lanternProviderFailure(error);
   const reason = CLEAR_BEFORE_REQUEST.includes(code)
     ? LANTERN_WALLET_MESSAGES[code]
-    : "Lantern didn’t confirm its account. Unlock it and connect again.";
+    : `Lantern ${ACCOUNT_UNCONFIRMED} Unlock it and connect again.`;
   return new LanternWalletError(code, `${reason} No signature was requested.`);
 }

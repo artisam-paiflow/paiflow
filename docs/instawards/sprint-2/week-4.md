@@ -12,7 +12,21 @@ _Pending._
 
 ## Changelog
 
-_Pending: generated from the public repository when the week closes._
+_Pending: generated from the public repository when the week closes. Week 3's changelog closed on 31 December 2026,
+so this one starts with the merges after #1425._
+
+### Deliverable 4: API & SDK Support for Protected Swaps
+
+_Pending._
+
+| Date | Change | Issues | Commit |
+| ---- | ------ | ------ | ------ |
+
+### Maintenance and improvements
+
+Work on Paiflow outside this week's deliverable. It is unbilled and isn't part of the D4 claim.
+
+_Pending._
 
 | Date | Change | Issues | Commit |
 | ---- | ------ | ------ | ------ |

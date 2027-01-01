@@ -48,6 +48,23 @@ function createAlphaSurvey() {
   if (typeof form.setPublished === "function") form.setPublished(true);
 
   // ---- Section 1 — You and your card ----
+  // The privacy checkbox comes first and has no number in survey.md.
+  const privacy = form.addCheckboxItem();
+  privacy
+    .setTitle("Privacy")
+    .setHelpText(
+      "This form asks for your name, Google email, feedback and a link to the test recording you " +
+        "made. We use what you share to improve Paiflow, find your test account and send your " +
+        "reward.\n\n" +
+        "It's kept in Google Forms, Google Drive and Loom. Only the Paiflow team and the people who " +
+        "review or fund this test can see it. If you ask us, we'll delete our copies of the data " +
+        "you've given us.\n\n" +
+        "How the app itself handles your data: https://beta.paiflow.xyz/privacy.html",
+    )
+    .setChoices([
+      privacy.createChoice("I've read this and agree to Paiflow using what I share this way."),
+    ])
+    .setRequired(true);
   form
     .addTextItem()
     .setTitle("Your name")
@@ -81,6 +98,22 @@ function createAlphaSurvey() {
     "Works in finance",
     "Crypto user",
   ], { other: true });
+  multipleChoice(
+    form,
+    "Do you have a tech background?",
+    [
+      "Yes, I work or have worked in tech",
+      "Yes, I'm studying or studied a tech course",
+      "A little, I've taught myself some coding",
+      "No",
+    ],
+    {
+      required: true,
+      help:
+        "For example, you studied or are studying Computer Science, IT or Engineering, or you've " +
+        "worked as a software developer. Being good with apps and gadgets doesn't count.",
+    },
+  );
   multipleChoice(form, "Before today, had you used a crypto wallet?", [
     "Never",
     "Once or twice",
@@ -116,6 +149,11 @@ function createAlphaSurvey() {
     ],
     { required: true },
   );
+  multipleChoice(form, "Did you watch the tutorial video?", [
+    "Yes, all of it",
+    "Part of it",
+    "No",
+  ]);
 
   // ---- Section 3 — Ratings (1 = very hard, 5 = very easy) ----
   form
@@ -178,6 +216,7 @@ function createAlphaSurvey() {
 function multipleChoice(form, title, choices, options) {
   const opts = options || {};
   const item = form.addMultipleChoiceItem().setTitle(title).setChoiceValues(choices);
+  if (opts.help) item.setHelpText(opts.help);
   if (opts.other) item.showOtherOption(true);
   if (opts.required) item.setRequired(true);
   return item;

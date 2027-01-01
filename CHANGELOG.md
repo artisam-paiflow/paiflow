@@ -5,6 +5,59 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+- Fix three `pnpm audit` advisories by raising transitive overrides: `ws` 8.23.4+ in the wallet
+  dependencies
+  ([GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w),
+  [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525)) and `js-yaml` 4.3.3+ in
+  the development tooling
+  ([GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)).
+
+- Fix two `pnpm audit` advisories by raising transitive overrides: `ua-parser-js` 2.0.11+ in the
+  wallet dependencies
+  ([GHSA-xmcr-vgrj-vxj8](https://github.com/advisories/GHSA-xmcr-vgrj-vxj8)) and `minimatch`
+  11.0.25+ in the development tooling
+  ([GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)), with the
+  `brace-expansion` 5.1.6+ it requires.
+
+- A Receive XLM → Swap → Pay USDC flow with protected swaps can no longer be paid through the app's
+  old payment requests, which had no quote and no minimum (#1399). A payment page left open from
+  before this release asks you to reload it when you pay. If you had already signed there, nothing
+  is sent. The page may first say the result is unknown: after about three minutes, press
+  **Check transaction status** or reload, and it says the request expired. A payment that was
+  already sent still reports its result, so nobody is asked to pay twice. The owner's "invoke" QR
+  link is refused for these flows too. So are the SDK's `publicPayment.prepare` and
+  `publicPayment.submit`, which use the same requests; the SDK's README says what to use instead.
+  All other flows work as before.
+
+- The payment page of a Receive XLM → Swap → Pay USDC flow now counts down to the moment its quote
+  expires (#1398). It warns in the last 15 seconds, and by itself replaces **Approve and sign** with
+  **Get a new quote** 5 seconds before the limit. A new quote shows the previous price beside the new
+  one and what changed, and always needs a new approval. A confirmed payment now stands out, with a
+  large icon, what was paid and a short notice. While a payment waits in the Freighter app, the page
+  says what to do if Freighter shows nothing to approve, and still says it if you come back after the
+  quote expired. The page also explains in plain words that
+  the balance is too low, the account isn't funded, the wallet's account changed, or too many quotes
+  were requested. The partner API's messages are unchanged.
+
+- Every signing screen now checks a browser extension's network when it first connects, not only
+  when it is used again (#1398). A wallet on the wrong network is refused before anything is
+  prepared. If you refuse the connection, the page says so in plain words.
+
+- The payment page of a Receive XLM → Swap → Pay USDC flow now shows a live quote to approve before
+  signing (#1397). It shows what you pay, who gets paid, the least they get, the estimate, when
+  the quote expires, the network and the contracts, and your wallet is asked only after
+  **Approve and sign**. An expired quote is never given to a wallet, and a signature that arrives
+  too late is never sent. If a payment is refused, the page says why. The result stays on the page,
+  and paying again takes a deliberate step. Flows deployed before protected swaps, Swap → Split
+  and all other payment pages work as before.
+
+- Preparing a protected swap payment in the app now also returns the terms the payer approves
+  (#1396): the estimated USDC, the signed minimum, what the recipient is guaranteed, whether any
+  USDC stays in the Pay contract, and the contracts involved. All of them come from the stored
+  payment. A payment that expired unpaid, or whose result the network no longer keeps, now gets
+  a final status instead of staying pending. The payment page starts using this in #1397. The
+  partner API's responses are unchanged.
+
 - **Recent deployments** on the dashboard no longer overlaps on a phone (#1392). On phones and
   tablets each deployment is now a card with labelled fields and the full flow name, and its
   actions are easier to tap. Screen readers now also read the status, network, contract and
@@ -148,8 +201,9 @@ steps are defined in [docs/releasing.md](docs/releasing.md).
   closes expired swap intents. No migration.
 
 - Add the alpha testing round 2 materials under `docs/alpha-round-2/`: one
-  leaner, recorded test (setup off-camera, a 15-minute screen-and-voice
-  recording, a short survey), its designed PDF, 50 unique scenario cards whose
+  leaner, recorded test (setup off-camera, a 19-minute screen-and-voice
+  recording that includes watching a short tutorial video, a short survey), designed
+  PDF guides for laptops and Android phones, 50 unique scenario cards whose
   flows pass `validateFlow`, the survey spec with an Apps Script that builds the
   Google Form (`create-survey-form.gs`), and an organiser checklist. The
   September guides stay, marked superseded, because Sprint 1 evidence links to

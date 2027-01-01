@@ -274,6 +274,12 @@ pre.template {
 .report-card.submit { background: var(--pink-soft); border: 1px solid #ffd3e0; }
 .report-card.submit h3 { color: var(--ink); }
 .report-card.submit .url { color: var(--pink); }
+/* two ways to pay: testers follow one */
+.path { border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 8px; padding: 9pt 12pt 2pt; margin: 8pt 0 10pt; break-inside: avoid; }
+.path.quote { background: var(--blue-soft); border-color: #cfe6f7; border-left-color: #00a2fd; }
+h4 { font-family: "Space Grotesk", "Geist", sans-serif; font-size: 11pt; font-weight: 700; margin: 0 0 6pt; break-after: avoid; }
+h4 .tag { display: inline-block; font-size: 10pt; color: #fff; background: var(--ink); border-radius: 4px; padding: 0 6pt; margin-right: 4pt; }
+.path.quote h4 .tag { background: var(--blue); }
 </style>
 </head>
 
@@ -297,7 +303,7 @@ pre.template {
     <p class="lede">Thanks for helping test Paiflow. Set up a test wallet, then record yourself building and paying the flow on your scenario card. No coding needed, and there is nothing to get right.</p>
     <div class="facts">
       <div><b>~35 min</b><span>End to end</span></div>
-      <div><b>15 min</b><span>Recorded</span></div>
+      <div><b>19 min</b><span>Recorded</span></div>
       <div><b>4</b><span>Steps</span></div>
       <div><b>₱200</b><span>Reward</span></div>
     </div>
@@ -313,7 +319,7 @@ pre.template {
 <section>
   <div class="kicker">Welcome</div>
   <h2 class="display" style="font-size:24pt;margin:4pt 0 10pt;line-height:1.1">Before you begin</h2>
-  <p class="lead">This takes <strong>about 35 minutes</strong>: 12 minutes of setup, a <strong>15-minute recording</strong> of you using the app, and a short survey. The reward is <strong>₱200</strong>, plus <strong>₱100</strong> for each friend you refer who finishes the test (see part 3).</p>
+  <p class="lead">This takes <strong>about 35 minutes</strong>: 12 minutes of setup, a <strong>19-minute recording</strong> of you using the app, and a short survey. The reward is <strong>₱200</strong>, plus <strong>₱100</strong> for each friend you refer who finishes the test (see part 3).</p>
   <p><strong>What Paiflow is.</strong> A way to build payment flows without code. You connect blocks — “when money arrives”, “pay someone”, “split it”, “convert it” — and Paiflow turns them into contracts on the Stellar network. Your own wallet approves everything.</p>
   <p><strong>Your scenario card.</strong> We send you a <strong>scenario card</strong> in a private message: a short real-life situation, like “a customer pays your shop; 60% goes to you and 40% to your partner”. Every tester has a different one. You’ll build a flow that does what your card says.</p>
 
@@ -329,7 +335,7 @@ pre.template {
 
   <h3>What you need</h3>
   <ul class="plain">
-    <li>A <strong>laptop or desktop</strong> with a browser that supports the Freighter wallet extension: <strong>Chrome</strong>, <strong>Brave</strong>, <strong>Edge</strong>, etc. (This extension doesn’t work in Safari or on phones.)</li>
+    <li>A <strong>laptop or desktop</strong> with a browser that supports the Freighter wallet extension: <strong>Chrome</strong>, <strong>Brave</strong>, <strong>Edge</strong>, etc. (This extension doesn’t work in Safari or on phones. Only have an Android phone? Use the Android phone guide in the WhatsApp group instead.)</li>
     <li>A <strong>Google account</strong> to sign in with.</li>
     <li>Your <strong>scenario card</strong> (sent to you privately).</li>
     <li>A <strong>screen recorder that captures your whole screen and your microphone</strong>. Any tool is fine: on <strong>Windows 11</strong>, Snipping Tool → <strong>Record</strong> (or <span class="ui">Win + Shift + R</span>) with the microphone on; on <strong>macOS</strong>, <span class="ui">Cmd + Shift + 5</span> → <strong>Record Entire Screen</strong>, with your microphone chosen under <strong>Options</strong>; on any system, <a href="https://obsproject.com/">OBS Studio</a> (free). Record the <strong>whole screen</strong>, not one window: Freighter’s pop-ups open in their own small window, and we need to see them.</li>
@@ -338,11 +344,11 @@ pre.template {
   <div class="callout note">
     <span class="label">What we collect</span>
     <ul class="plain">
-      <li><strong>Your recording</strong>: your screen and your voice (your face only if you choose to show it). We watch it to see where the app was unclear. Close anything private before you start.</li>
+      <li><strong>Your recording</strong>, which you make and share with us. We watch it to see where the app was unclear. Close anything private before you start.</li>
       <li><strong>Your Google name and email</strong>, from signing in with Google, and the username you choose.</li>
       <li><strong>Usage analytics</strong> (PostHog): which screens and buttons you reach and where errors appear, tied to your account’s internal ID, not your name.</li>
       <li><strong>Your wallet’s public addresses and transactions</strong>, public on testnet anyway, linked to your account. We never see or store a secret key or recovery phrase.</li>
-      <li><strong>Your survey answers</strong>, stored in Google Forms and read by the Paiflow team.</li>
+      <li><strong>Your survey answers</strong>, stored in Google Forms and seen only by our team and the people who review or fund this test.</li>
     </ul>
     <p>If any of it concerns you, contact us before you start.</p>
   </div>
@@ -419,10 +425,11 @@ pre.template {
 
 <!-- ================= PART 2 ================= -->
 <section class="page-break">
-  <div class="section-head"><span class="num">2</span><h2>Record <span style="font-weight:400;color:var(--muted);font-size:12pt">· ~15 min</span></h2></div>
+  <div class="section-head"><span class="num">2</span><h2>Record <span style="font-weight:400;color:var(--muted);font-size:12pt">· ~19 min</span></h2></div>
   <div class="callout ask">
     <span class="label">Start recording now</span>
     <p>Keep it running until the end of step 4. <strong>Think out loud the whole time</strong>: what you’re looking for, what you expect, what surprised you. Silence is the one thing we can’t learn from.</p>
+    <p><strong>Answer the questions, don’t just read them.</strong> Where a step says <strong>Answer out loud</strong>, say what <em>you</em> think, in your own words: “I think … because …”. A guess or “I don’t know” is fine. There are no wrong answers.</p>
   </div>
   <div class="callout tip">
     <span class="label">Stuck for about three minutes?</span>
@@ -434,7 +441,7 @@ pre.template {
     <div class="test-body">
       <ol class="steps">
         <li>Open <a href="https://beta.paiflow.xyz">beta.paiflow.xyz</a>. Look at the page for <strong>ten seconds</strong> without scrolling or clicking.</li>
-        <li><strong>Say out loud:</strong> what do you think Paiflow does, and who is it for?</li>
+        <li><strong>Answer out loud:</strong> what do you think Paiflow does, and who is it for?</li>
         <li>Click <span class="ui">Build a flow</span>, then <span class="ui">Create account</span> (below the sign-in box).</li>
         <li>Click <span class="ui">Continue with Google</span> and pick the Google account you want to use. On <span class="ui">Complete your signup</span>, keep or change the <strong>username</strong>, tick the box to accept the <strong>Terms of Service and Privacy Policy</strong>, and click <span class="ui">Create account</span>. You land on your dashboard.</li>
       </ol>
@@ -442,12 +449,16 @@ pre.template {
   </div>
 
   <div class="test">
-    <div class="test-head"><span class="test-id">STEP 2</span><h3>Build the flow on your card · 7 min</h3></div>
+    <div class="test-head"><span class="test-id">STEP 2</span><h3>Build the flow on your card · 10 min</h3></div>
     <div class="test-body">
+      <div class="callout tip">
+        <span class="label">Watch this first · 3 min</span>
+        <p><a href="https://youtu.be/RbLD_BHoq1A">youtu.be/RbLD_BHoq1A</a> builds, deploys and pays a small example. <strong>Keep recording while you watch</strong>; you don’t need to talk over it. Close the video when it ends. The voice is AI-generated.</p>
+      </div>
       <ol class="steps">
         <li>Read your scenario card <strong>out loud</strong>.</li>
         <li>On your dashboard, click <span class="ui">NEW FLOW</span>, name the flow after your card number (for example <code>C08</code>), and click <span class="ui">CREATE FLOW</span>. The builder opens with an example flow on the canvas.</li>
-        <li>Change it so it does what your card says. There are no step-by-step instructions on purpose: do it the way that makes sense to you, <strong>by hand</strong> (the <strong>Ask AI</strong> panel isn’t part of this round). Use your Freighter accounts as the people on your card.</li>
+        <li>Change it so it does what your card says. The video shows an example, not your card, so there are no exact steps to copy: do it the way that makes sense to you, <strong>by hand</strong> (the <strong>Ask AI</strong> panel isn’t part of this round). Use your Freighter accounts as the people on your card.</li>
       </ol>
       <p><strong>You’re done when</strong> the sentence in the <strong>English Preview</strong> describes your card: who gets what, in which asset. The example flow can already be deployed, so a pink <span class="ui">DEPLOY</span> button on its own doesn’t mean you’re done.</p>
       <div class="callout note">
@@ -466,8 +477,8 @@ pre.template {
     <div class="test-body">
       <ol class="steps">
         <li>Click <span class="ui">DEPLOY</span>. A review page opens. Read it.</li>
-        <li><strong>Before you click <span class="ui">DEPLOY TO TESTNET</span>, say out loud:</strong> what do you think will happen when you click it? Will anyone receive money at this point?</li>
-        <li>Click <span class="ui">DEPLOY TO TESTNET</span> and choose <strong>Freighter</strong> in the wallet picker. When Freighter pops up, check it says <strong>Testnet</strong> and shows <strong>Main</strong>. <strong>Say out loud what you think you’re being asked to approve</strong>, then approve it.</li>
+        <li><strong>Before you click <span class="ui">DEPLOY TO TESTNET</span>, answer out loud:</strong> what do you think will happen when you click it? Will anyone receive money at this point?</li>
+        <li>Click <span class="ui">DEPLOY TO TESTNET</span> and choose <strong>Freighter</strong> in the wallet picker. When Freighter pops up, check it says <strong>Testnet</strong> and shows <strong>Main</strong>. <strong>Answer out loud:</strong> what do you think you’re being asked to approve? Then approve it.</li>
       </ol>
       <ul class="checks"><li>A “Contract deployed” message appears and you’re taken to your flow’s deployment page. Within about a minute a QR code and an <span class="ui">OPEN TRIGGER PAGE</span> button appear.</li></ul>
     </div>
@@ -478,9 +489,34 @@ pre.template {
     <div class="test-body">
       <ol class="steps">
         <li>On the deployment page, click <span class="ui">OPEN TRIGGER PAGE</span>.</li>
-        <li>Enter the amount from your card, click <span class="ui">CONFIRM AMOUNT</span>, then the <span class="ui">CONNECT WALLET &amp; …</span> button, and approve with <strong>Main</strong> in Freighter.</li>
-        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute). <strong>Pay only once.</strong> The result message on the trigger page disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed. Check <strong>Live events</strong> before you try again.</li>
-        <li><strong>Say out loud:</strong> did the money go where your card says? How can you tell? You can also switch Freighter between accounts to look at the balances.</li>
+        <li><strong>Look at the button under the amount</strong> and follow the steps for it:
+          <ul class="plain">
+            <li><span class="ui">CONFIRM AMOUNT</span>: follow <strong>A</strong>. Most cards.</li>
+            <li><span class="ui">GET QUOTE</span> or <span class="ui">CONNECT WALLET &amp; GET QUOTE</span>: follow <strong>B</strong>. Cards <strong>C29 to C34</strong>.</li>
+          </ul></li>
+      </ol>
+      <div class="path">
+        <h4><span class="tag">A</span> Your button says CONFIRM AMOUNT</h4>
+        <ol class="steps">
+          <li>Enter the amount from your card, click <span class="ui">CONFIRM AMOUNT</span>, then the <span class="ui">CONNECT WALLET &amp; …</span> button, and approve with <strong>Main</strong> in Freighter.</li>
+          <li><strong>Pay only once.</strong> The result message disappears after a few seconds and your amount stays filled in. That doesn’t mean it failed. Check <strong>Live events</strong> on the deployment page before you try again.</li>
+        </ol>
+      </div>
+      <div class="path quote">
+        <h4><span class="tag">B</span> Your button says GET QUOTE · cards C29 to C34</h4>
+        <p>Paiflow shows you a price first, called a <strong>quote</strong>. It lasts <strong>50 seconds</strong>. If it runs out, nothing was paid and you can get another.</p>
+        <ol class="steps">
+          <li>Enter the amount from your card and click the button. If it asks for a wallet, choose <strong>Freighter</strong> and use <strong>Main</strong>.</li>
+          <li>Read the quote: it shows what the recipient gets <strong>at least</strong>, and a countdown. The number can differ a little from your card.</li>
+          <li>Click <span class="ui">APPROVE AND SIGN</span> within about 45 seconds, then approve in Freighter before the countdown ends.</li>
+          <li>If you see <strong>This quote expired</strong>, nothing was paid. Click <span class="ui">GET A NEW QUOTE</span> and approve that one.</li>
+          <li>Wait for <strong>Payment confirmed</strong>. It stays on the page. <strong>Pay only once</strong>: don’t click <strong>Make another payment</strong>.</li>
+        </ol>
+      </div>
+      <h4>Then, for every card</h4>
+      <ol class="steps">
+        <li>Go back to the deployment page and watch <strong>Live events</strong> (it can take up to a minute).</li>
+        <li><strong>Answer out loud:</strong> did the money go where your card says? How can you tell? You can also switch Freighter between accounts to look at the balances.</li>
       </ol>
       <p style="font-family:'Space Grotesk';font-weight:700;font-size:13pt;margin-top:6pt">Stop recording.</p>
     </div>
@@ -506,11 +542,12 @@ pre.template {
     <div class="item"><div class="see"><span class="k">You see</span><strong>Fund with Friendbot</strong> fails or the balance stays empty</div><div class="try"><span class="k">Try</span>Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>USDC isn’t in the <strong>Add token</strong> results</div><div class="try"><span class="k">Try</span>Check Freighter is on <strong>Testnet</strong>, then search <code>USDC</code> again, or paste the issuer address in 1.5.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The trigger page says the payment failed</div><div class="try"><span class="k">Try</span>Check <strong>Live events</strong> and Freighter first — the payment sometimes goes through anyway.</div></div>
+    <div class="item"><div class="see"><span class="k">You see</span><strong>Checking this payment</strong> or <strong>Payment status unknown</strong></div><div class="try"><span class="k">Try</span>Don’t pay again yet. Wait, or click <span class="ui">CHECK STATUS</span>, until the page says what happened.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>Live events stay empty</div><div class="try"><span class="k">Try</span>Wait a minute and reload; the feed can lag behind the network.</div></div>
     <div class="item"><div class="see"><span class="k">You see</span>The wallet picker offers other wallets</div><div class="try"><span class="k">Try</span>Use <strong>Freighter</strong> for this round.</div></div>
   </div>
   <p>Anything else: say it out loud on the recording, then tell us in the survey.</p>
-  <p><strong>Not part of this round:</strong> Ask AI, phones, blocks your card doesn’t need, and the Profile page. You’re welcome to look, but please do your card first.</p>
+  <p><strong>Not part of this round:</strong> Ask AI, iPhones, blocks your card doesn’t need, and the Profile page. You’re welcome to look, but please do your card first.</p>
   <p class="thanks">Thank <span>you.</span></p>
 </section>
 

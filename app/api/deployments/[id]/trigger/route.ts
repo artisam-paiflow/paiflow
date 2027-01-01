@@ -13,6 +13,7 @@ import { LegacyTriggerPrepareSchema } from "@/lib/legacy-submission/schema";
 import { registerLegacyPreparation } from "@/lib/stellar/legacy-submission";
 import { hasExecutionPolicies } from "@/lib/api/v1/execution-schema";
 import { hasConditionalDeploymentDeclaration } from "@/lib/flows/conditional-deployment";
+import { assertTakesPlainDeposit } from "@/lib/swap-payments/plain-deposit";
 
 async function POSTHandler(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandler(async () => {
@@ -36,6 +37,7 @@ async function POSTHandler(req: NextRequest, ctx: { params: Promise<{ id: string
         "VALIDATION",
         "Policy-v1 payments require the exact execution preparation flow",
       );
+    assertTakesPlainDeposit(d);
 
     const pipeline = d.pipelineSnapshot as Array<{
       nodeId: string;

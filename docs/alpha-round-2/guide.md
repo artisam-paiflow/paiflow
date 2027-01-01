@@ -6,7 +6,7 @@
 > reading in the repo; the two are kept in sync by hand.
 
 Thanks for helping test Paiflow. This takes **about 35 minutes**: 12 minutes of setup, a
-**15-minute recording** of you using the app, and a short survey. You don't need to know how to
+**19-minute recording** of you using the app, and a short survey. You don't need to know how to
 code. The reward is **₱200**, plus **₱100** for each friend you refer who finishes the test
 ([how it works](#your-reward-and-referrals)).
 
@@ -27,21 +27,23 @@ Every tester has a different one. You'll build a flow that does what your card s
 
 > **What we collect.** If any of it concerns you, contact us before you start.
 >
-> - **Your recording**: your screen and your voice (your face only if you choose to show it). We
->   watch it to see where the app was unclear. Close anything private before you start recording.
+> - **Your recording**, which you make and share with us. We watch it to see where the app was unclear.
+>   Close anything private before you start recording.
 > - **Your Google name and email**, from signing in with Google, and the username you choose.
 > - **Usage analytics** (PostHog): which screens and buttons you reach, and where errors appear,
 >   tied to your account's internal ID, not your name.
 > - **Your wallet's public addresses and transactions**, which are public on testnet anyway, linked
 >   to your account. We never see or store a secret key or recovery phrase.
-> - **Your survey answers**, stored in Google Forms and read by the Paiflow team.
+> - **Your survey answers**, stored in Google Forms and seen only by our team and the people who
+>   review or fund this test.
 
 ---
 
 ## What you need
 
 - A **laptop or desktop** with a browser that supports the Freighter wallet extension: **Chrome**,
-  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones.)
+  **Brave**, **Edge**, etc. (This extension doesn't work in Safari or on phones. Only have an Android
+  phone? Use the Android phone guide in the WhatsApp group instead.)
 - A **Google account** to sign in with.
 - Your **scenario card** (sent to you privately).
 - A **screen recorder that captures your whole screen and your microphone**. Any tool is fine, for
@@ -145,7 +147,7 @@ Some cards convert XLM into **USDC** (a testnet dollar token). A wallet has to a
 
 ---
 
-## Part 2 — Record (about 15 minutes)
+## Part 2 — Record (about 19 minutes)
 
 **Start recording now**, and keep it running until the end of step 4.
 
@@ -154,23 +156,30 @@ surprised you. Silence is the one thing we can't learn from. **If you're stuck f
 minutes, say what you're stuck on and move on to the next step.** That is a useful result, and it
 doesn't affect your reward.
 
+**Answer the questions, don't just read them.** Where a step says **Answer out loud**, say what _you_ think, in
+your own words: "I think … because …". A guess or "I don't know" is fine. There are no wrong answers.
+
 ### Step 1 — First look and sign in (3 minutes)
 
 1. Open [beta.paiflow.xyz](https://beta.paiflow.xyz). Look at the page for **ten seconds** without
    scrolling or clicking.
-2. **Say out loud:** what do you think Paiflow does, and who is it for?
+2. **Answer out loud:** what do you think Paiflow does, and who is it for?
 3. Click **Build a flow**, then **Create account** (below the sign-in box).
 4. Click **Continue with Google** and pick the Google account you want to use. On **Complete your
    signup**, keep or change the **username**, tick the box to accept the **Terms of Service and
    Privacy Policy**, and click **Create account**. You land on your dashboard.
 
-### Step 2 — Build the flow on your card (7 minutes)
+### Step 2 — Build the flow on your card (10 minutes)
+
+**Watch this first:** [Build your first payment flow](https://youtu.be/RbLD_BHoq1A) (3 minutes). It builds, deploys
+and pays a small example. **Keep recording while you watch**; you don't need to talk over it. Close the video
+when it ends. The voice is AI-generated.
 
 1. Read your scenario card **out loud**.
 2. On your dashboard, click **NEW FLOW**, name the flow after your card number (for example
    `C08`), and click **CREATE FLOW**. The builder opens with an example flow on the canvas.
-3. Change it so it does what your card says. There are no step-by-step instructions on purpose:
-   do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
+3. Change it so it does what your card says. The video shows an example, not your card, so
+   there are no exact steps to copy: do it the way that makes sense to you, **by hand** (the **Ask AI** panel isn't part of this
    round). Use your Freighter accounts as the people on your card.
 
 **You're done when** the sentence in the **English Preview** describes your card: who gets what, in
@@ -188,11 +197,11 @@ mean you're done.
 ### Step 3 — Deploy it (3 minutes)
 
 1. Click **DEPLOY**. A review page opens. Read it.
-2. **Before you click DEPLOY TO TESTNET, say out loud:** what do you think will happen when you
+2. **Before you click DEPLOY TO TESTNET, answer out loud:** what do you think will happen when you
    click it? Will anyone receive money at this point?
 3. Click **DEPLOY TO TESTNET** and choose **Freighter** in the wallet picker. When Freighter pops
-   up, check it says **Testnet** and shows **Main**. **Say out loud what you think you're being
-   asked to approve**, then approve it.
+   up, check it says **Testnet** and shows **Main**. **Answer out loud:** what do you
+   think you're being asked to approve? Then approve it.
 
 - [ ] A "Contract deployed" message appears and you're taken to your flow's deployment page.
       Within about a minute a QR code and an **OPEN TRIGGER PAGE** button appear.
@@ -200,12 +209,36 @@ mean you're done.
 ### Step 4 — Pay it and check (3 minutes)
 
 1. On the deployment page, click **OPEN TRIGGER PAGE**.
-2. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
+2. **Look at the button under the amount** and follow the steps for it:
+   - **CONFIRM AMOUNT**: follow **A**. Most cards.
+   - **GET QUOTE** or **CONNECT WALLET & GET QUOTE**: follow **B**. Cards **C29 to C34**.
+
+#### A — Your button says CONFIRM AMOUNT
+
+1. Enter the amount from your card, click **CONFIRM AMOUNT**, then the **CONNECT WALLET &** button,
    and approve with **Main** in Freighter.
-3. Go back to the deployment page and watch **Live events** (it can take up to a minute).
-   **Pay only once.** The result message on the trigger page disappears after a few seconds and your
-   amount stays filled in. That doesn't mean it failed. Check **Live events** before you try again.
-4. **Say out loud:** did the money go where your card says? How can you tell? You can also switch
+2. **Pay only once.** The result message disappears after a few seconds and your amount stays filled
+   in. That doesn't mean it failed. Check **Live events** on the deployment page before you try again.
+
+#### B — Your button says GET QUOTE (cards C29 to C34)
+
+Paiflow shows you a price first, called a **quote**. It lasts **50 seconds**. If it runs out, nothing
+was paid and you can get another.
+
+1. Enter the amount from your card and click the button. If it asks for a wallet, choose
+   **Freighter** and use **Main**.
+2. Read the quote: it shows what the recipient gets **at least**, and a countdown. The number can
+   differ a little from your card.
+3. Click **APPROVE AND SIGN** within about 45 seconds, then approve in Freighter before the countdown
+   ends.
+4. If you see **This quote expired**, nothing was paid. Click **GET A NEW QUOTE** and approve that one.
+5. Wait for **Payment confirmed**. It stays on the page. **Pay only once**: don't click **Make another
+   payment**.
+
+#### Then, for every card
+
+1. Go back to the deployment page and watch **Live events** (it can take up to a minute).
+2. **Answer out loud:** did the money go where your card says? How can you tell? You can also switch
    Freighter between accounts to look at the balances.
 
 **Stop recording.**
@@ -238,7 +271,7 @@ mean you're done.
 To refer someone, send them the sign-up form you used (ask us if you need the link again) and tell
 them to put **your full name** under **Who referred you?** That's how we know to pay you.
 
-**Thank you.** Fifteen minutes of somebody thinking out loud is the most useful thing we get.
+**Thank you.** Hearing you think out loud is the most useful thing we get.
 
 ---
 
@@ -251,10 +284,11 @@ them to put **your full name** under **Who referred you?** That's how we know to
 | **Fund with Friendbot** fails or the balance stays empty | Close and reopen Freighter. Click Friendbot again only if the balance is still empty after a minute.                                  |
 | USDC isn't in the **Add token** results                  | Check Freighter is on **Testnet**, then search `USDC` again, or paste the issuer address in 1.5.                                      |
 | The trigger page says the payment failed                 | Check **Live events** and Freighter first — the payment sometimes goes through anyway.                                                |
+| **Checking this payment** or **Payment status unknown**  | Don't pay again yet. Wait, or click **CHECK STATUS**, until the page says what happened.                                              |
 | Live events stay empty                                   | Wait a minute and reload; the feed can lag behind the network.                                                                        |
 | The wallet picker offers other wallets                   | Use **Freighter** for this round.                                                                                                     |
 
 Anything else: say it out loud on the recording, then tell us in the survey.
 
-**Not part of this round:** Ask AI, phones, other blocks than the ones your card needs, and the
+**Not part of this round:** Ask AI, iPhones, other blocks than the ones your card needs, and the
 Profile page. You're welcome to look, but please do your card first.
